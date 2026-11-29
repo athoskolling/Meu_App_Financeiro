@@ -4,9 +4,6 @@ import { Navegacao } from '../../src/components/Navegacao';
 import { Logo } from '../../src/components/Logo';
 import { Cabecalho } from '../../src/components/Cabecalho';
 import PaginaEntrar, { metadata as entrarMetadata } from '../../src/app/entrar/page';
-import PaginaTransacoes, {
-  metadata as transacoesMetadata,
-} from '../../src/app/(app)/transacoes/page';
 import PaginaContas, { metadata as contasMetadata } from '../../src/app/(app)/contas/page';
 import PaginaImportar, { metadata as importarMetadata } from '../../src/app/(app)/importar/page';
 
@@ -116,12 +113,6 @@ describe('QA T2.5: PaginaEntrar (bordas e segurança)', () => {
 
 describe('QA T2.5: Páginas provisórias em (app)', () => {
   it.each([
-    {
-      nome: 'Transações',
-      Componente: PaginaTransacoes,
-      metadata: transacoesMetadata,
-      tituloEsperado: 'Transações · Meu Financeiro',
-    },
     {
       nome: 'Contas',
       Componente: PaginaContas,
