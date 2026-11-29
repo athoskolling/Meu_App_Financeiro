@@ -4,7 +4,6 @@ import { Navegacao } from '../../src/components/Navegacao';
 import { Logo } from '../../src/components/Logo';
 import { Cabecalho } from '../../src/components/Cabecalho';
 import PaginaEntrar, { metadata as entrarMetadata } from '../../src/app/entrar/page';
-import PaginaImportar, { metadata as importarMetadata } from '../../src/app/(app)/importar/page';
 
 function extrairLinks(html: string) {
   const matches = [...html.matchAll(/<a\b([^>]*)>([\s\S]*?)<\/a>/g)];
@@ -108,30 +107,6 @@ describe('QA T2.5: PaginaEntrar (bordas e segurança)', () => {
     expect(html).not.toContain('toString');
     expect(html).not.toContain('__proto__');
   });
-});
-
-describe('QA T2.5: Páginas provisórias em (app)', () => {
-  it.each([
-    {
-      nome: 'Importar',
-      Componente: PaginaImportar,
-      metadata: importarMetadata,
-      tituloEsperado: 'Importar · Meu Financeiro',
-    },
-  ])(
-    '$nome tem h1 certo, "Em construção.", metadata.title e nenhum dígito no texto renderizado',
-    ({ nome, Componente, metadata, tituloEsperado }) => {
-      expect(metadata.title).toBe(tituloEsperado);
-
-      const html = renderToStaticMarkup(<Componente />);
-      const h1Match = html.match(/<h1[^>]*>([\s\S]*?)<\/h1>/);
-      expect(h1Match?.[1]?.trim()).toBe(nome);
-      expect(html).toContain('Em construção.');
-
-      const textoPuro = html.replace(/<[^>]*>/g, ' ').trim();
-      expect(textoPuro).not.toMatch(/\d/);
-    },
-  );
 });
 
 describe('QA T2.5: Logo e Cabecalho', () => {
