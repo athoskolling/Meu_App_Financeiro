@@ -41,7 +41,7 @@ export function TelaTransacoes({ vm }: { vm: TransacoesVM }) {
           type="button"
           aria-disabled="true"
           title="Disponível após a integração com banco de dados (E4)"
-          className="inline-flex min-h-[44px] cursor-pointer items-center justify-center rounded-lg border-[1.5px] border-texto bg-transparent px-6 text-[14px] font-semibold text-texto"
+          className="inline-flex min-h-[44px] cursor-not-allowed items-center justify-center rounded-lg border-[1.5px] border-texto bg-transparent px-6 text-[14px] font-semibold text-texto opacity-75"
         >
           {vm.rotuloMesAnterior}
         </button>

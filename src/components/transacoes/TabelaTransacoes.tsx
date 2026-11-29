@@ -10,7 +10,7 @@ const CLASSE_VALOR_TRANSACAO: Record<LinhaTransacaoVM['tipo'], string> = {
 export function TabelaTransacoes({ linhas }: { linhas: LinhaTransacaoVM[] }) {
   if (linhas.length === 0) {
     return (
-      <div className="border-t border-borda py-10">
+      <div className="py-10">
         <p className="m-0 font-medium text-texto">Nenhum lançamento com esses filtros.</p>
         <p className="mt-1 mb-4 text-texto-suave">
           Apague a busca ou escolha outra conta ou categoria.

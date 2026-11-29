@@ -84,4 +84,37 @@ describe('T4.4a: Tela Transações (/transacoes)', () => {
     expect(html).not.toContain('</script>');
     expect(html).toContain('&lt;script&gt;alert(1)&lt;/script&gt;');
   });
+
+  it('6. BarraFiltros define key composta no <form> e atualiza defaultValue quando os filtros mudam', async () => {
+    const { BarraFiltros } = await import('../../src/components/transacoes/BarraFiltros');
+
+    const elemInicial = BarraFiltros({
+      opcoesConta: ['Todas as contas', 'Nubank conta'],
+      opcoesCategoria: ['Todas as categorias', 'Mercado'],
+      filtroConta: 'Todas as contas',
+      filtroCategoria: 'Todas as categorias',
+      filtroBusca: '',
+    });
+
+    const elemFiltrado = BarraFiltros({
+      opcoesConta: ['Todas as contas', 'Nubank conta'],
+      opcoesCategoria: ['Todas as categorias', 'Mercado'],
+      filtroConta: 'Nubank conta',
+      filtroCategoria: 'Mercado',
+      filtroBusca: 'uber',
+    });
+
+    expect(elemInicial.key).toBe('Todas as contas\0Todas as categorias\0');
+    expect(elemFiltrado.key).toBe('Nubank conta\0Mercado\0uber');
+    expect(elemFiltrado.key).not.toBe(elemInicial.key);
+
+    const htmlFiltrado = renderToStaticMarkup(elemFiltrado);
+    expect(htmlFiltrado).toMatch(/<option[^>]*value="Nubank conta"[^>]*selected=""/);
+    expect(htmlFiltrado).toMatch(/<option[^>]*value="Mercado"[^>]*selected=""/);
+    expect(htmlFiltrado).toMatch(/<input[^>]*id="f-busca"[^>]*value="uber"/);
+
+    const htmlLimpo = renderToStaticMarkup(elemInicial);
+    expect(htmlLimpo).toMatch(/<option[^>]*value="Todas as contas"[^>]*selected=""/);
+    expect(htmlLimpo).toMatch(/<input[^>]*id="f-busca"[^>]*value=""/);
+  });
 });

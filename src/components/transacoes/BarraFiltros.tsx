@@ -14,7 +14,12 @@ export function BarraFiltros({
   filtroBusca,
 }: BarraFiltrosProps) {
   return (
-    <form method="get" action="/transacoes" className="mt-7 flex flex-wrap items-end gap-4">
+    <form
+      key={`${filtroConta}\0${filtroCategoria}\0${filtroBusca}`}
+      method="get"
+      action="/transacoes"
+      className="mt-7 flex flex-wrap items-end gap-4"
+    >
       <div className="flex w-full flex-col gap-1 sm:w-auto">
         <label htmlFor="f-conta" className="text-[14px] text-texto-suave">
           Conta
