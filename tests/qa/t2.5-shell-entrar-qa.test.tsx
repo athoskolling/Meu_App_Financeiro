@@ -4,7 +4,6 @@ import { Navegacao } from '../../src/components/Navegacao';
 import { Logo } from '../../src/components/Logo';
 import { Cabecalho } from '../../src/components/Cabecalho';
 import PaginaEntrar, { metadata as entrarMetadata } from '../../src/app/entrar/page';
-import PaginaContas, { metadata as contasMetadata } from '../../src/app/(app)/contas/page';
 import PaginaImportar, { metadata as importarMetadata } from '../../src/app/(app)/importar/page';
 
 function extrairLinks(html: string) {
@@ -113,12 +112,6 @@ describe('QA T2.5: PaginaEntrar (bordas e segurança)', () => {
 
 describe('QA T2.5: Páginas provisórias em (app)', () => {
   it.each([
-    {
-      nome: 'Contas',
-      Componente: PaginaContas,
-      metadata: contasMetadata,
-      tituloEsperado: 'Contas · Meu Financeiro',
-    },
     {
       nome: 'Importar',
       Componente: PaginaImportar,
