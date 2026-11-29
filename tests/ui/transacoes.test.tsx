@@ -21,7 +21,8 @@ describe('T4.4a: Tela Transações (/transacoes)', () => {
     expect(html).toContain('10 lançamentos');
     expect(html).toContain('−R$ 413,32');
 
-    const linhas = [...html.matchAll(/<tbody[\s\S]*?<\/tbody>/g)][0]?.match(/<tr\b/g) ?? [];
+    const corpoTabela = /<tbody[\s\S]*?<\/tbody>/.exec(html)?.[0] ?? '';
+    const linhas = corpoTabela.match(/<tr\b/g) ?? [];
     expect(linhas).toHaveLength(10);
 
     expect(html).toContain('Na fatura aberta');
@@ -36,14 +37,16 @@ describe('T4.4a: Tela Transações (/transacoes)', () => {
       await PaginaTransacoes({ searchParams: Promise.resolve({ conta: 'Nubank conta' }) }),
     );
 
-    expect(html).toContain('2 lançamentos');
-    expect(html).toContain('Para a caixinha Viagem');
-    expect(html).toContain('Pagamento da fatura de setembro');
-    expect(html).not.toContain('Zaffari Supermercados');
-    expect(html).not.toContain('Spotify');
-
-    const linhas = [...html.matchAll(/<tbody[\s\S]*?<\/tbody>/g)][0]?.match(/<tr\b/g) ?? [];
+    const corpoTabela = /<tbody[\s\S]*?<\/tbody>/.exec(html)?.[0] ?? '';
+    const linhas = corpoTabela.match(/<tr\b/g) ?? [];
     expect(linhas).toHaveLength(2);
+
+    expect(html).toContain('2 lançamentos');
+    expect(html).toContain('R$ 0,00');
+    expect(corpoTabela).toContain('Para a caixinha Viagem');
+    expect(corpoTabela).toContain('Pagamento da fatura de setembro');
+    expect(corpoTabela).not.toContain('Zaffari Supermercados');
+    expect(corpoTabela).not.toContain('Spotify');
   });
 
   it('3. exibe estado vazio e link Limpar filtros apontando para /transacoes quando busca não encontra resultados', async () => {
