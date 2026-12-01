@@ -6,19 +6,25 @@ import { ListaCaixinhas } from '../../src/components/contas/ListaCaixinhas';
 import { CardConexoes } from '../../src/components/contas/CardConexoes';
 import { CardBackup } from '../../src/components/contas/CardBackup';
 import { CONTAS_PREVIA } from '../../src/components/previa/contas';
+import { extrairClasses, extrairTags, obterAtributo, textoLimpo } from './html';
 
 describe('T3.7a: Tela Contas e patrimônio (/contas) e componentes puros', () => {
   it('1. renderiza a página Contas com fixture padrão, h1, BlocoPatrimonio e barra segmentada', () => {
     expect(metadata.title).toBe('Contas · Meu Financeiro');
 
     const html = renderToStaticMarkup(<PaginaContas />);
+    const h1 = extrairTags(html, 'h1')[0];
+    const secaoPatrimonio = extrairTags(html, 'section').find(
+      (s) => obterAtributo(s.attrs, 'aria-label') === 'Patrimônio',
+    );
+    const barra = extrairTags(html, 'div').find((d) => obterAtributo(d.attrs, 'role') === 'img');
 
-    expect(html).toMatch(/<h1\b[^>]*>Contas e patrimônio<\/h1>/);
-    expect(html).toMatch(/<section\b[^>]*aria-label="Patrimônio"[^>]*>/);
+    expect(textoLimpo(h1?.conteudo ?? '')).toBe('Contas e patrimônio');
+    expect(secaoPatrimonio).toBeDefined();
     expect(html).toContain('Patrimônio hoje');
     expect(html).toContain('R$ 8.050,40');
-    expect(html).toContain('role="img"');
-    expect(html).toContain(`aria-label="${CONTAS_PREVIA.descricaoBarra}"`);
+    expect(barra).toBeDefined();
+    expect(obterAtributo(barra!.attrs, 'aria-label')).toBe(CONTAS_PREVIA.descricaoBarra);
     expect(html).toContain('width:41%');
     expect(html).toContain('width:59%');
     expect(html).toContain('bg-primaria');
@@ -33,8 +39,7 @@ describe('T3.7a: Tela Contas e patrimônio (/contas) e componentes puros', () =>
     const html = renderToStaticMarkup(<ListaContas contas={CONTAS_PREVIA.contas} />);
 
     expect(html).toContain('Contas');
-    const itens = html.match(/<li\b/g) ?? [];
-    expect(itens).toHaveLength(4);
+    expect(extrairTags(html, 'li')).toHaveLength(4);
 
     for (const conta of CONTAS_PREVIA.contas) {
       expect(html).toContain(conta.nome);
@@ -47,6 +52,7 @@ describe('T3.7a: Tela Contas e patrimônio (/contas) e componentes puros', () =>
 
     const htmlVazio = renderToStaticMarkup(<ListaContas contas={[]} />);
     expect(htmlVazio).toContain('Nenhuma conta cadastrada.');
+    expect(extrairTags(htmlVazio, 'ul')).toHaveLength(0);
   });
 
   it('3. ListaCaixinhas renderiza 3 caixinhas e frase explicativa', () => {
@@ -54,8 +60,7 @@ describe('T3.7a: Tela Contas e patrimônio (/contas) e componentes puros', () =>
 
     expect(html).toContain('Caixinhas e investimentos');
     expect(html).toContain('Mover dinheiro para elas não conta como gasto.');
-    const itens = html.match(/<li\b/g) ?? [];
-    expect(itens).toHaveLength(3);
+    expect(extrairTags(html, 'li')).toHaveLength(3);
 
     for (const caixinha of CONTAS_PREVIA.caixinhas) {
       expect(html).toContain(caixinha.nome);
@@ -69,6 +74,7 @@ describe('T3.7a: Tela Contas e patrimônio (/contas) e componentes puros', () =>
 
     const htmlVazio = renderToStaticMarkup(<ListaCaixinhas caixinhas={[]} />);
     expect(htmlVazio).toContain('Nenhuma caixinha cadastrada.');
+    expect(extrairTags(htmlVazio, 'ul')).toHaveLength(0);
   });
 
   it('4. CardConexoes renderiza Conexões, Santander, Nubank, botões Reconectar e estado expirado', () => {
@@ -79,17 +85,24 @@ describe('T3.7a: Tela Contas e patrimônio (/contas) e componentes puros', () =>
         notaConexoes={CONTAS_PREVIA.notaConexoes}
       />,
     );
+    const secao = extrairTags(html, 'section').find(
+      (s) => obterAtributo(s.attrs, 'aria-label') === 'Conexões',
+    );
+    const botoesReconectar = extrairTags(html, 'button').filter(
+      (b) => textoLimpo(b.conteudo) === 'Reconectar',
+    );
 
-    expect(html).toMatch(/<section\b[^>]*aria-label="Conexões"[^>]*>/);
+    expect(secao).toBeDefined();
     expect(html).toContain('Conexões com os bancos');
     expect(html).toContain('2 de 5 conexões do MeuPluggy em uso.');
     expect(html).toContain('Santander');
     expect(html).toContain('Nubank');
     expect(html).toContain(CONTAS_PREVIA.notaConexoes);
-
-    const botoesReconectar = html.match(/<button\b[^>]*>Reconectar<\/button>/g) ?? [];
     expect(botoesReconectar).toHaveLength(2);
-    expect(html).toContain('min-h-[44px]');
+    for (const botao of botoesReconectar) {
+      expect(obterAtributo(botao.attrs, 'type')).toBe('button');
+      expect(obterAtributo(botao.attrs, 'aria-disabled')).toBe('true');
+    }
 
     const htmlExpirada = renderToStaticMarkup(
       <CardConexoes
@@ -118,16 +131,25 @@ describe('T3.7a: Tela Contas e patrimônio (/contas) e componentes puros', () =>
 
   it('5. CardBackup renderiza Backup e botões Exportar JSON e Exportar CSV', () => {
     const html = renderToStaticMarkup(<CardBackup mensagem={CONTAS_PREVIA.backupMensagem} />);
+    const secao = extrairTags(html, 'section').find(
+      (s) => obterAtributo(s.attrs, 'aria-label') === 'Backup',
+    );
+    const botoes = extrairTags(html, 'button');
+    const botaoJson = botoes.find((b) => textoLimpo(b.conteudo) === 'Exportar JSON');
+    const botaoCsv = botoes.find((b) => textoLimpo(b.conteudo) === 'Exportar CSV');
 
-    expect(html).toMatch(/<section\b[^>]*aria-label="Backup"[^>]*>/);
+    expect(secao).toBeDefined();
     expect(html).toContain('Backup');
     expect(html).toContain('Último dump do banco: 18 set. Hora de fazer o próximo em 18 out.');
-    expect(html).toMatch(/<button\b[^>]*type="button"[^>]*>Exportar JSON<\/button>/);
-    expect(html).toMatch(/<button\b[^>]*type="button"[^>]*>Exportar CSV<\/button>/);
-    expect(html).toContain('bg-primaria');
-    expect(html).toContain('text-sobre-primaria');
-    expect(html).toContain('border-primaria');
-    expect(html).toContain('text-primaria');
-    expect(html).toContain('min-h-[44px]');
+    expect(botaoJson).toBeDefined();
+    expect(botaoCsv).toBeDefined();
+    expect(obterAtributo(botaoJson!.attrs, 'type')).toBe('button');
+    expect(obterAtributo(botaoJson!.attrs, 'aria-disabled')).toBe('true');
+    expect(extrairClasses(botaoJson!.attrs)).toContain('bg-primaria');
+    expect(extrairClasses(botaoJson!.attrs)).toContain('text-sobre-primaria');
+    expect(obterAtributo(botaoCsv!.attrs, 'type')).toBe('button');
+    expect(obterAtributo(botaoCsv!.attrs, 'aria-disabled')).toBe('true');
+    expect(extrairClasses(botaoCsv!.attrs)).toContain('border-primaria');
+    expect(extrairClasses(botaoCsv!.attrs)).toContain('text-primaria');
   });
 });

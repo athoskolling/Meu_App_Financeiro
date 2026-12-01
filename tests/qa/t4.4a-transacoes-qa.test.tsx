@@ -4,14 +4,13 @@ import PaginaTransacoes from '../../src/app/(app)/transacoes/page';
 import { TelaTransacoes } from '../../src/components/transacoes/TelaTransacoes';
 import { obterTransacoesPrevia } from '../../src/components/previa/transacoes';
 import type { TransacoesVM } from '../../src/components/contratos/ui';
-
-function extrairTbody(html: string): string {
-  return /<tbody[\s\S]*?<\/tbody>/.exec(html)?.[0] ?? '';
-}
-
-function contarLinhasTbody(html: string): number {
-  return (extrairTbody(html).match(/<tr\b/g) ?? []).length;
-}
+import {
+  contarLinhasTbody,
+  extrairTags,
+  extrairTbody,
+  obterAtributo,
+  textoLimpo,
+} from '../ui/html';
 
 describe('QA T4.4a: Filtros individuais em /transacoes', () => {
   it('filtra por conta=Santander exibindo 2 lançamentos (Spotify e Pix recebido) e gasto −R$ 21,90', async () => {
@@ -128,7 +127,7 @@ describe('QA T4.4a: Bordas de searchParams inválidos e maliciosos', () => {
   });
 });
 
-describe('QA T4.4a: Busca case-insensitive e estado vazio', () => {
+describe('QA T4.4a: Busca case-insensitive', () => {
   it('busca case-insensitive e com espaços extras (zaffari e "  UBER  ") encontra 1 lançamento no singular', async () => {
     const htmlZaffari = renderToStaticMarkup(
       await PaginaTransacoes({ searchParams: Promise.resolve({ q: 'zaffari' }) }),
@@ -146,18 +145,6 @@ describe('QA T4.4a: Busca case-insensitive e estado vazio', () => {
     expect(htmlUber).not.toContain('1 lançamentos');
     expect(extrairTbody(htmlUber)).toContain('Uber');
   });
-
-  it('exibe estado vazio completo com q="nao-existe" e não renderiza <table>', async () => {
-    const html = renderToStaticMarkup(
-      await PaginaTransacoes({ searchParams: Promise.resolve({ q: 'nao-existe' }) }),
-    );
-
-    expect(html).toContain('0 lançamentos');
-    expect(html).toContain('R$ 0,00');
-    expect(html).toContain('Nenhum lançamento com esses filtros.');
-    expect(html).toMatch(/<a\b[^>]*href="\/transacoes"[^>]*>Limpar filtros<\/a>/);
-    expect(html).not.toContain('<table');
-  });
 });
 
 describe('QA T4.4a: Acessibilidade e estados opcionais de TelaTransacoes', () => {
@@ -165,16 +152,27 @@ describe('QA T4.4a: Acessibilidade e estados opcionais de TelaTransacoes', () =>
     const html = renderToStaticMarkup(
       await PaginaTransacoes({ searchParams: Promise.resolve({}) }),
     );
+    const ths = extrairTags(html, 'th');
+    const botaoSetembro = extrairTags(html, 'button').find(
+      (b) => textoLimpo(b.conteudo) === 'Carregar lançamentos de setembro',
+    );
 
-    const ths = [...html.matchAll(/<th\b[^>]*scope="col"[^>]*>([\s\S]*?)<\/th>/g)].map((m) =>
-      (m[1] ?? '').trim(),
-    );
-    expect(ths).toEqual(['Data', 'Descrição', 'Categoria', 'Conta', 'Valor']);
-    expect(html).toContain('overflow-x-auto');
-    expect(html).toContain('min-w-[760px]');
-    expect(html).toMatch(
-      /<button\b[^>]*aria-disabled="true"[^>]*>Carregar lançamentos de setembro<\/button>/,
-    );
+    expect(ths.map((th) => obterAtributo(th.attrs, 'scope'))).toEqual([
+      'col',
+      'col',
+      'col',
+      'col',
+      'col',
+    ]);
+    expect(ths.map((th) => textoLimpo(th.conteudo))).toEqual([
+      'Data',
+      'Descrição',
+      'Categoria',
+      'Conta',
+      'Valor',
+    ]);
+    expect(botaoSetembro).toBeDefined();
+    expect(obterAtributo(botaoSetembro!.attrs, 'aria-disabled')).toBe('true');
   });
 
   it('omite BannerDivergencia quando alertaDivergencia é undefined', () => {

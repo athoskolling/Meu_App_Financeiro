@@ -1,52 +1,65 @@
 import { describe, expect, it } from 'vitest';
 import { renderToStaticMarkup } from 'react-dom/server';
-import { Navegacao } from '../../src/components/Navegacao';
+import { Navegacao, NavegacaoMobile } from '../../src/components/Navegacao';
+import { extrairLinks, extrairTags, obterAtributo } from './html';
 
-function extrairLinks(html: string) {
-  const matches = [...html.matchAll(/<a\b([^>]*)>([\s\S]*?)<\/a>/g)];
-  return matches.map((match) => {
-    const attrs = match[1] ?? '';
-    const texto = (match[2] ?? '').replace(/<[^>]*>/g, '').trim();
-    const hrefMatch = attrs.match(/href="([^"]*)"/);
-    const ariaCurrentMatch = attrs.match(/aria-current="([^"]*)"/);
-    return {
-      href: hrefMatch?.[1] ?? null,
-      ariaCurrent: ariaCurrentMatch?.[1] ?? null,
-      texto,
-    };
-  });
-}
+const CASOS_ROTA = [
+  { atual: '/', esperado: ['page', null, null, null] },
+  { atual: '/transacoes/abc', esperado: [null, 'page', null, null] },
+  { atual: '/transacoes/', esperado: [null, 'page', null, null] },
+  { atual: '/transacoes-novo', esperado: [null, null, null, null] },
+  { atual: '/contas/123/detalhe', esperado: [null, null, 'page', null] },
+  { atual: '/contasx', esperado: [null, null, null, null] },
+  { atual: '/contas-2', esperado: [null, null, null, null] },
+  { atual: '/importar', esperado: [null, null, null, 'page'] },
+  { atual: '/importar/revisar', esperado: [null, null, null, 'page'] },
+  { atual: '/importar2', esperado: [null, null, null, null] },
+  { atual: '', esperado: [null, null, null, null] },
+  { atual: '/desconhecida', esperado: [null, null, null, null] },
+];
 
 describe('Navegacao', () => {
-  it('renderiza os 4 links na ordem e marca apenas / como atual quando atual="/"', () => {
+  it('renderiza nav Principal com os 4 links na ordem correta', () => {
     const html = renderToStaticMarkup(<Navegacao atual="/" />);
+    const navs = extrairTags(html, 'nav');
     const links = extrairLinks(html);
 
+    expect(navs).toHaveLength(1);
+    expect(obterAtributo(navs[0]!.attrs, 'aria-label')).toBe('Principal');
     expect(links.map((l) => l.href)).toEqual(['/', '/transacoes', '/contas', '/importar']);
     expect(links.map((l) => l.texto)).toEqual(['Painel', 'Transações', 'Contas', 'Importar']);
-    expect(links.map((l) => l.ariaCurrent)).toEqual(['page', null, null, null]);
   });
 
-  it('marca apenas Transações como atual em subpágina /transacoes/abc', () => {
-    const html = renderToStaticMarkup(<Navegacao atual="/transacoes/abc" />);
+  it.each(CASOS_ROTA)(
+    'marca aria-current corretamente para atual="$atual"',
+    ({ atual, esperado }) => {
+      const html = renderToStaticMarkup(<Navegacao atual={atual} />);
+      const links = extrairLinks(html);
+
+      expect(links.map((l) => l.ariaCurrent)).toEqual(esperado);
+    },
+  );
+});
+
+describe('NavegacaoMobile', () => {
+  it('renderiza nav mobile com os 4 links na ordem correta', () => {
+    const html = renderToStaticMarkup(<NavegacaoMobile atual="/" />);
+    const navs = extrairTags(html, 'nav');
     const links = extrairLinks(html);
 
-    expect(links.map((l) => l.ariaCurrent)).toEqual([null, 'page', null, null]);
+    expect(navs).toHaveLength(1);
+    expect(obterAtributo(navs[0]!.attrs, 'aria-label')).toBe('Navegação principal mobile');
+    expect(links.map((l) => l.href)).toEqual(['/', '/transacoes', '/contas', '/importar']);
+    expect(links.map((l) => l.texto)).toEqual(['Painel', 'Transações', 'Contas', 'Importar']);
   });
 
-  it('não marca nenhum link como atual quando atual="/contasx"', () => {
-    const html = renderToStaticMarkup(<Navegacao atual="/contasx" />);
-    const links = extrairLinks(html);
+  it.each(CASOS_ROTA)(
+    'marca aria-current corretamente no mobile para atual="$atual"',
+    ({ atual, esperado }) => {
+      const html = renderToStaticMarkup(<NavegacaoMobile atual={atual} />);
+      const links = extrairLinks(html);
 
-    expect(links.every((l) => l.ariaCurrent === null)).toBe(true);
-  });
-
-  it('inclui nav com aria-label="Principal" e marca apenas Importar em /importar', () => {
-    const html = renderToStaticMarkup(<Navegacao atual="/importar" />);
-    const links = extrairLinks(html);
-
-    expect(html).toContain('<nav');
-    expect(html).toContain('aria-label="Principal"');
-    expect(links.map((l) => l.ariaCurrent)).toEqual([null, null, null, 'page']);
-  });
+      expect(links.map((l) => l.ariaCurrent)).toEqual(esperado);
+    },
+  );
 });

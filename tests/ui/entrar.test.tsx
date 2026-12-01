@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { renderToStaticMarkup } from 'react-dom/server';
 import PaginaEntrar from '../../src/app/entrar/page';
+import { extrairTags, obterAtributo, textoLimpo } from './html';
 
 async function renderizarEntrar(erro?: string) {
   const elemento = await PaginaEntrar({
@@ -12,13 +13,16 @@ async function renderizarEntrar(erro?: string) {
 describe('PaginaEntrar', () => {
   it('renderiza formulário POST para /api/auth/login sem alerta quando não há erro', async () => {
     const html = await renderizarEntrar();
+    const form = extrairTags(html, 'form')[0];
+    const botaoSubmit = extrairTags(html, 'button').find(
+      (btn) => textoLimpo(btn.conteudo) === 'Entrar com Google',
+    );
 
-    expect(html).toMatch(
-      /<form[^>]*method="post"[^>]*action="\/api\/auth\/login"|<form[^>]*action="\/api\/auth\/login"[^>]*method="post"/i,
-    );
-    expect(html).toMatch(
-      /<button[^>]*type="submit"[^>]*>[\s\S]*Entrar com Google[\s\S]*<\/button>/,
-    );
+    expect(form).toBeDefined();
+    expect(obterAtributo(form!.attrs, 'method')?.toLowerCase()).toBe('post');
+    expect(obterAtributo(form!.attrs, 'action')).toBe('/api/auth/login');
+    expect(botaoSubmit).toBeDefined();
+    expect(obterAtributo(botaoSubmit!.attrs, 'type')).toBe('submit');
     expect(html).not.toContain('role="alert"');
   });
 
