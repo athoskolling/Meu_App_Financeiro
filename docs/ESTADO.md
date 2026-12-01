@@ -21,7 +21,7 @@ A **base está pronta** (núcleo de domínio e as 6 telas com dados fictícios).
 
 ## O que fazer agora (por ordem)
 
-1. **Dono:** merge do PR `cto/reorganizacao-v1` e depois do PR `estrutura/contrato-v1` (issue #130).
+1. **Dono:** merge do PR #194 (`cto/reorganizacao-v1`) e depois do PR #195 (`estrutura/contrato-v1`), nessa ordem (issue #130).
 2. **Dono, em paralelo, porque leva tempo:**
    - #133 (A2): criar Supabase, Google OAuth e Vercel.
    - #147 (A14): conta Pluggy e MeuPluggy, autorizar Santander e Nubank **no mesmo dia** (trial).
