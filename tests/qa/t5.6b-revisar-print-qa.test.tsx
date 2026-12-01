@@ -188,4 +188,103 @@ describe('QA T5.6b: Bordas dos componentes com ViewModel sintético', () => {
     expect(contarLinhasTbody(htmlTabela)).toBe(0);
     expect(htmlTabela).not.toMatch(/#[0-9a-fA-F]{3,8}/);
   });
+
+  it('TabelaLinhasExtraidas suporta múltiplas linhas com edicao simultâneas, prioriza edicao sobre valorFormatado e tolera linha sem ambos', () => {
+    const html = renderToStaticMarkup(
+      <TabelaLinhasExtraidas
+        linhas={[
+          {
+            id: 'l-edit-1',
+            dataCurta: '12 out',
+            descricao: 'Restaurante A',
+            valorFormatado: '−R$ 99,99',
+            edicao: {
+              chave: 'k1',
+              valorInicial: '31,5',
+              rotuloCampo: 'Valor de Restaurante A em 12 out',
+            },
+            duplicada: false,
+            situacao: 'Revisar',
+            tomSituacao: 'aviso',
+          },
+          {
+            id: 'l-edit-2',
+            dataCurta: '11 out',
+            descricao: 'Padaria B',
+            edicao: {
+              chave: 'k2',
+              valorInicial: '14,20',
+              rotuloCampo: 'Valor de Padaria B em 11 out',
+            },
+            duplicada: false,
+            situacao: 'Revisada',
+            tomSituacao: 'confere',
+          },
+          {
+            id: 'l-leitura',
+            dataCurta: '10 out',
+            descricao: 'Mercado C',
+            valorFormatado: '−R$ 42,00',
+            duplicada: true,
+            situacao: 'Já importada',
+            tomSituacao: 'neutro',
+          },
+          {
+            id: 'l-vazia',
+            dataCurta: '9 out',
+            descricao: 'Lançamento sem valor',
+            duplicada: false,
+            situacao: 'Nova',
+            tomSituacao: 'confere',
+          },
+        ]}
+      />,
+    );
+
+    const inputs = extrairTags(html, 'input');
+    expect(contarLinhasTbody(html)).toBe(4);
+    expect(inputs).toHaveLength(2);
+    expect(
+      inputs.map((input) => ({
+        ariaLabel: obterAtributo(input.attrs, 'aria-label'),
+        value: obterAtributo(input.attrs, 'value'),
+        inputMode: obterAtributo(input.attrs, 'inputMode'),
+      })),
+    ).toEqual([
+      {
+        ariaLabel: 'Valor de Restaurante A em 12 out',
+        value: '31,5',
+        inputMode: 'decimal',
+      },
+      {
+        ariaLabel: 'Valor de Padaria B em 11 out',
+        value: '14,20',
+        inputMode: 'decimal',
+      },
+    ]);
+    expect(html).not.toContain('−R$ 99,99');
+    expect(html).toContain('−R$ 42,00');
+    expect(html).not.toContain('undefined');
+    expect(html).not.toMatch(/#[0-9a-fA-F]{3,8}/);
+  });
+
+  it('omite mensagemBloqueio quando confirmacao pendente permite confirmar', () => {
+    const vm = criarVmRevisar({
+      confirmacao: {
+        status: 'pendente',
+        podeConfirmar: true,
+        rotuloBotao: 'Confirmar 5 lançamentos',
+        mensagemBloqueio: 'Aviso que não deve aparecer quando liberado.',
+      },
+    });
+
+    const html = renderToStaticMarkup(<TelaRevisarPrint vm={vm} />);
+    const botaoConfirmar = extrairTags(html, 'button').find(
+      (b) => textoLimpo(b.conteudo) === 'Confirmar 5 lançamentos',
+    );
+
+    expect(botaoConfirmar).toBeDefined();
+    expect(temAtributo(botaoConfirmar!.attrs, 'disabled')).toBe(false);
+    expect(html).not.toContain('Aviso que não deve aparecer quando liberado.');
+  });
 });
