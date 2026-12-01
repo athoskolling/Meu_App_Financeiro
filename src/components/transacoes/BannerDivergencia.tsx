@@ -1,5 +1,5 @@
 import Link from 'next/link';
-import type { AlertaDivergenciaVM } from '../contratos/ui';
+import type { AlertaDivergenciaVM } from '../../contrato';
 
 export function BannerDivergencia({ alerta }: { alerta: AlertaDivergenciaVM }) {
   return (

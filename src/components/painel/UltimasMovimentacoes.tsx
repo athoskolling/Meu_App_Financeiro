@@ -1,5 +1,5 @@
 import Link from 'next/link';
-import type { MovimentacaoRecenteVM } from '../contratos/ui';
+import type { MovimentacaoRecenteVM } from '../../contrato';
 
 const CLASSE_VALOR_MOVIMENTACAO: Record<MovimentacaoRecenteVM['tipo'], string> = {
   receita: 'text-confere',

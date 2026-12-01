@@ -1,5 +1,5 @@
 import Link from 'next/link';
-import type { LinhaTransacaoVM } from '../contratos/ui';
+import type { LinhaTransacaoVM } from '../../contrato';
 
 const CLASSE_VALOR_TRANSACAO: Record<LinhaTransacaoVM['tipo'], string> = {
   receita: 'text-confere',

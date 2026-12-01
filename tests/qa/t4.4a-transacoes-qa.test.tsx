@@ -3,7 +3,7 @@ import { renderToStaticMarkup } from 'react-dom/server';
 import PaginaTransacoes from '../../src/app/(app)/transacoes/page';
 import { TelaTransacoes } from '../../src/components/transacoes/TelaTransacoes';
 import { obterTransacoesPrevia } from '../../src/components/previa/transacoes';
-import type { TransacoesVM } from '../../src/components/contratos/ui';
+import type { TransacoesVM } from '../../src/contrato';
 
 function extrairTbody(html: string): string {
   return /<tbody[\s\S]*?<\/tbody>/.exec(html)?.[0] ?? '';

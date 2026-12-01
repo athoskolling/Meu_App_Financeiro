@@ -7,7 +7,7 @@ import { ListaCategorias } from '../../src/components/painel/ListaCategorias';
 import { UltimasMovimentacoes } from '../../src/components/painel/UltimasMovimentacoes';
 import { CardContasConferidas } from '../../src/components/painel/CardContasConferidas';
 import { PAINEL_PREVIA } from '../../src/components/previa/painel';
-import type { DiaGastoVM } from '../../src/components/contratos/ui';
+import type { DiaGastoVM } from '../../src/contrato';
 
 function extrairBotaoPorAriaLabel(html: string, ariaLabel: string): string {
   const regex = new RegExp(`<button\\b[^>]*aria-label="${ariaLabel}"[^>]*>`, 'i');

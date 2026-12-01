@@ -1,4 +1,4 @@
-import type { EnviarPrintVM, LinhaExtraidaVM, RevisarPrintVM } from '../contratos/ui';
+import type { EnviarPrintVM, LinhaExtraidaVM, RevisarPrintVM } from '../../contrato';
 
 export const ENVIAR_PRINT_PREVIA: EnviarPrintVM = {
   ultimoPrintTexto: 'Último print: 12 out, cobre 6 a 12 out. O próximo precisa chegar até 19 out.',

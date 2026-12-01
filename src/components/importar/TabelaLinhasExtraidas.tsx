@@ -1,4 +1,4 @@
-import type { EstadoRevisao, LinhaExtraidaVM } from '../contratos/ui';
+import type { EstadoRevisao, LinhaExtraidaVM } from '../../contrato';
 
 export interface TabelaLinhasExtraidasProps {
   linhas: LinhaExtraidaVM[];

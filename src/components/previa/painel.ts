@@ -1,4 +1,4 @@
-import type { ResumoPainelVM } from '../contratos/ui';
+import type { ResumoPainelVM } from '../../contrato';
 
 export const PAINEL_PREVIA: ResumoPainelVM = {
   mesTitulo: 'Outubro de 2026',

@@ -1,4 +1,4 @@
-import type { TransacoesVM } from '../contratos/ui';
+import type { TransacoesVM } from '../../contrato';
 import { BannerDivergencia } from './BannerDivergencia';
 import { BarraFiltros } from './BarraFiltros';
 import { TabelaTransacoes } from './TabelaTransacoes';

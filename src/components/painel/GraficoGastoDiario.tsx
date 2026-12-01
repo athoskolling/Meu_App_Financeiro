@@ -1,4 +1,4 @@
-import type { DiaGastoVM } from '../contratos/ui';
+import type { DiaGastoVM } from '../../contrato';
 
 const CLASSE_COR_DIA: Record<DiaGastoVM['estado'], string> = {
   passado: 'bg-primaria',

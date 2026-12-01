@@ -1,4 +1,4 @@
-import type { ContasPatrimonioVM } from '../contratos/ui';
+import type { ContasPatrimonioVM } from '../../contrato';
 
 export function BlocoPatrimonio({ vm }: { vm: ContasPatrimonioVM }) {
   return (

@@ -25,7 +25,11 @@ async function mensagens(codigo: string, filePath: string): Promise<string[]> {
 /** O ESLint põe um prefixo antes da mensagem ("... import is restricted ..."). */
 const cita = (msgs: string[], mensagem: string) => msgs.some((m) => m.includes(mensagem));
 
+const MENSAGEM_CONTRATO =
+  'src/contrato/ é o contrato congelado entre as partes: só importa arquivos do próprio contrato (ADR-0031).';
+
 const APP = 'src/application/lancamentos/__probe__.ts';
+const CONTRATO = 'src/contrato/__probe__.ts';
 const COMP = 'src/components/painel/__probe__.tsx';
 
 describe('src/application/ só depende de domain/', () => {
@@ -62,11 +66,33 @@ describe('src/components/ só recebe ViewModel', () => {
   });
 
   it.each([
-    ['contrato de ViewModel', 'import type { ResumoPainelVM } from "../contratos/ui";'],
+    ['contrato de ViewModel', 'import type { ResumoPainelVM } from "../../contrato";'],
     ['react', 'import { useState } from "react";'],
     ['next/link', 'import Link from "next/link";'],
   ])('permite %s', async (_nome, codigo) => {
     expect(cita(await mensagens(codigo, COMP), MENSAGEM_COMPONENTS)).toBe(false);
+  });
+});
+
+describe('src/contrato/ não importa nada fora dele (ADR-0031)', () => {
+  it.each([
+    ['domínio', 'import type { Cents } from "../domain/money";'],
+    ['infraestrutura', 'import { env } from "../infrastructure/env";'],
+    ['tela', 'import { ResumoMes } from "../components/painel/ResumoMes";'],
+    ['react', 'import { useState } from "react";'],
+    ['zod', 'import { z } from "zod";'],
+  ])('barra %s', async (_nome, codigo) => {
+    expect(cita(await mensagens(codigo, CONTRATO), MENSAGEM_CONTRATO)).toBe(true);
+  });
+
+  it('permite o próprio contrato', async () => {
+    const msgs = await mensagens('import type { OpcaoVM } from "./viewmodels";', CONTRATO);
+    expect(cita(msgs, MENSAGEM_CONTRATO)).toBe(false);
+  });
+
+  it('application/ pode importar o contrato (resolve a issue #124)', async () => {
+    const msgs = await mensagens('import type { FonteDeDados } from "../../contrato";', APP);
+    expect(cita(msgs, MENSAGEM_APPLICATION)).toBe(false);
   });
 });
 

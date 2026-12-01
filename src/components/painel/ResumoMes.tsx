@@ -1,5 +1,5 @@
 import Link from 'next/link';
-import type { ResumoPainelVM } from '../contratos/ui';
+import type { ResumoPainelVM } from '../../contrato';
 
 export function ResumoMes({ vm }: { vm: ResumoPainelVM }) {
   return (

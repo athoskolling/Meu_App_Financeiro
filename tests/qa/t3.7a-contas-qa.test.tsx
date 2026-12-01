@@ -7,7 +7,7 @@ import { ListaCaixinhas } from '../../src/components/contas/ListaCaixinhas';
 import { CardConexoes } from '../../src/components/contas/CardConexoes';
 import { CardBackup } from '../../src/components/contas/CardBackup';
 import { CONTAS_PREVIA } from '../../src/components/previa/contas';
-import type { ContasPatrimonioVM, EstadoSelo } from '../../src/components/contratos/ui';
+import type { ContasPatrimonioVM, EstadoSelo } from '../../src/contrato';
 
 function criarVmPatrimonio(parcial: Partial<ContasPatrimonioVM>): ContasPatrimonioVM {
   return {

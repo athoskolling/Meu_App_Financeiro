@@ -3,7 +3,7 @@ import { renderToStaticMarkup } from 'react-dom/server';
 import PaginaImportar, { metadata } from '../../src/app/(app)/importar/page';
 import { TelaEnviarPrint } from '../../src/components/importar/TelaEnviarPrint';
 import { ENVIAR_PRINT_PREVIA } from '../../src/components/previa/importar';
-import type { EnviarPrintVM } from '../../src/components/contratos/ui';
+import type { EnviarPrintVM } from '../../src/contrato';
 
 describe('T5.6a: Tela Enviar print do Caju (/importar)', () => {
   it('1. renderiza página /importar padrão com h1, texto de âncora e lista <ol> com os 3 passos exatos', () => {

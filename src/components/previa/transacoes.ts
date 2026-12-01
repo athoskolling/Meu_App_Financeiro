@@ -1,4 +1,4 @@
-import type { AlertaDivergenciaVM, LinhaTransacaoVM, TransacoesVM } from '../contratos/ui';
+import type { AlertaDivergenciaVM, LinhaTransacaoVM, TransacoesVM } from '../../contrato';
 
 export const OPCOES_CONTA_PREVIA: readonly string[] = [
   'Todas',

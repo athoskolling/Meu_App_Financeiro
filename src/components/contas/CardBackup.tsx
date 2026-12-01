@@ -1,4 +1,4 @@
-import type { BackupResumoVM } from '../contratos/ui';
+import type { BackupResumoVM } from '../../contrato';
 
 export function CardBackup({ backup }: { backup: BackupResumoVM }) {
   return (
