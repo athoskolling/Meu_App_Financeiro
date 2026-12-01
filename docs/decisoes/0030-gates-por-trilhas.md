@@ -1,6 +1,6 @@
 # 0030 — Gates renumerados por trilhas, na ordem real de execução
 
-- **Status:** aceita pelo dono em 27/11/2026 (escolheu "renumerar por trilhas")
+- **Status:** substituída pela ADR-0031 em 01/12/2026 (aceita pelo dono em 27/11/2026)
 - **Atualiza:** a ordem e as tags do `docs/ROADMAP.md` e do `docs/equipes/GUIA_ATE_V1.md`; consolida a ordem da ADR-0028 (UI-First) nos gates
 - **Não muda:** escopo, regras financeiras, segurança, ids das tarefas e pastas dos cartões
 

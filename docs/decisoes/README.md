@@ -30,6 +30,7 @@ Cada decisão relevante vira um arquivo `NNNN-titulo.md` com contexto, decisão 
 | 0026 | Modo unificado em Gemini 4 enquanto o Claude estiver pausado (CTO em Carbon Medium/High, back-end em Neon Medium, UI e QA em Hydrogen XHigh, revisor único em Neon XHigh, fixer e tutor em Hydrogen High via `swarm`); `equipe-gemini/T{id}` aceita as duas áreas de código e `.claude/` + `equipe-claude/` seguem prontos para retomada imediata | `0026-operacao-unificada-gemini.md` |
 | 0029 | Código em `src/` por camada (clean architecture): `domain/`, `application/`, `infrastructure/` (ex-`lib/`), `app/`, `components/`; setas de dependência só para dentro, checadas pelo lint; áreas das equipes nos caminhos novos; transição em 2 PRs com a branch `estrutura/{slug}`, só para slugs aprovados em ADR e com merge do dono | `0029-estrutura-src-em-camadas.md` |
 | 0030 | Gates renumerados por trilha na ordem real: G0 Fundação, G1 Núcleo, G2 Telas com prévia, G3 Esqueleto do back-end, G4 Regras, G5 Sondagem, G6 Pluggy, G7 Painel com dados reais, G8 Caju, G9 Fechamento; tags v0.0 a v0.7 e v1.0 na ordem; ids de tarefa e pastas de cartão não mudam | `0030-gates-por-trilhas.md` |
+| 0031 | Projeto em duas partes independentes (A — Motor, B — Telas) ligadas por um contrato congelado em `src/contrato/` (ViewModels, `FonteDeDados`, rotas) e pela composição `src/composicao/` (`FONTE_DADOS=previa\|real`); gates Base, A1–A5, B1–B3 e V (v1.0); a issue do GitHub é o cartão; branches `parte-a/A{n}`, `parte-b/B{n}`, `integracao/V{n}`, `cto/`, `estrutura/`; Q16 decidida. **Substitui a 0030** e as partes de branch e cartão da 0023, 0025 e 0026 | `0031-duas-partes-independentes.md` |
 
 ## Propostas (aguardam o dono)
 
@@ -39,10 +40,9 @@ Nenhuma no momento.
 
 | # | Decisão | Vence |
 |---|---------|-------|
-| Q15 | Sincronização (cron diário, botão, lock em `sync_logs`, polling) | início do E3 |
-| Q14 | Motor de extração dos prints (Claude × GPT-5.6 Luna, medindo) | início do E5 |
-| Q16 | Recorte e compressão dos prints no cliente | início do E5 |
+| Q15 | Sincronização (cron diário, botão, lock em `sync_logs`, polling) | issue A18 (gate A3) |
+| Q14 | Motor de extração dos prints (Claude × GPT-5.6 Luna, medindo) | issue A31 (gate A5) |
 
-## A resolver na sondagem (E1b)
+## A resolver na sondagem (issue A18, gate A3)
 
 Sinal da conta corrente; significado de `date` no cartão; comportamento de `pending`; se as caixinhas chegam; webhooks; validade da API key.

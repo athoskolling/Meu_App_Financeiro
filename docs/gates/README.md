@@ -1,45 +1,35 @@
-# Gates: a ordem até a v1.0
+# Gates até a v1.0 (ADR-0031)
 
-Cada gate é um checklist que o `cto` preenche com evidências e que **só o dono fecha**. Os gates fecham na ordem dos números (ADR-0030); o trabalho de gates vizinhos pode andar em paralelo, mas a tag sai na ordem.
+O projeto está dividido em duas partes **independentes**, ligadas só pelo contrato em `src/contrato/`. Cada parte fecha os próprios gates em ordem, sem esperar a outra. O gate V junta as duas.
 
-| Gate | Trilha | O que entrega | Antes | Tag | Estado |
+| Gate | Parte | Entrega | Depende de | Tag | Estado |
 | --- | --- | --- | --- | --- | --- |
-| [G0](G0-fundacao.md) | base | repositório, CI, lint de isolamento, proteções do GitHub | E0 | `v0.0` | **fechado** em 15/10/2026 |
-| [G1](G1-nucleo-de-dominio.md) | núcleo | Money, NormalizedTransaction, identidade e dedup | E1 parte A | `v0.1` | em conferência (tarefas mescladas) |
-| [G2](G2-telas-com-previa.md) | visual | as 6 telas com ViewModel e dados fictícios (ADR-0028) | partes visuais de E2 a E5 | `v0.2` | em andamento (3 de 7 tarefas) |
-| [G3](G3-esqueleto-do-backend.md) | back-end | banco, RLS, auth, lançamento manual, deploy | E2 | `v0.3` | em andamento (T2.1) |
-| [G4](G4-regras-de-relatorio.md) | núcleo | gastos do período, transferências, categorizador | E1 parte B | `v0.4` | não começado |
-| [G5](G5-sondagem-pluggy.md) | integração | formato real da Pluggy, fixtures sintéticas, `[VERIFICAR]` | E1b | — | não começado |
-| [G6](G6-ingestao-pluggy.md) | integração | sincronização com Santander e Nubank | E3 | `v0.5` | não começado |
-| [G7](G7-painel-e-relatorios.md) | back-end | painel, transações e contas com dados reais | E4 | `v0.6` | não começado |
-| [G8](G8-caju-por-prints.md) | integração | importação do Caju por prints, com revisão humana | E5 | `v0.7` | não começado |
-| [G9](G9-fechamento.md) | fechamento | exportação, backup, README, critérios do MVP | E6 | `v1.0` | não começado |
+| [Base](Base.md) | — | G0 (fechado, v0.0), G1 núcleo de domínio e G2 telas com prévia, já mesclados. Falta o dono assinar. | — | `v0.2` | aberto |
+| [A1](A1.md) | A | Banco com RLS, login Google só do dono, lançamento manual pela fonte real, deploy na Vercel. | Base | `gate-A1` | aberto |
+| [A2](A2.md) | A | Gastos do período, transferências internas e categorizador, no domínio, com testes antes do código. | A1 | `gate-A2` | aberto |
+| [A3](A3.md) | A | Sondagem com fixtures sintéticas e sincronização idempotente com Santander e Nubank. | A2 | `gate-A3` | aberto |
+| [A4](A4.md) | A | Fonte real do painel, das transações e das contas; recategorização; exportação JSON/CSV. | A3 | `gate-A4` | aberto |
+| [A5](A5.md) | A | Parser, extração, mesclagem de prints e importação com staging; nada entra sem confirmação. | A4 | `gate-A5` | aberto |
+| [B1](B1.md) | B | Todas as telas leem a FonteDeDados; estados de carregando, erro e vazio; entrar e sair. | Base | `gate-B1` | aberto |
+| [B2](B2.md) | B | Lançamento manual, recategorizar, excluir, sincronizar, exportar; acessibilidade e acabamento. | B1 | `gate-B2` | aberto |
+| [B3](B3.md) | B | Enviar print (recorte, EXIF, compressão) e Revisar print (editar, descartar, adicionar, confirmar). | B2 | `gate-B3` | aberto |
+| [V](V.md) | integração | Fonte real em produção, conferências com dados reais, backup, README, licença e critérios da spec 19. | A5 e B3 | `v1.0` | aberto |
 
 ## Dependências
 
 ```
-G0 ─► G1 ─► G2 ─┬─► G3 ─┬────────► G6 ──► G7 ──► G9
-                │       │          ▲      ▲      ▲
-                ├─► G4 ─┼──────────┼──────┘      │
-                │       │          │             │
-                └─► G5 ─┼──────────┘             │
-                        └─► G8 ──────────────────┘
+            ┌─► A1 ─► A2 ─► A3 ─► A4 ─► A5 ─┐
+Base (v0.2)┤                               ├─► V (v1.0)
+            └─► B1 ─► B2 ─► B3 ─────────────┘
 ```
 
-- G2 vem antes do back-end porque o dono decidiu validar todas as telas primeiro (ADR-0028).
-- G3, G4 e G5 podem andar juntos depois do G2.
-- G6 precisa do G1 (identidade), do G3 (banco e auth) e do G5 (formato real da Pluggy).
-- G7 precisa do G6 e do G4 (`spendingForPeriod`).
-- G8 precisa do G3 e do G1; não espera o G6 nem o G7.
-- A T5.0 (um print do Caju por semana, fora do Git) é do dono e começa **já**, porque o G8 mede o erro sobre pelo menos 4 semanas.
-
-## Tarefas e cartões
-
-Os ids das tarefas **não mudaram** (T1.3, T2.5b, T4.3a…), nem as pastas dos cartões (`docs/tasks/E1/`, `E2/`…), porque o CI de limites e as branches usam esses nomes. Cada gate diz quais tarefas cobre. A tabela completa de tarefas está no `docs/ROADMAP.md`.
+- A Parte A e a Parte B não esperam uma à outra em nenhum ponto.
+- As ações do dono que levam tempo começam **já**: A2 (Supabase, Google, Vercel), A14 (Pluggy, tudo no mesmo dia) e A30 (um print do Caju por semana, por pelo menos 4 semanas).
+- Os gates antigos G0–G9 estão em `docs/historico/gates-g0-g9/`.
 
 ## Como fechar um gate
 
-1. Peça ao `cto`: _"Prepare o gate G{n}."_ Ele preenche `docs/gates/G{n}-*.md` com a evidência de cada item (PR, teste, comando).
-2. Responda às perguntas de explicação **com as suas palavras** (o `tutor` ajuda a estudar).
-3. Faça os itens que só você confere (saldos, mês fechado, restauração do dump) e anote o resultado **sem valores reais**.
-4. Marque o gate como fechado, faça o merge do PR do gate (branch `cto/`) e crie a tag da tabela (`git tag v0.{n}` e `git push --tags`).
+1. Peça ao `cto`: _"Prepare o gate {id}."_ Ele preenche `docs/gates/{id}.md` com a evidência de cada item numa branch `cto/gate-{id}`.
+2. Responda às perguntas com as suas palavras (o `tutor` ajuda a estudar).
+3. Faça o merge do PR do gate e crie a tag da tabela (`git tag <tag>` e `git push --tags`).
+4. Feche a issue do gate e o milestone.
