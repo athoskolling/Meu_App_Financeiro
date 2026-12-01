@@ -12,7 +12,7 @@ export interface IdentifiedTransaction {
   isNew: boolean;
 }
 
-/** NFD, sem marcas combinantes, minúsculas, espaços colapsados. A pontuação fica. */
+/** A pontuação fica. */
 export function normalizeText(s: string): string {
   return s
     .normalize('NFD')
@@ -46,7 +46,6 @@ export function identityKey(bk: string, occurrence: number, hash: Hash): string 
 }
 
 /**
- * Atribui ocorrência e identidade a cada transação do lote, na mesma ordem.
  * complete: o lote traz o período inteiro; é novo só o que passa do já gravado.
  * incremental: o lote traz só o que a fonte considera novo; continua a contagem.
  * Entradas inválidas são erro de programação.
@@ -73,9 +72,6 @@ export function assignIdentities(
     const inBatch = (seen.get(bk) ?? 0) + 1;
     seen.set(bk, inBatch);
     const occurrence = mode === 'complete' ? inBatch : existing + inBatch;
-    if (!Number.isSafeInteger(occurrence)) {
-      throw new Error('assignIdentities: ocorrência fora do intervalo de inteiros seguros');
-    }
     return {
       tx,
       baseKey: bk,
