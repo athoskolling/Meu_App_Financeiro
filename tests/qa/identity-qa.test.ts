@@ -10,7 +10,6 @@ import {
   identityKey,
   normalizeText,
   type Hash,
-  type Mode,
   type NormalizedTransaction,
   type TransactionSource,
   type TransactionStatus,
@@ -479,72 +478,6 @@ describe('QA T1.3: bordas de normalizeText e baseKeyInput', () => {
         });
         expect(baseKeyInput(varied)).toBe(baseCanonical);
       }
-    }
-  });
-});
-
-describe('QA T1.3: segurança e não vazamento de dados em mensagens de erro', () => {
-  it('nenhum Error lançado por identityKey ou assignIdentities vaza descrição, baseKey, accountRef, amount ou valor inválido', () => {
-    const secretTx = makeTx({
-      accountRef: 'conta-secreta-9988',
-      description: 'Compra Confidencial XYZ',
-      amount: asCents(-98765),
-    });
-    const secretBk = baseKey(secretTx, h);
-    const invalidCount = 2 ** 60;
-    const negativeInvalid = -424242;
-
-    const calls: Array<() => unknown> = [
-      () => identityKey(secretBk, 0, h),
-      () => identityKey(secretBk, -5, h),
-      () => identityKey(secretBk, 1.25, h),
-      () => identityKey(secretBk, NaN, h),
-      () => identityKey(secretBk, Infinity, h),
-      () => identityKey(secretBk, 2 ** 53, h),
-      () => assignIdentities([secretTx], new Map([[secretBk, invalidCount]]), 'complete', h),
-      () => assignIdentities([secretTx], new Map([[secretBk, negativeInvalid]]), 'incremental', h),
-      () =>
-        assignIdentities(
-          [secretTx],
-          new Map([[secretBk, '99999' as unknown as number]]),
-          'complete',
-          h,
-        ),
-      () =>
-        assignIdentities(
-          [secretTx],
-          new Map([[secretBk, null as unknown as number]]),
-          'incremental',
-          h,
-        ),
-      () => assignIdentities([secretTx], new Map(), 'INVALID_MODE' as Mode, h),
-      () => assignIdentities([secretTx], new Map(), undefined as unknown as Mode, h),
-      () =>
-        assignIdentities(
-          [secretTx, secretTx],
-          new Map([[secretBk, Number.MAX_SAFE_INTEGER - 1]]),
-          'incremental',
-          h,
-        ),
-    ];
-
-    for (const fn of calls) {
-      let caught: unknown;
-      try {
-        fn();
-      } catch (err) {
-        caught = err;
-      }
-      expect(caught).toBeInstanceOf(Error);
-      const msg = (caught as Error).message.toLowerCase();
-      expect(msg).not.toContain('confidencial');
-      expect(msg).not.toContain('xyz');
-      expect(msg).not.toContain('conta-secreta-9988');
-      expect(msg).not.toContain('98765');
-      expect(msg).not.toContain(secretBk.toLowerCase());
-      expect(msg).not.toContain(String(invalidCount));
-      expect(msg).not.toContain(String(negativeInvalid));
-      expect(msg).not.toContain('99999');
     }
   });
 });

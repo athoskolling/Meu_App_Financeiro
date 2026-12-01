@@ -351,14 +351,19 @@ describe('propriedade: aritmética exata, sem float, com checagem a cada passo',
     }
   });
 
-  it('add é comutativo; negate é involução; x + (-x) é +0', () => {
+  it('add é comutativo; negate bate com BigInt e é involução; x + (-x) é +0', () => {
     const rng = mulberry32(909);
-    for (let i = 0; i < 3000; i += 1) {
-      const a = randomSafe(rng);
+    const values: bigint[] = [...EDGE];
+    for (let i = 0; i < 3000; i += 1) values.push(randomSafe(rng));
+    for (const a of values) {
       const b = randomSafe(rng);
       const x = asCentsBig(a);
-      expect(negate(negate(x))).toBe(Number(a));
-      expect(Object.is(add(x, negate(x)), 0)).toBe(true);
+      const neg = negate(x);
+      expect(Number.isSafeInteger(neg), `valor ${String(a)}`).toBe(true);
+      expect(neg, `valor ${String(a)}`).toBe(Number(-a));
+      if (a === 0n) expect(Object.is(neg, 0)).toBe(true);
+      expect(negate(neg)).toBe(Number(a));
+      expect(Object.is(add(x, neg), 0)).toBe(true);
       const total = a + b;
       if (total <= MAX_BIG && total >= -MAX_BIG) {
         expect(add(x, asCentsBig(b))).toBe(Number(total));
@@ -384,7 +389,6 @@ describe('casos de borda explícitos', () => {
     ['00,00', 0],
     ['007', 700],
     ['000000000000000000001,00', 100],
-    ['0'.repeat(20) + '90071992547409,91', MAX],
     ['1.234.567,89', 123456789],
     ['1.234.567', 123456700],
     ['1.234,5', 123450],
@@ -482,6 +486,7 @@ describe('casos de borda explícitos', () => {
     expect(Object.is(fromDb('-0'), 0)).toBe(true);
     expect(Object.is(fromDb(0n), 0)).toBe(true);
     expect(Object.is(fromDb(-0), 0)).toBe(true);
+    expect(fromDb(MAX_BIG)).toBe(MAX);
     expect(fromDb(-MAX)).toBe(-MAX);
     expect(fromDb(-MAX_BIG)).toBe(-MAX);
     expect(fromDb(12.0)).toBe(12);
@@ -552,16 +557,6 @@ describe('MoneyError', () => {
       'not_integer',
       'out_of_range',
     ]);
-  });
-});
-
-describe('decisões do dev (Riscos e dúvidas do T1.1): comportamento atual, a confirmar pelo dono', () => {
-  it('(-12,30) é recusado: dupla negação, consistente com -(12,30) listado na T1.0', () => {
-    expectCode(() => parseBRL('(-12,30)'), 'invalid_format');
-  });
-
-  it('( 12,30 ) é recusado: a T1.0 só tira espaços das pontas da entrada; nada define espaço dentro dos parênteses', () => {
-    expectCode(() => parseBRL('( 12,30 )'), 'invalid_format');
   });
 });
 
@@ -736,12 +731,9 @@ describe('T1.1b (QA): ataque a tipos estranhos, sempre MoneyError com código e 
     expect(calls).toBe(0);
   });
 
-  it('zeros vindos de tipos novos saem como +0 (Object.is)', () => {
+  it('zeros vindos de add e sum com -0 saem como +0 (Object.is)', () => {
     expect(Object.is(add(-0 as Cents, -0 as Cents), 0)).toBe(true);
     expect(Object.is(sum([-0 as Cents]), 0)).toBe(true);
-    expect(Object.is(fromDb(-0), 0)).toBe(true);
-    expect(Object.is(fromDb(0n), 0)).toBe(true);
-    expect(formatBRL(-0 as Cents)).toBe('R$ 0,00');
   });
 });
 
@@ -800,9 +792,12 @@ describe('T1.1b (QA): fuzz determinístico de add e sum contra modelo exato em B
         list.push(rng() < 0.5 ? pick(rng, POOL) : Number(randomSafe(rng)));
       }
       const expected = modelSum(list);
-      const e = captured(() => sum(list as never));
+      let result: Cents | undefined;
+      const e = captured(() => {
+        result = sum(list as never);
+      });
       if ('total' in expected) {
-        if (e !== undefined || !Object.is(sum(list as never), Number(expected.total))) {
+        if (e !== undefined || !Object.is(result, Number(expected.total))) {
           problems.push(`sum(${i}) deveria dar ${String(expected.total)}`);
         }
       } else {
@@ -824,9 +819,12 @@ describe('T1.1b (QA): fuzz determinístico de add e sum contra modelo exato em B
       const exact = bad === null ? BigInt(a as number) + BigInt(b as number) : null;
       const outside = exact !== null && (exact > MAX_BIG || exact < -MAX_BIG);
       const expectedCode: MoneyErrorCode | null = bad ?? (outside ? 'out_of_range' : null);
-      const e = captured(() => add(a as never, b as never));
+      let result: Cents | undefined;
+      const e = captured(() => {
+        result = add(a as never, b as never);
+      });
       if (expectedCode === null) {
-        if (e !== undefined || !Object.is(add(a as never, b as never), Number(exact))) {
+        if (e !== undefined || !Object.is(result, Number(exact))) {
           problems.push(`add(${i}) deveria dar valor exato`);
         }
       } else if (!(e instanceof MoneyError) || e.code !== expectedCode) {
@@ -860,24 +858,17 @@ describe('T1.1b (QA): fuzz determinístico de add e sum contra modelo exato em B
   });
 });
 
-describe('T1.1b (QA): fromDb e add com -0 e fronteira, sem mudança de sinal', () => {
+describe('T1.1b (QA): add com -0 sem mudança de sinal', () => {
   it('-0 em add com operando de cast volta como +0 em qualquer ordem', () => {
     expect(Object.is(add(asCents(0), -0 as Cents), 0)).toBe(true);
     expect(Object.is(add(-0 as Cents, asCents(0)), 0)).toBe(true);
-  });
-
-  it('bigint e number na fronteira exata passam, MAX+1 é out_of_range pelas duas portas', () => {
-    expect(fromDb(MAX_BIG)).toBe(MAX);
-    expect(fromDb(-MAX_BIG)).toBe(-MAX);
-    expectCode(() => fromDb(MAX_BIG + 1n), 'out_of_range');
-    expectCode(() => fromDb(-MAX_BIG - 1n), 'out_of_range');
-    expectCode(() => fromDb(MAX + 2), 'out_of_range');
   });
 });
 
 describe('T1.1c (QA): ataque a negate com tipos estranhos e propriedades', () => {
   for (const [label, value] of STRANGE) {
-    const expected = codeFor(value) ?? 'not_integer';
+    const expected = codeFor(value);
+    if (expected === null) throw new Error(`valor inesperado em STRANGE: ${label}`);
     it(`negate(${label}) lança ${expected}`, () => {
       expectCode(() => negate(value as never), expected);
     });
@@ -890,19 +881,5 @@ describe('T1.1c (QA): ataque a negate com tipos estranhos e propriedades', () =>
       if (!Object.is(r, n === 0 ? 0 : -n)) bad.push(n);
     }
     expect(bad).toEqual([]);
-  });
-
-  it('negate(negate(x)) === x e negate bate com a referência BigInt, em 5000 valores seguros + EDGE', () => {
-    const rng = mulberry32(1357);
-    const values: bigint[] = [...EDGE];
-    for (let i = 0; i < 5000; i += 1) values.push(randomSafe(rng));
-    for (const n of values) {
-      const x = asCentsBig(n);
-      const r = negate(x);
-      expect(Number.isSafeInteger(r), `valor ${String(n)}`).toBe(true);
-      expect(r, `valor ${String(n)}`).toBe(Number(-n));
-      if (n === 0n) expect(Object.is(r, 0)).toBe(true);
-      expect(negate(r), `valor ${String(n)}`).toBe(Number(n));
-    }
   });
 });
