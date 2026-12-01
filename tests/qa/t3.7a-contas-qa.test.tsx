@@ -219,7 +219,7 @@ describe('QA T3.7a: CardConexoes (vazia, ativa vs expirada, acessibilidade dos b
 
 describe('QA T3.7a: CardBackup (botões com área de toque e aria-disabled)', () => {
   it('renderiza Exportar JSON e Exportar CSV com type="button", min-h-[44px] e aria-disabled="true"', () => {
-    const html = renderToStaticMarkup(<CardBackup backup={CONTAS_PREVIA.backup} />);
+    const html = renderToStaticMarkup(<CardBackup mensagem={CONTAS_PREVIA.backupMensagem} />);
 
     const matchJson = html.match(/<button\b([^>]*)>Exportar JSON<\/button>/);
     const matchCsv = html.match(/<button\b([^>]*)>Exportar CSV<\/button>/);

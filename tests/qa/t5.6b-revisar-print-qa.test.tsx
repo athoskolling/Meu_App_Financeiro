@@ -187,9 +187,11 @@ describe('QA T5.6b: Bordas dos componentes com ViewModel sintético', () => {
       totalIgnoradas: 0,
       linhas: [],
       barrasPrevia: [],
-      podeConfirmar: false,
-      mensagemBloqueio: undefined,
-      valorDestaqueInicial: '0,00',
+      confirmacao: {
+        status: 'pendente',
+        podeConfirmar: false,
+        rotuloBotao: 'Confirmar 5 lançamentos',
+      },
     });
 
     const html = renderToStaticMarkup(<TelaRevisarPrint vm={vm} />);
@@ -211,14 +213,7 @@ describe('QA T5.6b: Bordas dos componentes com ViewModel sintético', () => {
       expect(htmlCard).not.toMatch(/#[0-9a-fA-F]{3,8}/);
     }
 
-    const htmlTabela = renderToStaticMarkup(
-      <TabelaLinhasExtraidas
-        linhas={[]}
-        estado="aguardando"
-        valorDestaqueInicial="0,00"
-        rotuloCampoDestaque="Valor sintético"
-      />,
-    );
+    const htmlTabela = renderToStaticMarkup(<TabelaLinhasExtraidas linhas={[]} />);
     expect(htmlTabela).toContain('overflow-x-auto');
     expect(htmlTabela).toContain('min-w-[640px]');
     expect(htmlTabela).not.toMatch(/#[0-9a-fA-F]{3,8}/);

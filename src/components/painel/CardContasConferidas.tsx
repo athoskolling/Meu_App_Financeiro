@@ -2,7 +2,7 @@ import Link from 'next/link';
 import type { ContaConferidaVM, PendenciaPainelVM } from '../contratos/ui';
 import { SeloConferencia } from '../ui/SeloConferencia';
 
-export interface CardContasConferidasProps {
+interface CardContasConferidasProps {
   contasConferidas: ContaConferidaVM[];
   pendencias: PendenciaPainelVM[];
 }

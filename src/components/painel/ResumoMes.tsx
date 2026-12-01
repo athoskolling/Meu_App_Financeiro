@@ -1,7 +1,41 @@
 import Link from 'next/link';
-import type { ResumoPainelVM } from '../contratos/ui';
+import type { ResumoMesVM } from '../contratos/ui';
 
-export function ResumoMes({ vm }: { vm: ResumoPainelVM }) {
+function BotaoMes({
+  rotulo,
+  habilitado,
+  caminhoSeta,
+}: {
+  rotulo: string;
+  habilitado: boolean;
+  caminhoSeta: string;
+}) {
+  return (
+    <button
+      type="button"
+      aria-label={rotulo}
+      disabled={!habilitado}
+      className={`inline-flex h-[44px] w-[44px] items-center justify-center rounded-lg border border-borda text-texto transition-colors ${
+        habilitado
+          ? 'cursor-pointer bg-superficie hover:bg-superficie-sutil'
+          : 'cursor-not-allowed bg-transparent opacity-45'
+      }`}
+    >
+      <svg width="18" height="18" viewBox="0 0 18 18" aria-hidden="true">
+        <path
+          d={caminhoSeta}
+          fill="none"
+          stroke="currentColor"
+          strokeWidth="2"
+          strokeLinecap="round"
+          strokeLinejoin="round"
+        />
+      </svg>
+    </button>
+  );
+}
+
+export function ResumoMes({ vm }: { vm: ResumoMesVM }) {
   return (
     <section aria-label="Resumo do mês">
       <div className="flex flex-wrap items-center gap-x-5 gap-y-2">
@@ -9,48 +43,16 @@ export function ResumoMes({ vm }: { vm: ResumoPainelVM }) {
           {vm.mesTitulo}
         </h1>
         <div className="flex gap-1">
-          <button
-            type="button"
-            aria-label="Mês anterior"
-            disabled={!vm.podeVoltarMes}
-            className={`inline-flex h-[44px] w-[44px] items-center justify-center rounded-lg border border-borda text-texto transition-colors ${
-              vm.podeVoltarMes
-                ? 'cursor-pointer bg-superficie hover:bg-superficie-sutil'
-                : 'cursor-not-allowed bg-transparent opacity-45'
-            }`}
-          >
-            <svg width="18" height="18" viewBox="0 0 18 18" aria-hidden="true">
-              <path
-                d="M11 3 5 9l6 6"
-                fill="none"
-                stroke="currentColor"
-                strokeWidth="2"
-                strokeLinecap="round"
-                strokeLinejoin="round"
-              />
-            </svg>
-          </button>
-          <button
-            type="button"
-            aria-label="Próximo mês"
-            disabled={!vm.podeAvancarMes}
-            className={`inline-flex h-[44px] w-[44px] items-center justify-center rounded-lg border border-borda text-texto transition-colors ${
-              vm.podeAvancarMes
-                ? 'cursor-pointer bg-superficie hover:bg-superficie-sutil'
-                : 'cursor-not-allowed bg-transparent opacity-45'
-            }`}
-          >
-            <svg width="18" height="18" viewBox="0 0 18 18" aria-hidden="true">
-              <path
-                d="m7 3 6 6-6 6"
-                fill="none"
-                stroke="currentColor"
-                strokeWidth="2"
-                strokeLinecap="round"
-                strokeLinejoin="round"
-              />
-            </svg>
-          </button>
+          <BotaoMes
+            rotulo="Mês anterior"
+            habilitado={vm.podeVoltarMes}
+            caminhoSeta="M11 3 5 9l6 6"
+          />
+          <BotaoMes
+            rotulo="Próximo mês"
+            habilitado={vm.podeAvancarMes}
+            caminhoSeta="m7 3 6 6-6 6"
+          />
         </div>
       </div>
 

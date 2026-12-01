@@ -2,8 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { SeloConferencia } from '../../src/components/ui/SeloConferencia';
 import { FaixaPrevia } from '../../src/components/ui/FaixaPrevia';
-import { NavegacaoMobile } from '../../src/components/NavegacaoMobile';
-import { Navegacao } from '../../src/components/Navegacao';
+import { Navegacao, NavegacaoMobile } from '../../src/components/Navegacao';
 import { Cabecalho } from '../../src/components/Cabecalho';
 
 function extrairLinks(html: string) {
@@ -73,8 +72,8 @@ describe('QA T2.5b: SeloConferencia (todos os 4 estados)', () => {
   );
 });
 
-describe('QA T2.5b: FaixaPrevia (com e sem children)', () => {
-  it('renderiza role="status" e texto padrão sem children extras', () => {
+describe('QA T2.5b: FaixaPrevia', () => {
+  it('renderiza role="status" e texto padrão', () => {
     const html = renderToStaticMarkup(<FaixaPrevia />);
 
     expect(html).toContain('role="status"');
@@ -82,17 +81,6 @@ describe('QA T2.5b: FaixaPrevia (com e sem children)', () => {
       'Prévia visual com dados fictícios. As regras financeiras e conexões reais entram nas próximas etapas.',
     );
     expect(html).not.toMatch(/#[0-9a-fA-F]{3,8}/);
-  });
-
-  it('renderiza children opcionais mantendo role="status"', () => {
-    const html = renderToStaticMarkup(
-      <FaixaPrevia>
-        <button type="button">Alternar estado</button>
-      </FaixaPrevia>,
-    );
-
-    expect(html).toContain('role="status"');
-    expect(html).toContain('Alternar estado');
   });
 });
 

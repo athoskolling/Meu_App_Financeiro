@@ -1,11 +1,6 @@
 import Link from 'next/link';
 import type { MovimentacaoRecenteVM } from '../contratos/ui';
-
-const CLASSE_VALOR_MOVIMENTACAO: Record<MovimentacaoRecenteVM['tipo'], string> = {
-  receita: 'text-confere',
-  despesa: 'text-texto',
-  fora_dos_gastos: 'text-texto-suave',
-};
+import { BadgeMovimentacao, CLASSE_VALOR_MOVIMENTACAO } from '../ui/Movimentacao';
 
 export function UltimasMovimentacoes({
   ultimasMovimentacoes,
@@ -36,11 +31,7 @@ export function UltimasMovimentacoes({
               <span className="min-w-0">
                 <span className="block font-medium text-texto">{mov.descricao}</span>
                 <span className="block text-[13px] text-texto-suave">{mov.metadados}</span>
-                {mov.badge ? (
-                  <span className="mt-1 inline-block rounded bg-primaria-fundo px-2 py-0.5 text-[12px] font-semibold text-primaria">
-                    {mov.badge}
-                  </span>
-                ) : null}
+                {mov.badge ? <BadgeMovimentacao texto={mov.badge} /> : null}
               </span>
               <span
                 className={`text-right font-semibold whitespace-nowrap ${CLASSE_VALOR_MOVIMENTACAO[mov.tipo]}`}

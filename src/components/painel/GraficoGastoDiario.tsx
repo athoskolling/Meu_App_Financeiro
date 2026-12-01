@@ -6,7 +6,7 @@ const CLASSE_COR_DIA: Record<DiaGastoVM['estado'], string> = {
   futuro: 'bg-barra-futuro',
 };
 
-export interface GraficoGastoDiarioProps {
+interface GraficoGastoDiarioProps {
   maiorGastoTexto: string;
   descricaoGraficoDiario: string;
   diasGasto: DiaGastoVM[];

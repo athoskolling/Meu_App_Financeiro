@@ -117,7 +117,7 @@ describe('T3.7a: Tela Contas e patrimônio (/contas) e componentes puros', () =>
   });
 
   it('5. CardBackup renderiza Backup e botões Exportar JSON e Exportar CSV', () => {
-    const html = renderToStaticMarkup(<CardBackup backup={CONTAS_PREVIA.backup} />);
+    const html = renderToStaticMarkup(<CardBackup mensagem={CONTAS_PREVIA.backupMensagem} />);
 
     expect(html).toMatch(/<section\b[^>]*aria-label="Backup"[^>]*>/);
     expect(html).toContain('Backup');

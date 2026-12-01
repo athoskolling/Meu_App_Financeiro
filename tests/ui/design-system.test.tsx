@@ -2,8 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { SeloConferencia } from '../../src/components/ui/SeloConferencia';
 import { FaixaPrevia } from '../../src/components/ui/FaixaPrevia';
-import { Navegacao } from '../../src/components/Navegacao';
-import { NavegacaoMobile } from '../../src/components/NavegacaoMobile';
+import { Navegacao, NavegacaoMobile } from '../../src/components/Navegacao';
 import { Cabecalho } from '../../src/components/Cabecalho';
 
 function extrairLinks(html: string) {
@@ -63,19 +62,12 @@ describe('SeloConferencia', () => {
 });
 
 describe('FaixaPrevia', () => {
-  it('renderiza role="status" com texto padrão de prévia fictícia e aceita children', () => {
+  it('renderiza role="status" com texto padrão de prévia fictícia', () => {
     const html = renderToStaticMarkup(<FaixaPrevia />);
     expect(html).toContain('role="status"');
     expect(html).toContain(
       'Prévia visual com dados fictícios. As regras financeiras e conexões reais entram nas próximas etapas.',
     );
-
-    const htmlComFilhos = renderToStaticMarkup(
-      <FaixaPrevia>
-        <a href="/importar/revisar?estado=confere">Saldo confere</a>
-      </FaixaPrevia>,
-    );
-    expect(htmlComFilhos).toContain('Saldo confere');
   });
 });
 

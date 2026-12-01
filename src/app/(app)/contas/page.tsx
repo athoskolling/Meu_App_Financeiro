@@ -33,7 +33,7 @@ export default function PaginaContas() {
             conexoes={vm.conexoes}
             notaConexoes={vm.notaConexoes}
           />
-          <CardBackup backup={vm.backup} />
+          <CardBackup mensagem={vm.backupMensagem} />
         </aside>
       </div>
     </div>
