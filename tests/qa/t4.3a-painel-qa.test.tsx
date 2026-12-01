@@ -7,7 +7,14 @@ import { UltimasMovimentacoes } from '../../src/components/painel/UltimasMovimen
 import { CardContasConferidas } from '../../src/components/painel/CardContasConferidas';
 import { PAINEL_PREVIA } from '../../src/components/previa/painel';
 import type { DiaGastoVM, ResumoMesVM } from '../../src/components/contratos/ui';
-import { extrairClasses, extrairLinks, extrairTags, obterAtributo, temAtributo } from '../ui/html';
+import {
+  extrairClasses,
+  extrairLinks,
+  extrairTags,
+  obterAtributo,
+  temAtributo,
+  textoLimpo,
+} from '../ui/html';
 
 function criarResumoMes(parcial: Partial<ResumoMesVM> = {}): ResumoMesVM {
   return {
@@ -115,13 +122,16 @@ describe('QA T4.3a: GraficoGastoDiario (31 barras, tokens e bordas de calendári
         diasGasto={fevBissexto}
       />,
     );
-    const barrasBissexto = extrairTags(htmlBissexto, 'div').filter(
-      (d) => obterAtributo(d.attrs, 'data-dia') !== null,
-    );
+    const divsBissexto = extrairTags(htmlBissexto, 'div');
+    const barrasBissexto = divsBissexto.filter((d) => obterAtributo(d.attrs, 'data-dia') !== null);
+    const eixoBissexto = divsBissexto.find((d) => obterAtributo(d.attrs, 'aria-hidden') === 'true');
+    const rotulosEixo = eixoBissexto
+      ? extrairTags(eixoBissexto.conteudo, 'div').map((d) => textoLimpo(d.conteudo))
+      : [];
 
     expect(barrasBissexto).toHaveLength(29);
     expect(htmlBissexto).toContain('height:42px');
-    expect(htmlBissexto).toContain('>29<');
+    expect(rotulosEixo).toContain('29');
 
     const htmlVazio = renderToStaticMarkup(
       <GraficoGastoDiario

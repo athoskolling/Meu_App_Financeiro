@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { renderToStaticMarkup } from 'react-dom/server';
-import PaginaEntrar from '../../src/app/entrar/page';
+import PaginaEntrar, { metadata } from '../../src/app/entrar/page';
 import { extrairTags, obterAtributo, textoLimpo } from './html';
 
 async function renderizarEntrar(erro?: string) {
@@ -11,13 +11,16 @@ async function renderizarEntrar(erro?: string) {
 }
 
 describe('PaginaEntrar', () => {
-  it('renderiza formulário POST para /api/auth/login sem alerta quando não há erro', async () => {
+  it('renderiza metadata, formulário POST para /api/auth/login, sem <header> e sem alerta quando não há erro', async () => {
+    expect(metadata.title).toBe('Entrar · Meu Financeiro');
+
     const html = await renderizarEntrar();
     const form = extrairTags(html, 'form')[0];
     const botaoSubmit = extrairTags(html, 'button').find(
       (btn) => textoLimpo(btn.conteudo) === 'Entrar com Google',
     );
 
+    expect(extrairTags(html, 'header')).toHaveLength(0);
     expect(form).toBeDefined();
     expect(obterAtributo(form!.attrs, 'method')?.toLowerCase()).toBe('post');
     expect(obterAtributo(form!.attrs, 'action')).toBe('/api/auth/login');

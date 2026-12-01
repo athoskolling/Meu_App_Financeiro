@@ -150,9 +150,10 @@ describe('QA T5.6b: Bordas dos componentes com ViewModel sintético', () => {
       (b) => textoLimpo(b.conteudo) === 'Confirmar 5 lançamentos',
     );
 
-    expect(html).toContain('0</strong> linhas lidas');
-    expect(html).toContain('0</strong> novas');
-    expect(html).toContain('0</strong> já importadas, ignoradas');
+    const texto = textoLimpo(html);
+    expect(texto).toContain('0 linhas lidas');
+    expect(texto).toContain('0 novas');
+    expect(texto).toContain('0 já importadas, ignoradas');
     expect(contarLinhasTbody(html)).toBe(0);
     expect(botaoConfirmar).toBeDefined();
     expect(temAtributo(botaoConfirmar!.attrs, 'disabled')).toBe(true);

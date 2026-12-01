@@ -54,7 +54,7 @@ describe('T4.3a: Tela Painel e componentes puros', () => {
     expect(html).toContain('bg-texto');
     expect(html).toContain('bg-barra-futuro');
     expect(eixo).toBeDefined();
-    expect(eixo!.conteudo).toContain('>hoje<');
+    expect(extrairTags(eixo!.conteudo, 'div').map((d) => textoLimpo(d.conteudo))).toContain('hoje');
   });
 
   it('3. ListaCategorias renderiza as 6 categorias da fixture com valores formatados', () => {

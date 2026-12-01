@@ -1,25 +1,9 @@
 import { describe, expect, it } from 'vitest';
 import { renderToStaticMarkup } from 'react-dom/server';
-import PaginaEntrar, { metadata as entrarMetadata } from '../../src/app/entrar/page';
-import { extrairTags, obterAtributo } from '../ui/html';
+import PaginaEntrar from '../../src/app/entrar/page';
 
-describe('QA T2.5: PaginaEntrar (bordas e segurança)', () => {
-  it('tem metadata.title correto', () => {
-    expect(entrarMetadata.title).toBe('Entrar · Meu Financeiro');
-  });
-
-  it('mantém form POST para /api/auth/login e não renderiza <header>', async () => {
-    const html = renderToStaticMarkup(await PaginaEntrar({ searchParams: Promise.resolve({}) }));
-    const form = extrairTags(html, 'form')[0];
-
-    expect(form).toBeDefined();
-    expect(obterAtributo(form!.attrs, 'method')?.toLowerCase()).toBe('post');
-    expect(obterAtributo(form!.attrs, 'action')).toBe('/api/auth/login');
-    expect(extrairTags(html, 'header')).toHaveLength(0);
-  });
-
+describe('QA T2.5: PaginaEntrar (bordas e segurança de erro)', () => {
   it.each([
-    { rotulo: 'ausente', params: {} },
     { rotulo: 'vazio', params: { erro: '' } },
     { rotulo: 'toString (prototype)', params: { erro: 'toString' } },
     { rotulo: 'constructor (prototype)', params: { erro: 'constructor' } },
