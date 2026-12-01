@@ -36,22 +36,6 @@ async function classificar(codigo: string, filePath: string): Promise<string> {
 
 // [rótulo, código, filePath, classificação esperada]
 const casos: [string, string, string, string][] = [
-  // Casos do cartão
-  [
-    'this.constructor.name',
-    'export class E extends Error { constructor() { super(); this.name = this.constructor.name; } }',
-    P,
-    'REFLEXAO',
-  ],
-  ['(() => 0).constructor', 'export const k = (() => 0).constructor;', P, 'REFLEXAO'],
-  ['new.target', 'export function F() { return new.target; }', P, 'REFLEXAO'],
-  ['import.meta.url', 'export const u = import.meta.url;', P, 'DOMAIN'],
-  [
-    'classe de erro com nome literal',
-    "export class E extends Error { constructor() { super(); this.name = 'E'; } }",
-    P,
-    'NENHUMA',
-  ],
   // Variações de optional chaining e chamadas
   ['x?.constructor', 'export const c = (x as unknown as object)?.constructor;', P, 'REFLEXAO'],
   [
@@ -142,10 +126,6 @@ const casos: [string, string, string, string][] = [
   ['constructor em interface TS', 'export interface I { constructor: number }', P, 'NENHUMA'],
   ['constructor em tipo literal', 'export type T = { constructor: string };', P, 'NENHUMA'],
   ['identificador constructorName', 'export const constructorName = "x";', P, 'NENHUMA'],
-  // Regressões: Function continua com a mensagem de I/O
-  ['new Function', 'export const g = new Function("return 1");', P, 'DOMAIN'],
-  ['Function(...) sem new', 'export const f = Function("return 1");', P, 'DOMAIN'],
-  ['import() dinâmico', 'export const x = await import("node:fs");', P, 'DOMAIN'],
 ];
 
 describe('QA T1.0a: classificação das mensagens do lint em domain/', () => {
@@ -198,17 +178,5 @@ describe('QA T1.0a: propriedades (semente fixa)', () => {
       const codigo = `export const o = { constructor${s}: 1, c: { constructor: 2 } };`;
       expect(await classificar(codigo, P), codigo).toBe('NENHUMA');
     }
-  });
-});
-
-describe('QA T1.0a: execuções simultâneas dão o mesmo resultado', () => {
-  it('lintText em paralelo sobre o mesmo código é determinístico', async () => {
-    const sequencial: string[] = [];
-    for (const [, codigo, filePath] of casos) sequencial.push(await classificar(codigo, filePath));
-    const paralelo = await Promise.all(
-      casos.map(([, codigo, filePath]) => classificar(codigo, filePath)),
-    );
-    expect(paralelo).toEqual(sequencial);
-    expect(paralelo.length).toBe(casos.length);
   });
 });

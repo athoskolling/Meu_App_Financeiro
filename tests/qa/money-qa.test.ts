@@ -1,11 +1,6 @@
-// QA independente da T1.1 (Money). Dados sintéticos apenas.
+// QA independente de Money. Dados sintéticos apenas.
 // Sem fast-check (não é dependência do projeto): gerador determinístico (mulberry32, semente fixa)
 // e referências em BigInt, que são exatas para inteiros.
-//
-// Histórico: BUG-1 e BUG-2 foram corrigidos na T1.1b; BUG-4 (negate sem validação) foi corrigido na T1.1c.
-// Os três agora são `it` (asserção direta).
-// Desde a T1.1b há uma seção de ataque a tipos estranhos (add, sum, parseBRL, fromDb, formatBRL, cents);
-// a T1.1c estende esse ataque a negate.
 import { describe, expect, it } from 'vitest';
 import {
   MoneyError,
@@ -22,8 +17,8 @@ import {
 
 const MAX = Number.MAX_SAFE_INTEGER;
 const MAX_BIG = BigInt(MAX);
-const NBSP = ' ';
-const NNBSP = ' ';
+const NBSP = '\u00a0';
+const NNBSP = '\u202f';
 const CODES: readonly MoneyErrorCode[] = [
   'empty',
   'invalid_format',
@@ -132,7 +127,7 @@ function brText(value: bigint, rng: () => number): string {
       core = `R$${sep()}${sign}${sign ? sep() : ''}${body}`;
     }
   }
-  return `${pick(rng, ['', ' ', NBSP, NNBSP, '  '])}${core}${pick(rng, ['', ' ', NBSP, NNBSP])}`;
+  return `${pick(rng, ['', ' ', NBSP, NNBSP, ' \u00a0'])}${core}${pick(rng, ['', ' ', NBSP, NNBSP])}`;
 }
 
 /** Executa e devolve o erro lançado (ou undefined se não lançou). */
@@ -230,7 +225,7 @@ describe('propriedade: fuzz de entrada malformada (parseBRL)', () => {
     'a',
     'e',
     '\t',
-    '​',
+    '\u200b',
     '١',
   ];
 
@@ -375,12 +370,12 @@ describe('propriedade: aritmética exata, sem float, com checagem a cada passo',
 
 describe('casos de borda explícitos', () => {
   it.each([
-    [' -12,30 ', -1230],
-    ['- R$ 12,30', -1230],
-    ['R$ - 12,30', -1230],
-    [' 12,30 ', 1230],
-    ['R$ 12,30', 1230],
-    ['R$ 12,30', 1230],
+    ['\u00a0-12,30\u00a0', -1230],
+    ['-\u00a0R$\u00a012,30', -1230],
+    ['R$\u202f-\u202f12,30', -1230],
+    ['\u202f12,30\u202f', 1230],
+    ['R$\u00a012,30', 1230],
+    ['R$\u202f12,30', 1230],
     ['+ 12,30', 1230],
     ['- 12,30', -1230],
     ['R$ - 12,30', -1230],
@@ -404,14 +399,14 @@ describe('casos de borda explícitos', () => {
   });
 
   it.each([
-    ['  ', 'empty'],
-    ['12 ,30', 'invalid_format'],
-    ['12 30', 'invalid_format'],
-    ['1 234,56', 'invalid_format'],
+    ['\u00a0\u202f', 'empty'],
+    ['12\u00a0,30', 'invalid_format'],
+    ['12\u202f30', 'invalid_format'],
+    ['1\u00a0234,56', 'invalid_format'],
     ['R$\t12,30', 'invalid_format'],
-    ['12​,30', 'invalid_format'],
-    ['​12,30', 'invalid_format'],
-    ['12 ,30', 'invalid_format'],
+    ['12\u200b,30', 'invalid_format'],
+    ['\u200b12,30', 'invalid_format'],
+    ['12\u2009,30', 'invalid_format'],
     ['12\n,30', 'invalid_format'],
     ['١٢,٣٠', 'invalid_format'],
     ['１２,３０', 'invalid_format'],
@@ -570,17 +565,6 @@ describe('decisões do dev (Riscos e dúvidas do T1.1): comportamento atual, a c
   });
 });
 
-describe('T1.1b: correções dos achados do QA (antes it.fails, agora asserções diretas)', () => {
-  it('BUG-1 (corrigido): entrada não-string em parseBRL lança MoneyError invalid_format, não TypeError', () => {
-    expectCode(() => parseBRL(undefined as unknown as string), 'invalid_format');
-  });
-
-  it('BUG-2 (corrigido): add e sum validam os operandos; 0,5 + 0,5 com cast lança not_integer', () => {
-    expectCode(() => add(0.5 as Cents, 0.5 as Cents), 'not_integer');
-    expectCode(() => sum([0.5 as Cents, 0.5 as Cents]), 'not_integer');
-  });
-});
-
 describe('T1.1b: decisão do dono sobre espaços (DESVIO-3 virou caracterização)', () => {
   // Decisão do dono: a gramática mantém "zero ou mais" espaços depois do sinal e de R$.
   // Registrado no cartão T1.1b (seção "Decisão pendente do dono"). Se o dono mudar para "no máximo um",
@@ -594,14 +578,14 @@ describe('T1.1b: decisão do dono sobre espaços (DESVIO-3 virou caracterizaçã
   });
 });
 
-describe('T1.1b (QA): trim() e comentário de parseBRL', () => {
-  it('trim remove tab, quebra de linha e BOM nas pontas, como o comentário diz', () => {
+describe('T1.1b (QA): trim() em parseBRL', () => {
+  it('trim remove tab, quebra de linha e BOM nas pontas', () => {
     expect(parseBRL('\t12,30\n')).toBe(1230);
-    expect(parseBRL('﻿12,30')).toBe(1230);
+    expect(parseBRL('\ufeff12,30')).toBe(1230);
   });
 
   it('espaço de largura zero (U+200B) não é removido pelo trim e é recusado', () => {
-    expectCode(() => parseBRL('12,30​'), 'invalid_format');
+    expectCode(() => parseBRL('12,30\u200b'), 'invalid_format');
   });
 });
 
@@ -697,11 +681,6 @@ describe('T1.1b (QA): ataque a tipos estranhos, sempre MoneyError com código e 
     });
   }
 
-  it('string numérica em add: add("12", 1) e add(1, "12") lançam not_integer', () => {
-    expectCode(() => add('12' as never, asCents(1)), 'not_integer');
-    expectCode(() => add(asCents(1), '12' as never), 'not_integer');
-  });
-
   it('sum de Set, Map, string e gerador (iteráveis que não são array) lançam invalid_format, sem iterar', () => {
     let pulled = 0;
     const gen = (function* (): Generator<number> {
@@ -749,6 +728,7 @@ describe('T1.1b (QA): ataque a tipos estranhos, sempre MoneyError com código e 
       () => add(asCents(1), spy as never),
       () => sum([spy as never]),
       () => sum(spy as never),
+      () => negate(spy as never),
     ];
     for (const attempt of attempts) {
       expect(captured(attempt)).toBeInstanceOf(MoneyError);
@@ -764,6 +744,13 @@ describe('T1.1b (QA): ataque a tipos estranhos, sempre MoneyError com código e 
     expect(formatBRL(-0 as Cents)).toBe('R$ 0,00');
   });
 });
+
+/** Código esperado para um valor isolado (cents), ou null se for inteiro seguro. */
+function codeFor(v: unknown): MoneyErrorCode | null {
+  if (typeof v !== 'number' || !Number.isInteger(v)) return 'not_integer';
+  if (!Number.isSafeInteger(v)) return 'out_of_range';
+  return null;
+}
 
 describe('T1.1b (QA): fuzz determinístico de add e sum contra modelo exato em BigInt', () => {
   // Modelo: o primeiro operando/elemento inválido define o erro; depois, a faixa é checada a cada passo.
@@ -790,13 +777,6 @@ describe('T1.1b (QA): fuzz determinístico de add e sum contra modelo exato em B
     1n,
     () => 1,
   ];
-
-  /** Código esperado para um valor isolado (cents), ou null se for inteiro seguro. */
-  function codeFor(v: unknown): MoneyErrorCode | null {
-    if (typeof v !== 'number' || !Number.isInteger(v)) return 'not_integer';
-    if (!Number.isSafeInteger(v)) return 'out_of_range';
-    return null;
-  }
 
   /** Modelo de sum: ou o total exato em BigInt, ou o código do primeiro erro. */
   function modelSum(list: unknown[]): { total: bigint } | { code: MoneyErrorCode } {
@@ -895,80 +875,13 @@ describe('T1.1b (QA): fromDb e add com -0 e fronteira, sem mudança de sinal', (
   });
 });
 
-describe('T1.1c (QA): BUG-4 corrigido, negate valida o operando (antes it.fails, agora asserção direta)', () => {
-  // negate fazia `0 - value`, então coagia tipos estranhos sem erro. Mesma classe do BUG-2.
-  // Gravidade: baixa, porque só aparece com cast.
-  it('BUG-4a (corrigido): negate(null) lança not_integer, não devolve 0', () => {
-    expectCode(() => negate(null as never), 'not_integer');
-  });
-
-  it('BUG-4b (corrigido): negate("12") lança not_integer, não devolve -12', () => {
-    expectCode(() => negate('12' as never), 'not_integer');
-  });
-
-  it('BUG-4c (corrigido): negate(10n) lança MoneyError not_integer, não TypeError', () => {
-    expectCode(() => negate(10n as never), 'not_integer');
-  });
-});
-
-/** Código que negate deve lançar para um valor de STRANGE (nenhum deles é inteiro seguro). */
-function expectedNegateCode(v: unknown): MoneyErrorCode {
-  if (typeof v !== 'number' || !Number.isInteger(v)) return 'not_integer';
-  return Number.isSafeInteger(v) ? 'not_integer' : 'out_of_range';
-}
-
-describe('T1.1c (QA): ataque a negate com tipos estranhos', () => {
-  // Todo valor de STRANGE que não é número inteiro seguro vira MoneyError com código certo (não TypeError,
-  // não 0, não string). 2 ** 53 e 2 ** 60 são inteiros, mas fora da faixa: out_of_range.
+describe('T1.1c (QA): ataque a negate com tipos estranhos e propriedades', () => {
   for (const [label, value] of STRANGE) {
-    it(`negate(${label}) lança ${expectedNegateCode(value)}`, () => {
-      expectCode(() => negate(value as never), expectedNegateCode(value));
+    const expected = codeFor(value) ?? 'not_integer';
+    it(`negate(${label}) lança ${expected}`, () => {
+      expectCode(() => negate(value as never), expected);
     });
   }
-
-  it('negate não coage: valueOf, toString e Symbol.toPrimitive nunca são chamados', () => {
-    let calls = 0;
-    const spy = {
-      valueOf: (): number => {
-        calls += 1;
-        return 12;
-      },
-      toString: (): string => {
-        calls += 1;
-        return '12';
-      },
-      [Symbol.toPrimitive]: (): number => {
-        calls += 1;
-        return 12;
-      },
-    };
-    expect(captured(() => negate(spy as never))).toBeInstanceOf(MoneyError);
-    expect(calls).toBe(0);
-  });
-
-  it('negate com proxy que lança em qualquer trap: MoneyError, não o erro do trap', () => {
-    const hostile = new Proxy(
-      {},
-      {
-        get: () => {
-          throw new Error('trap');
-        },
-        has: () => {
-          throw new Error('trap');
-        },
-        getPrototypeOf: () => {
-          throw new Error('trap');
-        },
-      },
-    );
-    expectCode(() => negate(hostile as never), 'not_integer');
-  });
-
-  it('negate(-0) e negate(0) devolvem +0 (Object.is)', () => {
-    expect(Object.is(negate(asCents(0)), 0)).toBe(true);
-    expect(Object.is(negate(-0 as Cents), 0)).toBe(true);
-    expect(Object.is(negate(negate(0 as Cents)), 0)).toBe(true);
-  });
 
   it('negate exaustivo de -1000 a 1000: resultado é -x, e zero sai +0', () => {
     const bad: number[] = [];

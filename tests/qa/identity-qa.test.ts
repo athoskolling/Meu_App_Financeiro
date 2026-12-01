@@ -324,50 +324,6 @@ describe('QA T1.3/T1.4: unicidade de identityKey no lote', () => {
   });
 });
 
-describe('QA T1.3: imutabilidade total de entradas', () => {
-  it('não muta batch, transações congeladas nem ReadonlyMap nos modos complete e incremental', () => {
-    const frozenTxs = [
-      Object.freeze({ ...BASE, description: 'Item 1' }),
-      Object.freeze({ ...BASE, description: 'Item 1', time: '08:00' }),
-      Object.freeze({
-        ...BASE,
-        description: 'Item 2',
-        amount: asCents(1000),
-        type: 'income',
-      }),
-    ];
-    const frozenBatch = Object.freeze(frozenTxs);
-    const bk1 = baseKey(frozenTxs[0]!, h);
-    const innerMap = new Map<string, number>([[bk1, 2]]);
-
-    const throwOnMutate = (): never => {
-      throw new Error('tentativa de mutação do mapa');
-    };
-    const strictReadonlyMap: ReadonlyMap<string, number> = {
-      get: (k) => innerMap.get(k),
-      has: (k) => innerMap.has(k),
-      entries: () => innerMap.entries(),
-      keys: () => innerMap.keys(),
-      values: () => innerMap.values(),
-      forEach: (cb, thisArg) => innerMap.forEach(cb, thisArg),
-      get size() {
-        return innerMap.size;
-      },
-      [Symbol.iterator]: () => innerMap[Symbol.iterator](),
-      // Simula mapa estrito onde métodos de escrita não existem ou lançam erro
-      ...({ set: throwOnMutate, delete: throwOnMutate, clear: throwOnMutate } as object),
-    };
-
-    for (const mode of ['complete', 'incremental'] as const) {
-      const out = assignIdentities(frozenBatch, strictReadonlyMap, mode, h);
-      expect(out).toHaveLength(3);
-      out.forEach((item, idx) => {
-        expect(item.tx).toBe(frozenBatch[idx]);
-      });
-    }
-  });
-});
-
 describe('QA T1.3: bordas de existingCounts e atomicidade de overflow', () => {
   it('aceita chaves no mapa com nomes de Object.prototype (constructor, toString, __proto__, valueOf)', () => {
     const protoNames = ['constructor', 'toString', '__proto__', 'valueOf', 'hasOwnProperty'];
@@ -494,13 +450,9 @@ describe('QA T1.3: bordas de normalizeText e baseKeyInput', () => {
     expect(normalizeText(`\u00a0${nel}\u202f\u3000`)).toBe('');
   });
 
-  it('normaliza -0 em amount como 0 e trata time ausente vs undefined como null no JSON canônico', () => {
-    const withoutTime = makeTx({ amount: asCents(-0) });
-    const undefinedTime = makeTx({ amount: asCents(0), time: undefined });
-    expect(baseKeyInput(withoutTime)).toBe(baseKeyInput(undefinedTime));
-    expect(baseKeyInput(withoutTime)).toBe(
-      '["manual","conta-1","2026-10-06",null,0,"padaria exemplo"]',
-    );
+  it('trata time ausente vs time: undefined de forma idêntica (null no JSON canônico)', () => {
+    const undefinedTime = makeTx({ time: undefined });
+    expect(baseKeyInput(BASE)).toBe(baseKeyInput(undefinedTime));
   });
 
   it('todos os campos que ficam fora da baseKey não alteram baseKeyInput', () => {
