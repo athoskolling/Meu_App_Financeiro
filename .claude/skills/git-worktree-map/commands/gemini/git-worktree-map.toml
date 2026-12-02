@@ -1,0 +1,13 @@
+description = "Visualizar e diagnosticar branches e worktrees Git (árvore ASCII, tabelas, SVG/HTML e preview de terminal, somente leitura)"
+prompt = """
+Activate and follow the `git-worktree-map` skill to inspect the target Git repository in strictly read-only mode (never run mutating or destructive git commands).
+
+Present:
+1. Summary header + ASCII/Unicode topology tree (with `--graph` when helpful or requested)
+2. Structured Markdown tables (Worktrees, Local Branches, Remote-Only Branches)
+3. Prioritized read-only diagnostics with safe suggested commands
+4. SVG/HTML visual output (saved outside the inspected repo) and/or `--terminal-preview` as appropriate for the host environment
+
+Optional user arguments (repo path or flags such as --graph, --no-remotes, --terminal-preview):
+{{args}}
+"""

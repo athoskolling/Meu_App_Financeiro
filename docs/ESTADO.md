@@ -1,0 +1,112 @@
+# Estado do projeto
+
+> Atualizado em **01/12/2026**, na reorganização em duas partes (ADR-0031).
+> Quem atualiza: o `cto`, a cada merge de gate. Este é o primeiro arquivo a ler para saber onde estamos.
+
+## Em uma frase
+
+A **base está pronta** (núcleo de domínio e as 6 telas com dados fictícios). Falta todo o resto, que agora está dividido em **duas partes independentes**: a **Parte A (Motor)**, que faz o back-end, e a **Parte B (Telas)**, que liga as telas ao contrato. Elas só se encontram no **gate V**, que entrega a v1.0.
+
+## Onde estamos
+
+| Etapa | Estado |
+| --- | --- |
+| G0 Fundação | **fechado** (tag `v0.0`, 15/10/2026) |
+| Núcleo de domínio (Money, NormalizedTransaction, identidade e dedup) | **pronto na `main`**, falta o dono assinar (Gate Base) |
+| 6 telas com prévia (Entrar, Painel, Transações, Contas, Enviar print, Revisar print) | **prontas na `main`**, falta a aprovação visual do dono (Gate Base) |
+| Qualidade do código na `main` | typecheck, lint e 1202 testes verdes; **o `pnpm build` falha** por um aviso de segurança do Next.js (resolvido na issue A1) |
+| Reorganização (ADR-0031) | **feita**: gates novos, 64 issues novas, regras de branch novas; aguardando o merge do dono (issue X1) |
+
+**Passo atual:** Gate Base. O que destrava tudo é a **issue X1** (#130): o dono faz o merge dos dois PRs da reorganização.
+
+## O que fazer agora (por ordem)
+
+1. **Dono:** merge do PR #194 (`cto/reorganizacao-v1`) e depois do PR #195 (`estrutura/contrato-v1`), nessa ordem (issue #130).
+2. **Dono, em paralelo, porque leva tempo:**
+   - #133 (A2): criar Supabase, Google OAuth e Vercel.
+   - #147 (A14): conta Pluggy e MeuPluggy, autorizar Santander e Nubank **no mesmo dia** (trial).
+   - #165 (A30): guardar **um print do Caju por semana**, fora do Git, a partir de já (o gate V precisa de 4 semanas).
+3. **Depois do X1**, as duas equipes começam ao mesmo tempo, sem esperar uma à outra:
+   - Parte A: #132 (A1, dependências e correção do Next.js) e #141 (A9, casos de teste das regras), #148 (A15, sondagem), #166 (A31, ADR do extrator).
+   - Parte B: #173 (B1, telas lendo a `FonteDeDados`).
+4. **Dono:** fechar o Gate Base (#131): responder às perguntas, aprovar as telas, tag `v0.2`.
+
+## Como o projeto está dividido
+
+```
+                     src/contrato/  (tipos + rotas, congelado: só muda com ADR)
+                    ┌──────────────┴──────────────┐
+   Parte A — Motor (back-end)            Parte B — Telas (front-end)
+   implementa a fonte REAL               usa a fonte de PRÉVIA
+   src/domain, application,              src/app (fora de api/), components,
+   infrastructure, app/api, drizzle,     styles, public, README
+   scripts
+   Gates A1 → A2 → A3 → A4 → A5          Gates B1 → B2 → B3
+                    └──────────────┬──────────────┘
+                       Gate V: FONTE_DADOS=real → v1.0
+```
+
+- **O contrato** (`src/contrato/`) define o que cada tela recebe (ViewModels prontos, com dinheiro já formatado) e cada ação que ela pode pedir (`FonteDeDados`). `src/composicao/fonte.ts` escolhe a fonte: prévia (padrão) ou real (`FONTE_DADOS=real`).
+- **A Parte B** constrói e testa tudo contra a fonte de prévia. **A Parte A** implementa a fonte real e prova com testes que ela cumpre o mesmo contrato. Nenhuma espera a outra.
+- **Fechadas todas as issues, o projeto está pronto.** Não há trabalho fora delas.
+
+## Gates
+
+| Gate | Parte | Entrega | Tag | Issues |
+| --- | --- | --- | --- | --- |
+| [Base](gates/Base.md) | — | assinatura do que já está pronto | `v0.2` | #130, #131 |
+| [A1](gates/A1.md) | A | banco, acesso, lançamento manual, deploy | `gate-A1` | #132–#140 |
+| [A2](gates/A2.md) | A | regras de relatório | `gate-A2` | #141–#146 |
+| [A3](gates/A3.md) | A | Pluggy (Santander e Nubank) | `gate-A3` | #147–#158 |
+| [A4](gates/A4.md) | A | consultas reais e exportação | `gate-A4` | #159–#164 |
+| [A5](gates/A5.md) | A | Caju por prints (motor) | `gate-A5` | #165–#172 |
+| [B1](gates/B1.md) | B | telas ligadas ao contrato | `gate-B1` | #173–#176 |
+| [B2](gates/B2.md) | B | ações e acabamento | `gate-B2` | #177–#181 |
+| [B3](gates/B3.md) | B | telas do Caju | `gate-B3` | #182–#185 |
+| [V](gates/V.md) | integração | dados reais, backup, README, licença, v1.0 | `v1.0` | #186–#193 |
+
+No GitHub: filtre por milestone (um por gate), por `parte:A` / `parte:B` / `parte:V` / `parte:base`, por `area:dono` (o que só você faz) e por `pronto-agora` (o que pode começar já). A lista completa com dependências está em `docs/ROADMAP.md`.
+
+## Branches
+
+| Branch | Quando | Merge |
+| --- | --- | --- |
+| `parte-a/A{n}` (ex.: `parte-a/A7`) | issue da Parte A | `cto` |
+| `parte-b/B{n}` (ex.: `parte-b/B4`) | issue da Parte B | `cto` |
+| `integracao/V{n}` | issue do gate V | dono |
+| `cto/{assunto}` (ex.: `cto/gate-a1`, `cto/A18-adr`) | ADR, gate, docs, CI, sem código | dono |
+| `estrutura/{slug}` | mudança de estrutura ou de contrato com ADR aceita | dono |
+
+O job `limites` do CI reprova qualquer outro nome e qualquer arquivo fora da área. As branches `equipe-claude/` e `equipe-gemini/` deixaram de valer.
+
+## Quem faz o quê
+
+- **Parte A:** equipe Claude (`dev-backend`, `qa`, `revisor`), ou a equipe Gemini no modo unificado (ADR-0026) enquanto o Claude estiver pausado.
+- **Parte B:** equipe Gemini (`gemini-dev-frontend`, `gemini-qa`, `gemini-revisor`).
+- **CTO:** prepara ADRs e gates, faz o merge das tarefas. O orquestrador Claude (Opus) só entra quando outro modelo falhar.
+- **Dono:** aprova ADRs, faz as ações de conta e dados reais (`area:dono`), responde às perguntas dos gates, faz o merge das branches `cto/`, `estrutura/` e `integracao/`, cria as tags.
+
+## O que foi limpo em 01/12/2026
+
+- 73 issues antigas fechadas com o rótulo `substituida` e um comentário apontando a issue nova; 5 do pós-MVP fechadas com `pos-v1`. Milestones G1–G9 e "Pós-MVP" fechados.
+- PR #102 (nota da ADR-0022 sobre U+FEFF) incorporado ao PR da reorganização.
+- Gates G0–G9, cartões de `docs/tasks/`, `GUIA_ATE_V1.md` e o roteiro antigo movidos para `docs/historico/`.
+- Dúvida da issue #124 resolvida: o contrato saiu de `src/components/contratos/` para `src/contrato/`.
+- Q16 (recorte e compressão dos prints) decidida na ADR-0031.
+- Skills novas instaladas em `.claude/skills/` e `.agents/skills/`: `git-worktree-map`, `autoresearch`, `harness2`, `find-skills` e `playwright-cli` (origem e licença em cada `FONTE.md`; licenças sem declaração ficam para a V7).
+
+## Equivalência com os ids antigos
+
+| Antigo | Novo |
+| --- | --- |
+| G1 e G2 (T1.0–T1.4g, T2.5–T5.6b) | Gate Base: X1, X2 |
+| G3 (T2.1–T2.11, ADR-0027, aviso do Next) | Gate A1: A1–A8 (lançamento manual na tela: B4; README: V6) |
+| G4 (T1.5–T1.10) | Gate A2: A9–A13 |
+| G5 (T1b.1–T1b.6) e G6 (T3.1–T3.10) | Gate A3: A14–A24 (telas de contas: B6; sincronização real: V2) |
+| G7 (T4.1–T4.8) | Gate A4: A25–A29 e Gate B2: B5, B7 (mês ao centavo: V3) |
+| G8 (T5.0–T5.9) | Gate A5: A30–A36 e Gate B3: B8–B10 (4 semanas de prints: V4) |
+| G9 (T6.1–T6.5) | A28 (exportação) e Gate V: V5–V8 |
+
+## Fora da v1.0 (sem issue aberta)
+
+Playwright E2E (#96), lembrete de backup na interface (#97), relatórios extras e Excel/PDF (#98), orçamentos e notificações (#99), Google Sheets e IA (#100). Voltam a ser discutidos depois do gate V.

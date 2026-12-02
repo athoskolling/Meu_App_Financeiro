@@ -1,4 +1,4 @@
-// ADR-0025: cada branch só pode mexer nos arquivos da sua área.
+// ADR-0025 e ADR-0031: cada branch só pode mexer nos arquivos da sua área.
 // Roda no CI (job "limites", .github/workflows/limites.yml) sobre a lista de arquivos do PR.
 // Só lê nomes de arquivo: não executa nada do código do PR.
 
@@ -8,17 +8,28 @@ import { pathToFileURL } from 'node:url';
 export type Resultado =
   { ok: true; regra: string } | { ok: false; regra: string; motivo: string; foraDaArea: string[] };
 
-/** Áreas de código da equipe Claude (ADR-0023, caminhos novos da ADR-0029). */
-const AREA_CLAUDE = [
+// ADR-0031: o projeto foi dividido em duas partes independentes, ligadas só pelo contrato.
+//   Parte A (motor: back-end)  → branch parte-a/A{n}
+//   Parte B (telas: front-end) → branch parte-b/B{n}
+//   Integração final (v1.0)    → branch integracao/V{n}
+// O contrato (src/contrato/) e a composição (src/composicao/) só mudam por estrutura/{slug}.
+
+/** Contrato congelado entre as partes: nenhuma das duas mexe aqui (ADR-0031). */
+const CONTRATO = ['src/contrato/', 'src/composicao/', 'tests/contrato/'];
+
+/** Parte A: domínio, casos de uso, infraestrutura, banco, auth, API, scripts. */
+const AREA_A = [
   'src/domain/',
   'src/application/',
   'src/infrastructure/',
   'src/app/api/',
-  'src/middleware.ts',
   'src/proxy.ts', // nome do middleware no Next 16
   'src/instrumentation.ts',
   'drizzle/',
+  'drizzle.config.ts',
   'scripts/',
+  'vercel.json',
+  '.env.example',
   'tests/domain/',
   'tests/application/',
   'tests/infrastructure/',
@@ -27,76 +38,87 @@ const AREA_CLAUDE = [
   'tests/lint/',
 ];
 
-/** Rotas de API ficam com a equipe Claude, mesmo dentro de `app/`. */
+/** Rotas de API ficam na Parte A, mesmo dentro de `app/`. */
 const API = ['src/app/api/'];
 
-/** Áreas de código da equipe Gemini (ADR-0023, caminhos novos da ADR-0029). */
-const AREA_GEMINI = [
-  'src/app/',
-  'src/components/',
-  'src/styles/',
-  'public/',
-  'README.md',
-  'tests/ui/',
-];
+/** Parte B: páginas, componentes, estilos e README. */
+const AREA_B = ['src/app/', 'src/components/', 'src/styles/', 'public/', 'README.md', 'tests/ui/'];
+
+/** Valem para as duas partes: QA da tarefa e dependências (com ADR aceita, conferida pelo revisor). */
+const COMUM = ['tests/qa/', 'package.json', 'pnpm-lock.yaml'];
 
 /**
- * ADR-0029, seção 5: mudanças de estrutura aprovadas. A branch `estrutura/{slug}` só vale
- * para os slugs desta lista, cada um ligado a uma ADR aceita. Só entra slug por branch `cto/`.
+ * Mudanças de estrutura aprovadas. A branch `estrutura/{slug}` só vale para os slugs desta
+ * lista, cada um ligado a uma ADR aceita. Só entra slug por branch `cto/`.
  */
-const ESTRUTURAS_APROVADAS: ReadonlyMap<string, string> = new Map([['src-camadas', 'ADR-0029']]);
+const ESTRUTURAS_APROVADAS: ReadonlyMap<string, string> = new Map([
+  ['src-camadas', 'ADR-0029'],
+  ['contrato-v1', 'ADR-0031'],
+]);
 
-/** Do QA da equipe que fez a tarefa. */
-const AREA_QA = ['tests/qa/'];
+/** Código: proibido nas branches de processo (`cto/`, `claude/`). */
+const AREAS_DE_CODIGO = [...AREA_A, ...AREA_B, ...CONTRATO, 'tests/qa/'];
 
-/** Código de qualquer equipe: proibido nas branches de processo (`cto/`, `claude/`). */
-const AREAS_DE_CODIGO = [...AREA_CLAUDE, ...AREA_GEMINI, ...AREA_QA];
-
-const ID_TAREFA = /^T\d+[a-z]?\.\d+[a-z]?$/;
 const SLUG = /^[a-z0-9][a-z0-9._-]*$/;
 
 function dentro(arquivo: string, area: readonly string[]): boolean {
   return area.some((p) => (p.endsWith('/') ? arquivo.startsWith(p) : arquivo === p));
 }
 
-function naAreaGemini(arquivo: string): boolean {
-  return !dentro(arquivo, API) && dentro(arquivo, AREA_GEMINI);
+function naAreaA(arquivo: string): boolean {
+  return dentro(arquivo, AREA_A) || dentro(arquivo, COMUM);
 }
 
-/** O cartão da própria tarefa (o dev e o QA preenchem o relatório nele). */
-function cartaoDaTarefa(arquivo: string, id: string): boolean {
-  const m = /^docs\/tasks\/E[0-9a-z]+\/(.+)\.md$/.exec(arquivo);
-  return m?.[1] === id;
+function naAreaB(arquivo: string): boolean {
+  return (!dentro(arquivo, API) && dentro(arquivo, AREA_B)) || dentro(arquivo, COMUM);
+}
+
+function porArea(
+  regra: string,
+  arquivos: readonly string[],
+  naArea: (a: string) => boolean,
+  motivo: string,
+): Resultado {
+  const fora = arquivos.filter((a) => !naArea(a));
+  return fora.length === 0 ? { ok: true, regra } : { ok: false, regra, motivo, foraDaArea: fora };
 }
 
 export function verificarLimites(branch: string, arquivos: readonly string[]): Resultado {
-  const equipe = /^equipe-(claude|gemini)\/(.+)$/.exec(branch);
-  if (equipe) {
-    const [, nome, id] = equipe as unknown as [string, 'claude' | 'gemini', string];
-    const regra = `equipe-${nome}/T{id}`;
-    if (!ID_TAREFA.test(id)) {
+  const parte = /^parte-(a|b)\/(.+)$/.exec(branch);
+  if (parte) {
+    const letra = parte[1] === 'a' ? 'A' : 'B';
+    const id = parte[2] ?? '';
+    const regra = `parte-${parte[1]}/${letra}{n}`;
+    if (!new RegExp(`^${letra}\\d+$`).test(id)) {
       return {
         ok: false,
         regra,
-        motivo: `"${id}" não é um id de tarefa (ex.: T1.3, T2.10a, T1b.2).`,
+        motivo: `"${id}" não é o código de uma issue da Parte ${letra} (ex.: ${letra}7).`,
         foraDaArea: [],
       };
     }
-    // ADR-0026: equipe-gemini também pode tocar AREA_CLAUDE no modo unificado Gemini,
-    // mantendo equipe-claude intacta e continuando a barrar configs, deps, ADRs e outros cartões.
-    const naArea = (a: string) =>
-      dentro(a, AREA_QA) ||
-      cartaoDaTarefa(a, id) ||
-      (nome === 'claude' ? dentro(a, AREA_CLAUDE) : naAreaGemini(a) || dentro(a, AREA_CLAUDE));
-    const fora = arquivos.filter((a) => !naArea(a));
-    return fora.length === 0
-      ? { ok: true, regra }
-      : {
-          ok: false,
-          regra,
-          motivo: `a branch da equipe ${nome} mexeu fora da área dela.`,
-          foraDaArea: fora,
-        };
+    return letra === 'A'
+      ? porArea(regra, arquivos, naAreaA, 'a branch da Parte A mexeu fora da área dela.')
+      : porArea(regra, arquivos, naAreaB, 'a branch da Parte B mexeu fora da área dela.');
+  }
+
+  const integracao = /^integracao\/(.+)$/.exec(branch);
+  if (integracao) {
+    const regra = 'integracao/V{n}';
+    if (!/^V\d+$/.test(integracao[1] ?? '')) {
+      return {
+        ok: false,
+        regra,
+        motivo: `"${integracao[1] ?? ''}" não é o código de uma issue da integração (ex.: V1).`,
+        foraDaArea: [],
+      };
+    }
+    return porArea(
+      regra,
+      arquivos,
+      (a) => !dentro(a, CONTRATO),
+      'a integração não muda o contrato: use estrutura/{slug} com ADR.',
+    );
   }
 
   const estrutura = /^estrutura\/(.+)$/.exec(branch);
@@ -125,7 +147,7 @@ export function verificarLimites(branch: string, arquivos: readonly string[]): R
       : {
           ok: false,
           regra,
-          motivo: 'branch de processo (cto/, claude/) não mexe em código: abra um cartão.',
+          motivo: 'branch de processo (cto/, claude/) não mexe em código: abra uma issue.',
           foraDaArea: fora,
         };
   }
@@ -134,7 +156,7 @@ export function verificarLimites(branch: string, arquivos: readonly string[]): R
     ok: false,
     regra: 'nenhuma',
     motivo:
-      'nome de branch fora do padrão. Use equipe-claude/T{id}, equipe-gemini/T{id}, cto/{assunto} ou estrutura/{slug}.',
+      'nome de branch fora do padrão. Use parte-a/A{n}, parte-b/B{n}, integracao/V{n}, cto/{assunto} ou estrutura/{slug} (ADR-0031).',
     foraDaArea: [],
   };
 }

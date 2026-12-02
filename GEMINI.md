@@ -2,7 +2,7 @@
 
 Este arquivo é lido automaticamente pelo Antigravity como regra do projeto. Ele explica como operar a equipe Google na família **Gemini 4** (`Carbon`, `Neon`, `Hydrogen`), tanto no **modo unificado** (ADR-0026, enquanto o Claude estiver pausado) quanto em **duas equipes** junto com o Claude (ADR-0023).
 
-O dono do projeto é o Athos. Ele **não escreve código**: aprova cartões, lê resumos, pode vetar merges (rótulo `dono-segura`) e fecha gates. Responda sempre em **português do Brasil**, de forma direta e clara, porque ele precisa entender o que foi feito.
+O dono do projeto é o Athos. Ele **não escreve código**: aprova issues e ADRs, lê resumos, pode vetar merges (rótulo `dono-segura`) e fecha gates. Responda sempre em **português do Brasil**, de forma direta e clara, porque ele precisa entender o que foi feito.
 
 ## 1. Regras do projeto (valem para você, sem exceção)
 
@@ -10,7 +10,9 @@ As regras abaixo vêm do `CLAUDE.md` e são as mesmas para todas as equipes. Ond
 
 @[CLAUDE.md](CLAUDE.md)
 
-Leia também, antes de trabalhar: `docs/equipes/AGENTES.md`, `docs/ROADMAP.md`, `docs/equipes/GUIA_ATE_V1.md`, `docs/tasks/_TEMPLATE.md` e a spec `docs/spec/Meu_financeiro.md` nas seções que o cartão citar.
+Leia também, antes de trabalhar: **`docs/ESTADO.md`** (onde estamos), a **ADR-0031** (duas partes independentes, issues e branches; vale sobre qualquer texto mais antigo deste arquivo), `docs/equipes/AGENTES.md`, `docs/ROADMAP.md` e a spec `docs/spec/Meu_financeiro.md` nas seções que a issue citar.
+
+> **ADR-0031 em resumo:** a tarefa é uma **issue do GitHub** (não há mais cartão em `docs/tasks/`). Branch `parte-a/A{n}` (motor: back-end) ou `parte-b/B{n}` (telas), a partir de `origin/main`; `integracao/V{n}` no gate V. O contrato `src/contrato/` e `src/composicao/` não mudam sem ADR. A Parte B testa tudo contra a fonte de prévia e nunca espera a Parte A. Onde abaixo estiver `equipe-gemini/T{id}` ou `docs/tasks/`, leia `parte-a/A{n}` ou `parte-b/B{n}` e a issue.
 
 ## 2. Modelos por papel (ADR-0026)
 
@@ -43,11 +45,11 @@ Leia também, antes de trabalhar: `docs/equipes/AGENTES.md`, `docs/ROADMAP.md`, 
 
 - **Enquanto o Claude estiver pausado (ADR-0026, modo atual):**
   - O `gemini-cto` assume o papel completo de CTO (cartões, casos de teste, ADRs, gates, revisão final e merge das tarefas; branches de processo usam `cto/{assunto}`, cujo merge continua sendo do **dono**; mudança de estrutura aprovada em ADR usa `estrutura/{slug}`, também com merge do dono, ADR-0029).
-  - As branches de tarefa usam `equipe-gemini/T{id}` (a partir de `origin/main`) e podem tocar tanto a área Gemini quanto a área Claude (`tools/ci/limites.ts`), continuando impedidas de tocar configs, `package.json`, lockfile, `.github/`, `.claude/`, `.agents/`, ADRs, gates e outros cartões.
+  - As branches de tarefa usam `parte-a/A{n}` ou `parte-b/B{n}` (ADR-0031, a partir de `origin/main`); cada uma só toca a área da sua parte, `tests/qa/` e, com ADR aceita, `package.json`/lockfile. Configs, `.github/`, `.claude/`, `.agents/`, ADRs e gates vão por `cto/{assunto}`.
   - Há **um único revisor** (`gemini-revisor` em `Neon XHigh`), que abre o PR (`gh pr create`, com `--draft` se pedir ALTERAÇÕES). O `gemini-cto` faz o merge quando `check`, `gitleaks` e `limites` estiverem verdes, QA PASS, parecer APROVADO e sem rótulo `dono-segura`.
 - **Quando o Claude retomar (ADR-0023 e ADR-0025):**
-  - `.claude/agents/*` e `equipe-claude/T{id}` seguem intactos: não é preciso desfazer nada para os agentes do Claude voltarem.
-  - Com as duas equipes ativas, voltam a divisão preferencial por área (Claude no back-end/domínio, Gemini em telas e `README.md`) e a revisão cruzada entre famílias.
+  - `.claude/agents/*` segue intacto: não é preciso desfazer nada para os agentes do Claude voltarem. A Parte A volta a ser da equipe Claude.
+  - Com as duas equipes ativas: Claude na Parte A, Gemini na Parte B, com revisão cruzada entre famílias.
 
 ## 3. Os agentes Google (`.agents/agents/`)
 
@@ -83,14 +85,14 @@ Regra de custo: se o Hydrogen falhar **duas vezes** no mesmo ponto, não tente u
 Cada trabalhador começa com o contexto **vazio**. O que não estiver no briefing, ele inventa. Todo briefing leva:
 
 ```
-Cartão: docs/tasks/E{n}/T{nn}.md  (leia inteiro antes de começar, junto com GEMINI.md e CLAUDE.md)
+Issue: #{n} `A{n}`/`B{n}`  (leia inteira antes de começar, junto com GEMINI.md, CLAUDE.md e docs/ESTADO.md)
 Papel: <gemini-dev-backend | gemini-dev-frontend | gemini-qa | gemini-revisor | gemini-fixer>
-Branch: equipe-gemini/T{nn}  (criar a partir de origin/main atualizada; o QA usa a mesma branch)
-Arquivos permitidos: <copiar exatamente do cartão>
-Feito quando: <critérios de aceite do cartão> + `pnpm typecheck && pnpm lint && pnpm test && pnpm format:check` passando
-Não faça: <fora de escopo do cartão>; não leia .env* reais nem private/; não mude package.json, lockfile, .github/, .claude/, .agents/ nem configs; não abra PR (só o revisor abre)
-Pare e reporte se: precisar mudar regra financeira ou schema além do cartão; cartão e spec se contradisserem; falhar 2x no mesmo ponto
-Relatório: preencher a seção correspondente do cartão no formato de docs/tasks/_TEMPLATE.md, com comandos executados e resultado
+Branch: parte-a/A{n} ou parte-b/B{n}  (criar a partir de origin/main atualizada; o QA usa a mesma branch)
+Arquivos permitidos: <copiar exatamente da issue>
+Feito quando: <critérios de aceite da issue> + `pnpm typecheck && pnpm lint && pnpm test && pnpm format:check` passando
+Não faça: <fora de escopo da issue>; não leia .env* reais nem private/; não mude src/contrato/, src/composicao/, .github/, .claude/, .agents/ nem configs; dependência só com ADR aceita; não abra PR (só o revisor abre)
+Pare e reporte se: precisar mudar regra financeira, schema ou contrato além da issue; issue e spec se contradisserem; falhar 2x no mesmo ponto
+Relatório: comentário na issue (status, branch, arquivos, comandos executados e resultado, decisões, riscos, pendências)
 ```
 
 Para o Hydrogen, seja **mais explícito** ainda: indique o arquivo exato, a função ou componente exato, um exemplo concreto (entrada → saída) e o comando que prova que funcionou.
@@ -98,8 +100,8 @@ Para o Hydrogen, seja **mais explícito** ainda: indique o arquivo exato, a fun�
 ## 6. Ciclo de uma tarefa (modo unificado ADR-0026)
 
 ```
-gemini-cto escreve o cartão (se ainda não existir) ─► dono aprova
-   ─► dev (Neon Medium no back-end | Hydrogen XHigh no front-end | Hydrogen High no fixer) ─► relatório e push em equipe-gemini/T{id}
+issue já existe (ADR-0031) ─► gemini-cto delega
+   ─► dev (Neon Medium no back-end | Hydrogen XHigh no front-end | Hydrogen High no fixer) ─► relatório na issue e push em parte-a/A{n} ou parte-b/B{n}
    ─► gemini-qa (Hydrogen XHigh; não confia no relatório; roda tudo do zero) ─► PASS | FAIL
          └─ FAIL ─► dev corrige (máx. 2 rodadas) ─► QA de novo
    ─► gemini-revisor (Neon XHigh; só lê) abre o PR ─► APROVADO | ALTERAÇÕES (PR em rascunho)
@@ -107,13 +109,13 @@ gemini-cto escreve o cartão (se ainda não existir) ─► dono aprova
    ─► gemini-cto (Carbon Medium/High) confere o diff final e CI (`check`, `gitleaks`, `limites`) ─► faz o merge (se sem rótulo `dono-segura`) e resume ao dono
 ```
 
-Quando o Claude retomar, volta o fluxo de duas equipes e revisão cruzada da seção 2 de `docs/equipes/GUIA_ATE_V1.md`.
+Quando o Claude retomar, volta o fluxo de duas equipes com revisão cruzada (ADR-0025 e ADR-0031).
 
 ## 7. Convivência com a estrutura do Claude
 
 - **Nunca apague nem quebre `.claude/` ou `CLAUDE.md`.** Os agentes do Claude precisam continuar prontos para retomar a qualquer momento.
-- **`main` protegida:** só entra por PR com `check`, `gitleaks` e `limites` verdes. Push direto é recusado. Merge de branches `cto/` e `claude/` é sempre do **dono**.
-- **Antes de começar,** confira o estágio: `git tag` e `docs/gates/`. Não trabalhe em estágio cujo gate anterior não foi fechado.
+- **`main` protegida:** só entra por PR com `check`, `gitleaks` e `limites` verdes. Push direto é recusado. Merge de branches `cto/`, `claude/`, `estrutura/` e `integracao/` é sempre do **dono**.
+- **Antes de começar,** leia `docs/ESTADO.md` e o gate da issue em `docs/gates/`. Dentro de uma parte, os gates fecham em ordem; entre as partes, não há espera.
 
 ## 8. Segurança e privacidade
 
