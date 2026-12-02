@@ -269,11 +269,12 @@ describe('assignIdentities', () => {
       expect(() => run([A], {}, invalidMode as unknown as Mode)).toThrow(Error);
     }
   });
-  it('C2.13: mensagens de erro são fixas e nunca vazam descrição, baseKey nem valores', () => {
+  it('C2.13: mensagens de erro são fixas e nunca vazam descrição, accountRef, amount, baseKey nem valores', () => {
     const kB = bk(B);
     const errorCalls: Array<() => unknown> = [
       () => run([A], { [kA]: Infinity }, 'complete'),
       () => run([A], { [kA]: 2 ** 60 }, 'complete'),
+      () => run([A], { [kA]: -424242 }, 'incremental'),
       () => run([A], { [kA]: '2' as unknown as number }, 'complete'),
       () => run([A], { [kA]: null as unknown as number }, 'incremental'),
       () => run([A], { [kB]: -1 }, 'complete'),
@@ -295,9 +296,12 @@ describe('assignIdentities', () => {
       expect(caught).toBeInstanceOf(Error);
       const message = (caught as Error).message;
       expect(message.toLowerCase()).not.toContain('padaria');
+      expect(message.toLowerCase()).not.toContain('conta-1');
+      expect(message).not.toContain('830');
       expect(message).not.toContain(kA);
       expect(message).not.toContain(kB);
       expect(message).not.toContain('1152921504606846976');
+      expect(message).not.toContain('424242');
     }
   });
   it('C2.14: reimportação de 13 linhas iguais contra 12 existentes marca apenas a 13ª como nova', () => {

@@ -17,9 +17,9 @@ interface PaginaTransacoesProps {
 export default async function PaginaTransacoes({ searchParams }: PaginaTransacoesProps) {
   const params = await searchParams;
   const vm = obterTransacoesPrevia({
-    conta: params.conta,
-    categoria: params.categoria,
-    q: params.q,
+    conta: typeof params.conta === 'string' ? params.conta : undefined,
+    categoria: typeof params.categoria === 'string' ? params.categoria : undefined,
+    q: typeof params.q === 'string' ? params.q : undefined,
   });
 
   return <TelaTransacoes vm={vm} />;

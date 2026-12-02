@@ -1,9 +1,16 @@
 import Link from 'next/link';
 import type { EnviarPrintVM } from '../contratos/ui';
 
-export interface TelaEnviarPrintProps {
+interface TelaEnviarPrintProps {
   vm: EnviarPrintVM;
 }
+
+const CANTOS_RECORTE = [
+  'top-4 left-[18px]',
+  'top-4 right-[18px]',
+  'bottom-4 left-[18px]',
+  'right-[18px] bottom-4',
+] as const;
 
 export function TelaEnviarPrint({ vm }: TelaEnviarPrintProps) {
   return (
@@ -29,22 +36,13 @@ export function TelaEnviarPrint({ vm }: TelaEnviarPrintProps) {
           aria-hidden="true"
           className="absolute inset-x-6 top-[22px] bottom-[22px] rounded-[6px] border-2 border-dashed border-primaria"
         />
-        <div
-          aria-hidden="true"
-          className="absolute top-4 left-[18px] h-3.5 w-3.5 rounded-[3px] bg-primaria"
-        />
-        <div
-          aria-hidden="true"
-          className="absolute top-4 right-[18px] h-3.5 w-3.5 rounded-[3px] bg-primaria"
-        />
-        <div
-          aria-hidden="true"
-          className="absolute bottom-4 left-[18px] h-3.5 w-3.5 rounded-[3px] bg-primaria"
-        />
-        <div
-          aria-hidden="true"
-          className="absolute right-[18px] bottom-4 h-3.5 w-3.5 rounded-[3px] bg-primaria"
-        />
+        {CANTOS_RECORTE.map((posicao) => (
+          <div
+            key={posicao}
+            aria-hidden="true"
+            className={`absolute ${posicao} h-3.5 w-3.5 rounded-[3px] bg-primaria`}
+          />
+        ))}
       </div>
 
       <p className="mt-2.5 mb-0 text-[13px] text-texto-suave">{vm.avisoPrivacidade}</p>

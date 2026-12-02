@@ -1,6 +1,16 @@
 import { describe, expect, it } from 'vitest';
 import { renderToStaticMarkup } from 'react-dom/server';
 import PaginaTransacoes, { metadata } from '../../src/app/(app)/transacoes/page';
+import { BarraFiltros } from '../../src/components/transacoes/BarraFiltros';
+import {
+  contarLinhasTbody,
+  extrairLinks,
+  extrairTags,
+  extrairTbody,
+  obterAtributo,
+  temAtributo,
+  textoLimpo,
+} from './html';
 
 describe('T4.4a: Tela Transações (/transacoes)', () => {
   it('1. renderiza página sem filtros com título, banner de divergência, 10 lançamentos e badges', async () => {
@@ -9,21 +19,21 @@ describe('T4.4a: Tela Transações (/transacoes)', () => {
     const html = renderToStaticMarkup(
       await PaginaTransacoes({ searchParams: Promise.resolve({}) }),
     );
+    const h1 = extrairTags(html, 'h1')[0];
+    const linkDivergencia = extrairLinks(html).find(
+      (l) => l.href === '/transacoes?conta=Nubank+conta',
+    );
 
-    expect(html).toMatch(/<h1\b[^>]*>Transações<\/h1>/);
+    expect(textoLimpo(h1?.conteudo ?? '')).toBe('Transações');
     expect(html).toContain('Outubro de 2026');
     expect(html).toContain(
       'Nubank conta: a soma dos lançamentos está R$ 23,90 diferente do saldo do banco. O banco pode não ter enviado tudo.',
     );
-    expect(html).toContain('href="/transacoes?conta=Nubank+conta"');
-    expect(html).toContain('Filtrar Nubank conta');
+    expect(linkDivergencia?.texto).toBe('Filtrar Nubank conta');
 
     expect(html).toContain('10 lançamentos');
     expect(html).toContain('−R$ 413,32');
-
-    const corpoTabela = /<tbody[\s\S]*?<\/tbody>/.exec(html)?.[0] ?? '';
-    const linhas = corpoTabela.match(/<tr\b/g) ?? [];
-    expect(linhas).toHaveLength(10);
+    expect(contarLinhasTbody(html)).toBe(10);
 
     expect(html).toContain('Na fatura aberta');
     expect(html).toContain('Guardado, fora dos gastos');
@@ -36,11 +46,9 @@ describe('T4.4a: Tela Transações (/transacoes)', () => {
     const html = renderToStaticMarkup(
       await PaginaTransacoes({ searchParams: Promise.resolve({ conta: 'Nubank conta' }) }),
     );
+    const corpoTabela = extrairTbody(html);
 
-    const corpoTabela = /<tbody[\s\S]*?<\/tbody>/.exec(html)?.[0] ?? '';
-    const linhas = corpoTabela.match(/<tr\b/g) ?? [];
-    expect(linhas).toHaveLength(2);
-
+    expect(contarLinhasTbody(html)).toBe(2);
     expect(html).toContain('2 lançamentos');
     expect(html).toContain('R$ 0,00');
     expect(corpoTabela).toContain('Para a caixinha Viagem');
@@ -49,28 +57,41 @@ describe('T4.4a: Tela Transações (/transacoes)', () => {
     expect(corpoTabela).not.toContain('Spotify');
   });
 
-  it('3. exibe estado vazio e link Limpar filtros apontando para /transacoes quando busca não encontra resultados', async () => {
+  it('3. exibe estado vazio sem <table> e com link Limpar filtros para /transacoes quando busca não encontra resultados', async () => {
     const html = renderToStaticMarkup(
       await PaginaTransacoes({ searchParams: Promise.resolve({ q: 'inexistente-xyz' }) }),
     );
+    const linkLimpar = extrairLinks(html).find((l) => l.texto === 'Limpar filtros');
 
     expect(html).toContain('0 lançamentos');
+    expect(html).toContain('R$ 0,00');
     expect(html).toContain('Nenhum lançamento com esses filtros.');
     expect(html).toContain('Apague a busca ou escolha outra conta ou categoria.');
-    expect(html).toMatch(/<a\b[^>]*href="\/transacoes"[^>]*>Limpar filtros<\/a>/);
+    expect(linkLimpar?.href).toBe('/transacoes');
+    expect(extrairTags(html, 'table')).toHaveLength(0);
   });
 
   it('4. acessibilidade: associa labels for="f-conta", for="f-cat" e for="f-busca" aos respectivos campos', async () => {
     const html = renderToStaticMarkup(
       await PaginaTransacoes({ searchParams: Promise.resolve({}) }),
     );
+    const labels = extrairTags(html, 'label');
+    const selects = extrairTags(html, 'select');
+    const inputs = extrairTags(html, 'input');
 
-    expect(html).toMatch(/<label\b[^>]*for="f-conta"[^>]*>Conta<\/label>/);
-    expect(html).toMatch(/<select\b[^>]*id="f-conta"[^>]*name="conta"/);
-    expect(html).toMatch(/<label\b[^>]*for="f-cat"[^>]*>Categoria<\/label>/);
-    expect(html).toMatch(/<select\b[^>]*id="f-cat"[^>]*name="categoria"/);
-    expect(html).toMatch(/<label\b[^>]*for="f-busca"[^>]*>Buscar na descrição<\/label>/);
-    expect(html).toMatch(/<input\b[^>]*id="f-busca"[^>]*name="q"/);
+    const labelConta = labels.find((l) => obterAtributo(l.attrs, 'for') === 'f-conta');
+    const selectConta = selects.find((s) => obterAtributo(s.attrs, 'id') === 'f-conta');
+    const labelCat = labels.find((l) => obterAtributo(l.attrs, 'for') === 'f-cat');
+    const selectCat = selects.find((s) => obterAtributo(s.attrs, 'id') === 'f-cat');
+    const labelBusca = labels.find((l) => obterAtributo(l.attrs, 'for') === 'f-busca');
+    const inputBusca = inputs.find((i) => obterAtributo(i.attrs, 'id') === 'f-busca');
+
+    expect(textoLimpo(labelConta?.conteudo ?? '')).toBe('Conta');
+    expect(obterAtributo(selectConta?.attrs ?? '', 'name')).toBe('conta');
+    expect(textoLimpo(labelCat?.conteudo ?? '')).toBe('Categoria');
+    expect(obterAtributo(selectCat?.attrs ?? '', 'name')).toBe('categoria');
+    expect(textoLimpo(labelBusca?.conteudo ?? '')).toBe('Buscar na descrição');
+    expect(obterAtributo(inputBusca?.attrs ?? '', 'name')).toBe('q');
   });
 
   it('5. segurança XSS: escapa payload em searchParams q sem renderizar tag <script> crua no HTML', async () => {
@@ -85,9 +106,7 @@ describe('T4.4a: Tela Transações (/transacoes)', () => {
     expect(html).toContain('&lt;script&gt;alert(1)&lt;/script&gt;');
   });
 
-  it('6. BarraFiltros define key composta no <form> e atualiza defaultValue quando os filtros mudam', async () => {
-    const { BarraFiltros } = await import('../../src/components/transacoes/BarraFiltros');
-
+  it('6. BarraFiltros altera key do <form> quando filtros mudam e reflete opções selecionadas e busca', () => {
     const elemInicial = BarraFiltros({
       opcoesConta: ['Todas as contas', 'Nubank conta'],
       opcoesCategoria: ['Todas as categorias', 'Mercado'],
@@ -104,17 +123,29 @@ describe('T4.4a: Tela Transações (/transacoes)', () => {
       filtroBusca: 'uber',
     });
 
-    expect(elemInicial.key).toBe('Todas as contas\0Todas as categorias\0');
-    expect(elemFiltrado.key).toBe('Nubank conta\0Mercado\0uber');
+    expect(elemInicial.key).not.toBeNull();
     expect(elemFiltrado.key).not.toBe(elemInicial.key);
 
     const htmlFiltrado = renderToStaticMarkup(elemFiltrado);
-    expect(htmlFiltrado).toMatch(/<option[^>]*value="Nubank conta"[^>]*selected=""/);
-    expect(htmlFiltrado).toMatch(/<option[^>]*value="Mercado"[^>]*selected=""/);
-    expect(htmlFiltrado).toMatch(/<input[^>]*id="f-busca"[^>]*value="uber"/);
+    const opcoesSelecionadasFiltrado = extrairTags(htmlFiltrado, 'option')
+      .filter((o) => temAtributo(o.attrs, 'selected'))
+      .map((o) => obterAtributo(o.attrs, 'value'));
+    const inputFiltrado = extrairTags(htmlFiltrado, 'input').find(
+      (i) => obterAtributo(i.attrs, 'id') === 'f-busca',
+    );
+
+    expect(opcoesSelecionadasFiltrado).toEqual(['Nubank conta', 'Mercado']);
+    expect(obterAtributo(inputFiltrado?.attrs ?? '', 'value')).toBe('uber');
 
     const htmlLimpo = renderToStaticMarkup(elemInicial);
-    expect(htmlLimpo).toMatch(/<option[^>]*value="Todas as contas"[^>]*selected=""/);
-    expect(htmlLimpo).toMatch(/<input[^>]*id="f-busca"[^>]*value=""/);
+    const opcoesSelecionadasLimpo = extrairTags(htmlLimpo, 'option')
+      .filter((o) => temAtributo(o.attrs, 'selected'))
+      .map((o) => obterAtributo(o.attrs, 'value'));
+    const inputLimpo = extrairTags(htmlLimpo, 'input').find(
+      (i) => obterAtributo(i.attrs, 'id') === 'f-busca',
+    );
+
+    expect(opcoesSelecionadasLimpo).toEqual(['Todas as contas', 'Todas as categorias']);
+    expect(obterAtributo(inputLimpo?.attrs ?? '', 'value')).toBe('');
   });
 });

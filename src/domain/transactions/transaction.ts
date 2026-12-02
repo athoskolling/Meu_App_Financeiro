@@ -1,18 +1,26 @@
 import type { Cents } from '../money';
 
-export type TransactionSource = 'open_finance' | 'caju_ocr' | 'manual';
+const SOURCES = ['open_finance', 'caju_ocr', 'manual'] as const;
+export type TransactionSource = (typeof SOURCES)[number];
+const VALID_SOURCES: ReadonlySet<unknown> = new Set(SOURCES);
 
-export type TransactionType =
-  | 'income'
-  | 'expense'
-  | 'transfer'
-  | 'credit_card_purchase'
-  | 'credit_card_payment'
-  | 'refund'
-  | 'investment'
-  | 'other';
+const SIGN_BY_TYPE = {
+  income: 'positive',
+  expense: 'negative',
+  transfer: 'any',
+  credit_card_purchase: 'negative',
+  credit_card_payment: 'any',
+  refund: 'positive',
+  investment: 'any',
+  other: 'any',
+} as const;
+export type TransactionType = keyof typeof SIGN_BY_TYPE;
+type SignRule = (typeof SIGN_BY_TYPE)[TransactionType];
+const SIGN_RULE_BY_TYPE: ReadonlyMap<unknown, SignRule> = new Map(Object.entries(SIGN_BY_TYPE));
 
-export type TransactionStatus = 'pending' | 'posted';
+const STATUSES = ['pending', 'posted'] as const;
+export type TransactionStatus = (typeof STATUSES)[number];
+const VALID_STATUSES: ReadonlySet<unknown> = new Set(STATUSES);
 
 export interface NormalizedTransaction {
   source: TransactionSource;
@@ -55,24 +63,10 @@ export interface Problem {
   severity: 'error' | 'warning';
 }
 
-/** `ok` é verdadeiro quando não há problema de severidade 'error'. */
 export interface ValidationResult {
   ok: boolean;
   problems: Problem[];
 }
-
-const SOURCES: readonly unknown[] = ['open_finance', 'caju_ocr', 'manual'];
-const STATUSES: readonly unknown[] = ['pending', 'posted'];
-
-/** Tipos cujo valor deve ser negativo (saída) ou positivo (entrada). */
-const NEGATIVE_TYPES: readonly unknown[] = ['expense', 'credit_card_purchase'];
-const POSITIVE_TYPES: readonly unknown[] = ['income', 'refund'];
-const FREE_SIGN_TYPES: readonly unknown[] = [
-  'transfer',
-  'investment',
-  'credit_card_payment',
-  'other',
-];
 
 const DATE_SHAPE = /^(\d{4})-(\d{2})-(\d{2})$/;
 const TIME_SHAPE = /^(\d{2}):(\d{2})$/;
@@ -86,7 +80,6 @@ function daysInMonth(year: number, month: number): number {
   return month === 4 || month === 6 || month === 9 || month === 11 ? 30 : 31;
 }
 
-/** Data civil válida "YYYY-MM-DD", por aritmética (sem Date). */
 function isCivilDate(value: unknown): boolean {
   if (typeof value !== 'string') return false;
   const m = DATE_SHAPE.exec(value);
@@ -109,24 +102,17 @@ function isBlank(value: unknown): boolean {
   return typeof value !== 'string' || value.trim() === '';
 }
 
-/**
- * Devolve todos os problemas da transação, na ordem dos campos do contrato.
- * Não lança por regra de negócio e não muta a entrada. A entrada pode vir de
- * fonte não confiável, então os campos que o tipo garante também são conferidos.
- */
+/** A entrada pode vir de fonte não confiável; não lança por regra de negócio nem muta o objeto. */
 export function validateTransaction(t: NormalizedTransaction): ValidationResult {
   const problems: Problem[] = [];
   const error = (code: ProblemCode, field: Problem['field']): void => {
     problems.push({ code, field, severity: 'error' });
   };
 
-  // Entrada que não é objeto (null, undefined, texto, número, array) é tratada
-  // como objeto vazio: não lança e produz os problemas dos campos obrigatórios.
   const input: unknown = t;
   const src: Partial<Record<keyof NormalizedTransaction, unknown>> =
     typeof input === 'object' && input !== null && !Array.isArray(input) ? input : {};
 
-  // Cada campo é lido uma única vez.
   const source = src.source;
   const accountRef = src.accountRef;
   const date = src.date;
@@ -138,7 +124,7 @@ export function validateTransaction(t: NormalizedTransaction): ValidationResult 
   const type = src.type;
   const status = src.status;
 
-  if (!SOURCES.includes(source)) error('invalid_source', 'source');
+  if (!VALID_SOURCES.has(source)) error('invalid_source', 'source');
   if (isBlank(accountRef)) error('empty_account_ref', 'accountRef');
   if (!isCivilDate(date)) error('invalid_date', 'date');
   if (time !== undefined && !isTime(time)) error('invalid_time', 'time');
@@ -147,26 +133,19 @@ export function validateTransaction(t: NormalizedTransaction): ValidationResult 
   }
   if (isBlank(description)) error('empty_description', 'description');
 
+  const signRule = SIGN_RULE_BY_TYPE.get(type);
+
   if (typeof amount !== 'number' || !Number.isSafeInteger(amount)) {
     error('invalid_amount', 'amount');
   } else if (amount === 0) {
     problems.push({ code: 'zero_amount', field: 'amount', severity: 'warning' });
-  } else {
-    const mismatch =
-      (amount > 0 && NEGATIVE_TYPES.includes(type)) ||
-      (amount < 0 && POSITIVE_TYPES.includes(type));
-    if (mismatch) error('sign_mismatch', 'amount');
+  } else if ((amount > 0 && signRule === 'negative') || (amount < 0 && signRule === 'positive')) {
+    error('sign_mismatch', 'amount');
   }
 
   if (currency !== 'BRL') error('invalid_currency', 'currency');
-  if (
-    !NEGATIVE_TYPES.includes(type) &&
-    !POSITIVE_TYPES.includes(type) &&
-    !FREE_SIGN_TYPES.includes(type)
-  ) {
-    error('invalid_type', 'type');
-  }
-  if (!STATUSES.includes(status)) error('invalid_status', 'status');
+  if (signRule === undefined) error('invalid_type', 'type');
+  if (!VALID_STATUSES.has(status)) error('invalid_status', 'status');
 
   return { ok: !problems.some((p) => p.severity === 'error'), problems };
 }

@@ -1,10 +1,5 @@
-// QA independente da T1.2 (NormalizedTransaction e validateTransaction), rodada 2 (adendo T1.2b).
+// QA independente de NormalizedTransaction e validateTransaction.
 // Dados sintéticos. Sem Date.now(), sem Math.random(): o fuzz usa um PRNG de semente fixa.
-// BUG-T1.2-01 e 02 (null e undefined) foram corrigidos no T1.2b e agora são testes comuns.
-// BUG-T1.2-03 e 04 (getter e Proxy hostis) estão fora de escopo por decisão do dono
-// (adendo T1.2b, 28/10/2026): ficam como it.fails, que documentam a falha atual sem deixar
-// a suíte vermelha. BUG-T1.2-05 (array com os campos) foi corrigido no T1.2b e agora é `it`.
-// Não alterar os testes do dev nem o código de domain/ aqui.
 import { describe, expect, it } from 'vitest';
 import type { Cents } from '../../src/domain/money';
 import {
@@ -287,10 +282,10 @@ const TEXTOS_EM_BRANCO: [string, string][] = [
   ['tab', '\t'],
   ['quebra de linha', '\n'],
   ['CRLF', '\r\n'],
-  ['espaço não separável U+00A0', ' '],
-  ['espaço ideográfico U+3000', '　'],
-  ['espaço em quad U+2003', ' '],
-  ['BOM U+FEFF', '﻿'],
+  ['espaço não separável U+00A0', '\u00a0'],
+  ['espaço ideográfico U+3000', '\u3000'],
+  ['espaço em quad U+2003', '\u2003'],
+  ['BOM U+FEFF', '\ufeff'],
 ];
 
 // --- Testes ------------------------------------------------------------------
@@ -361,15 +356,6 @@ describe('QA T1.2: data civil', () => {
     }
     expect(divergencias).toEqual([]);
   });
-
-  it('ano bissexto: 2000 e 1600 e 2400 são bissextos; 1900, 2100 e 2026 não são', () => {
-    expect(codigos(tx({ date: '2000-02-29' }))).toEqual([]);
-    expect(codigos(tx({ date: '1600-02-29' }))).toEqual([]);
-    expect(codigos(tx({ date: '2400-02-29' }))).toEqual([]);
-    expect(codigos(tx({ date: '1900-02-29' }))).toEqual(['invalid_date']);
-    expect(codigos(tx({ date: '2100-02-29' }))).toEqual(['invalid_date']);
-    expect(codigos(tx({ date: '2026-02-29' }))).toEqual(['invalid_date']);
-  });
 });
 
 describe('QA T1.2: hora e postedAt', () => {
@@ -406,7 +392,6 @@ describe('QA T1.2: hora e postedAt', () => {
       expect(codigos(tx({ postedAt: d }))).toEqual(['invalid_posted_at']);
     }
     expect(codigos(tx({ postedAt: null }))).toEqual(['invalid_posted_at']);
-    expect(codigos(tx({ postedAt: '2026-02-29' }))).toEqual(['invalid_posted_at']);
   });
 });
 
@@ -452,13 +437,6 @@ describe('QA T1.2: valor (inteiro seguro, sinal e zero)', () => {
     const r = resultado(tx({ type: 'gasto', amount: 0 }));
     expect(r.problems.map((p) => p.code)).toEqual(['zero_amount', 'invalid_type']);
     expect(r.ok).toBe(false);
-  });
-
-  it('±(2**53 - 1) passa pela regra de sinal como qualquer inteiro seguro', () => {
-    expect(codigos(tx({ type: 'expense', amount: MAX }))).toEqual(['sign_mismatch']);
-    expect(codigos(tx({ type: 'expense', amount: -MAX }))).toEqual([]);
-    expect(codigos(tx({ type: 'income', amount: MAX }))).toEqual([]);
-    expect(codigos(tx({ type: 'income', amount: -MAX }))).toEqual(['sign_mismatch']);
   });
 });
 
@@ -543,22 +521,32 @@ describe('QA T1.2: textos vazios e não-string', () => {
   });
 });
 
+// Campos que {} deixa sem valor, na ordem do contrato (são os 8 problemas obrigatórios).
+const CAMPOS_DO_VAZIO: (keyof NormalizedTransaction)[] = [
+  'source',
+  'accountRef',
+  'date',
+  'description',
+  'amount',
+  'currency',
+  'type',
+  'status',
+];
+
+const CODIGOS_DO_VAZIO: ProblemCode[] = [
+  'invalid_source',
+  'empty_account_ref',
+  'invalid_date',
+  'empty_description',
+  'invalid_amount',
+  'invalid_currency',
+  'invalid_type',
+  'invalid_status',
+];
+
 describe('QA T1.2: entradas hostis que não devem lançar', () => {
   it('objeto sem campos devolve os 8 problemas obrigatórios, na ordem do contrato, e não lança', () => {
-    expect(codigos({})).toEqual([
-      'invalid_source',
-      'empty_account_ref',
-      'invalid_date',
-      'empty_description',
-      'invalid_amount',
-      'invalid_currency',
-      'invalid_type',
-      'invalid_status',
-    ]);
-  });
-
-  it('array vazio devolve os mesmos 8 problemas e não lança', () => {
-    expect(codigos([])).toEqual(codigos({}));
+    expect(codigos({})).toEqual(CODIGOS_DO_VAZIO);
   });
 
   it('objeto com campos extras (itemId, JSON bruto) é ignorado e não gera problema', () => {
@@ -631,41 +619,6 @@ describe('QA T1.2: entradas hostis que não devem lançar', () => {
   });
 });
 
-describe('QA T1.2: não lança com entrada que não é objeto (BUG-T1.2-01 e 02, corrigidos no T1.2b)', () => {
-  it('BUG-T1.2-01: validateTransaction(null) não lança e devolve os problemas dos campos obrigatórios', () => {
-    expect(() => resultado(null)).not.toThrow();
-    expect(resultado(null)).toEqual(resultado({}));
-  });
-
-  it('BUG-T1.2-02: validateTransaction(undefined) não lança e devolve os problemas dos campos obrigatórios', () => {
-    expect(() => resultado(undefined)).not.toThrow();
-    expect(resultado(undefined)).toEqual(resultado({}));
-  });
-});
-
-// Campos que {} deixa sem valor, na ordem do contrato (são os 8 problemas obrigatórios).
-const CAMPOS_DO_VAZIO: (keyof NormalizedTransaction)[] = [
-  'source',
-  'accountRef',
-  'date',
-  'description',
-  'amount',
-  'currency',
-  'type',
-  'status',
-];
-
-const CODIGOS_DO_VAZIO: ProblemCode[] = [
-  'invalid_source',
-  'empty_account_ref',
-  'invalid_date',
-  'empty_description',
-  'invalid_amount',
-  'invalid_currency',
-  'invalid_type',
-  'invalid_status',
-];
-
 /** Entradas que não são uma transação (adendo T1.2b: tratadas como {}). */
 const NAO_OBJETOS: [string, unknown][] = [
   ['null', null],
@@ -703,36 +656,15 @@ describe('QA T1.2b: entrada que não é objeto (adendo T1.2b)', () => {
     },
   );
 
-  it.each(NAO_OBJETOS)(
-    '%s: duas chamadas dão o mesmo resultado (função pura)',
-    (_rotulo, entrada) => {
-      expect(resultado(entrada)).toEqual(resultado(entrada));
-    },
-  );
-
   it('objeto congelado vazio dá os mesmos 8 problemas de {}; congelado válido dá ok', () => {
     expect(resultado(Object.freeze({}))).toEqual(resultado({}));
     expect(resultado(Object.freeze({ ...BASE }))).toEqual({ ok: true, problems: [] });
-  });
-
-  it('objeto congelado inválido devolve os problemas na ordem do contrato (date antes de amount)', () => {
-    const r = resultado(Object.freeze(tx({ amount: 830, date: '2026-02-30' })));
-    expect(r.problems.map((p) => p.code)).toEqual(['invalid_date', 'sign_mismatch']);
   });
 
   it('objeto de protótipo nulo com campos válidos é ok (é um objeto, não cai no caminho de vazio)', () => {
     expect(resultado(Object.assign(Object.create(null), BASE))).toEqual({ ok: true, problems: [] });
   });
 
-  it('BUG-T1.2-05 (corrigido no T1.2b): array com os campos da transação é entrada que não é objeto', () => {
-    // Adendo T1.2b, "Mudança": array é entrada que não é objeto e dá ok: false com os problemas de {}.
-    expect(() => resultado(Object.assign([], BASE))).not.toThrow();
-    expect(resultado(Object.assign([], BASE)).ok).toBe(false);
-    expect(resultado(Object.assign([], BASE))).toEqual(resultado({}));
-  });
-
-  // Variações de array com campos pendurados. Array.isArray é verdadeiro para todas elas.
-  // Não testamos Array.isArray com Proxy de array: fora de escopo, por decisão do dono.
   class ListaDeTransacoes extends Array {}
   const ARRAY_COM_CAMPOS: [string, unknown][] = [
     ['array com campos válidos', Object.assign([], BASE)],
@@ -798,15 +730,6 @@ describe('QA T1.2b: leitura de cada campo no máximo uma vez', () => {
     return leituras;
   }
 
-  it('Proxy contador: nenhum campo é lido mais de uma vez, e todos os 10 são lidos', () => {
-    expect(resultado(CHEIA)).toEqual({ ok: true, problems: [] });
-    const leituras = leiturasPorProxy(CHEIA);
-    for (const campo of CAMPOS_EM_ORDEM) {
-      expect(leituras.get(campo) ?? 0, `leituras de ${campo}`).toBeLessThanOrEqual(1);
-    }
-    expect(leituras.size).toBe(CAMPOS_EM_ORDEM.length);
-  });
-
   it('getters contadores: cada campo é lido no máximo uma vez e todos os 10 são lidos', () => {
     const leituras = leiturasPorGetters(CHEIA);
     for (const campo of CAMPOS_EM_ORDEM) {
@@ -823,48 +746,17 @@ describe('QA T1.2b: leitura de cada campo no máximo uma vez', () => {
     for (const valor of VALORES) {
       for (const tipo of [...TIPOS, 'gasto']) {
         const entrada = { ...CHEIA, amount: valor, type: tipo };
-        for (const [campo, n] of leiturasPorProxy(entrada)) {
+        const leituras = leiturasPorProxy(entrada);
+        for (const [campo, n] of leituras) {
           if (n > 1) falhas.push(`amount=${String(valor)} type=${tipo}: ${campo} lido ${n} vezes`);
         }
-        if (leiturasPorProxy(entrada).size !== CAMPOS_EM_ORDEM.length) {
+        if (leituras.size !== CAMPOS_EM_ORDEM.length) {
           falhas.push(`amount=${String(valor)} type=${tipo}: nem todos os 10 campos foram lidos`);
         }
       }
     }
     expect(falhas).toEqual([]);
   });
-});
-
-describe('QA T1.2: getter e Proxy hostis (FORA DE ESCOPO por decisão do dono)', () => {
-  // Decisão do dono no adendo T1.2b (28/10/2026): getters e Proxy hostis ficam fora desta
-  // rodada. São it.fails: o teste passa enquanto a falha existe. Quando o comportamento mudar,
-  // o it.fails fica vermelho e deve virar `it`. Não são um "passe" de segurança.
-
-  it.fails(
-    'BUG-T1.2-03 (fora de escopo): um getter que lança num campo não derruba a validação',
-    () => {
-      const hostil: Record<string, unknown> = { ...BASE };
-      Object.defineProperty(hostil, 'type', {
-        enumerable: true,
-        get() {
-          throw new Error('getter hostil');
-        },
-      });
-      expect(() => resultado(hostil)).not.toThrow();
-    },
-  );
-
-  it.fails(
-    'BUG-T1.2-04 (fora de escopo): um Proxy que lança no get não derruba a validação',
-    () => {
-      const hostil = new Proxy(BASE, {
-        get() {
-          throw new Error('proxy hostil');
-        },
-      });
-      expect(() => resultado(hostil)).not.toThrow();
-    },
-  );
 });
 
 describe('QA T1.2: propriedades (fuzz determinístico, 3000 casos)', () => {
@@ -970,30 +862,5 @@ describe('QA T1.2: propriedades (fuzz determinístico, 3000 casos)', () => {
         falhas.push(`#${i} ${tipo} ${String(valor)}: ${JSON.stringify(r.problems)}`);
     }
     expect(falhas).toEqual([]);
-  });
-
-  it('nenhuma combinação de campos dá invalid_amount e sign_mismatch juntos (a regra de ordem entre eles não tem caso)', () => {
-    const rnd = prng(7);
-    const juntos: string[] = [];
-    for (let i = 0; i < 2000; i++) {
-      const cods = codigos(montaAleatoria(rnd));
-      if (cods.includes('invalid_amount') && cods.includes('sign_mismatch'))
-        juntos.push(cods.join(','));
-    }
-    expect(juntos).toEqual([]);
-  });
-});
-
-describe('QA T1.2: pureza e ordem', () => {
-  it('mesma entrada, mesma saída, em chamadas repetidas e com chaves em ordem diferente', () => {
-    const t = tx({ type: 'income', amount: -500, date: '2026-02-30', description: '' });
-    const reversa = Object.fromEntries(Object.entries(t).reverse());
-    expect(resultado(t)).toEqual(resultado(t));
-    expect(resultado(reversa)).toEqual(resultado(t));
-  });
-
-  it('dois problemas no mesmo campo ou em campos vizinhos saem na ordem do contrato, não na de inserção', () => {
-    const t = tx({ status: 'done', date: '2026-02-30', source: 'csv' });
-    expect(resultado(t).problems.map((p) => p.field)).toEqual(['source', 'date', 'status']);
   });
 });

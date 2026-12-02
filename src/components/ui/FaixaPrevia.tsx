@@ -1,6 +1,4 @@
-import type { ReactNode } from 'react';
-
-export function FaixaPrevia({ children }: { children?: ReactNode }) {
+export function FaixaPrevia() {
   return (
     <div
       role="status"
@@ -11,7 +9,6 @@ export function FaixaPrevia({ children }: { children?: ReactNode }) {
           Prévia visual com dados fictícios. As regras financeiras e conexões reais entram nas
           próximas etapas.
         </span>
-        {children ? <div className="flex flex-wrap items-center gap-3">{children}</div> : null}
       </div>
     </div>
   );

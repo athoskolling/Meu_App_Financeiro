@@ -1,11 +1,6 @@
 import Link from 'next/link';
 import type { LinhaTransacaoVM } from '../contratos/ui';
-
-const CLASSE_VALOR_TRANSACAO: Record<LinhaTransacaoVM['tipo'], string> = {
-  receita: 'text-confere',
-  despesa: 'text-texto',
-  fora_dos_gastos: 'text-texto-suave',
-};
+import { BadgeMovimentacao, CLASSE_VALOR_MOVIMENTACAO } from '../ui/Movimentacao';
 
 export function TabelaTransacoes({ linhas }: { linhas: LinhaTransacaoVM[] }) {
   if (linhas.length === 0) {
@@ -55,16 +50,12 @@ export function TabelaTransacoes({ linhas }: { linhas: LinhaTransacaoVM[] }) {
               </td>
               <td className="px-3 py-3.5 align-top">
                 <span className="block font-medium text-texto">{linha.descricao}</span>
-                {linha.badge ? (
-                  <span className="mt-1 inline-block rounded bg-primaria-fundo px-2 py-[1px] text-[12px] font-semibold text-primaria">
-                    {linha.badge}
-                  </span>
-                ) : null}
+                {linha.badge ? <BadgeMovimentacao texto={linha.badge} /> : null}
               </td>
               <td className="px-3 py-3.5 align-top text-texto">{linha.categoria}</td>
               <td className="px-3 py-3.5 align-top text-texto">{linha.conta}</td>
               <td
-                className={`py-3.5 pr-0 pl-3 text-right align-top font-semibold whitespace-nowrap ${CLASSE_VALOR_TRANSACAO[linha.tipo]}`}
+                className={`py-3.5 pr-0 pl-3 text-right align-top font-semibold whitespace-nowrap ${CLASSE_VALOR_MOVIMENTACAO[linha.tipo]}`}
               >
                 {linha.valorFormatado}
               </td>
