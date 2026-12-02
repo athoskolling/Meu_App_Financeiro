@@ -1,8 +1,7 @@
 'use client';
 
 import { usePathname } from 'next/navigation';
-import { Navegacao } from './Navegacao';
-import { NavegacaoMobile } from './NavegacaoMobile';
+import { Navegacao, NavegacaoMobile } from './Navegacao';
 
 export function NavegacaoAtual({ variante = 'desktop' }: { variante?: 'desktop' | 'mobile' }) {
   const pathname = usePathname();

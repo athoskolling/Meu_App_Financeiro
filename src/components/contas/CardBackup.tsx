@@ -1,13 +1,11 @@
-import type { BackupResumoVM } from '../../contrato';
-
-export function CardBackup({ backup }: { backup: BackupResumoVM }) {
+export function CardBackup({ mensagem }: { mensagem: string }) {
   return (
     <section
       aria-label="Backup"
       className="rounded-[14px] border border-borda bg-superficie p-6 sm:p-7"
     >
       <h2 className="m-0 font-titulo text-[22px] font-semibold text-texto">Backup</h2>
-      <p className="mt-1 text-[14px] text-texto-suave">{backup.mensagem}</p>
+      <p className="mt-1 text-[14px] text-texto-suave">{mensagem}</p>
 
       <div className="mt-4 flex flex-wrap gap-2">
         <button

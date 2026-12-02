@@ -47,7 +47,7 @@ function especificadores(codigo: string, arquivo: string): string[] {
  * Devolve os especificadores relativos de `codigo` que resolvem para fora de `src/domain/`.
  * `arquivo` é o caminho do arquivo a partir da raiz do repositório (ex.: `src/domain/sub/a.ts`).
  */
-export function relativosForaDoDomain(codigo: string, arquivo: string): string[] {
+function relativosForaDoDomain(codigo: string, arquivo: string): string[] {
   const pasta = posix.dirname(arquivo);
   return especificadores(codigo, arquivo).filter((spec) => {
     if (!/^\.\.?(\/|$)/.test(spec)) return false; // não relativo: a lista de permitidos do lint cuida

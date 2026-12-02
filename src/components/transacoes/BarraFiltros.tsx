@@ -1,4 +1,4 @@
-export interface BarraFiltrosProps {
+interface BarraFiltrosProps {
   opcoesConta: string[];
   opcoesCategoria: string[];
   filtroConta: string;

@@ -1,6 +1,6 @@
 import type { ConexaoBancoVM } from '../../contrato';
 
-export interface CardConexoesProps {
+interface CardConexoesProps {
   resumoConexoes: string;
   conexoes: ConexaoBancoVM[];
   notaConexoes: string;

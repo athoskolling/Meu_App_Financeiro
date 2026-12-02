@@ -16,6 +16,8 @@ export interface ResumoSyncHeader {
   emPrevia?: boolean;
 }
 
+export type TipoMovimentacao = 'despesa' | 'receita' | 'fora_dos_gastos';
+
 export interface DiaGastoVM {
   dia: number;
   alturaPx: number;
@@ -35,7 +37,7 @@ export interface MovimentacaoRecenteVM {
   descricao: string;
   metadados: string;
   valorFormatado: string;
-  tipo: 'despesa' | 'receita' | 'fora_dos_gastos';
+  tipo: TipoMovimentacao;
   badge?: string;
 }
 
@@ -56,7 +58,7 @@ export interface PendenciaPainelVM {
   href: string;
 }
 
-export interface ResumoPainelVM {
+export interface ResumoMesVM {
   mesTitulo: string;
   subtitulo: string;
   podeVoltarMes: boolean;
@@ -66,6 +68,9 @@ export interface ResumoPainelVM {
   saiuFormatado: string;
   notaCaixinhas: string;
   hrefCaixinhas: string;
+}
+
+export interface ResumoPainelVM extends ResumoMesVM {
   maiorGastoTexto: string;
   descricaoGraficoDiario: string;
   diasGasto: DiaGastoVM[];
@@ -93,7 +98,7 @@ export interface LinhaTransacaoVM {
   categoria: string;
   conta: string;
   valorFormatado: string;
-  tipo: 'despesa' | 'receita' | 'fora_dos_gastos';
+  tipo: TipoMovimentacao;
   badge?: string;
   /** ADR-0031: id da categoria atual, para recategorizar. */
   categoriaId?: string;
@@ -143,11 +148,7 @@ export interface ConexaoBancoVM {
   hrefReconectar?: string;
 }
 
-export interface BackupResumoVM {
-  mensagem: string;
-}
-
-export interface ContasPatrimonioVM {
+export interface PatrimonioResumoVM {
   patrimonioFormatado: string;
   percentualContas: number;
   percentualCaixinhas: number;
@@ -155,12 +156,15 @@ export interface ContasPatrimonioVM {
   totalContasFormatado: string;
   totalCaixinhasFormatado: string;
   ressalva: string;
+}
+
+export interface ContasPatrimonioVM extends PatrimonioResumoVM {
   contas: ContaResumoVM[];
   caixinhas: CaixinhaVM[];
   resumoConexoes: string;
   conexoes: ConexaoBancoVM[];
   notaConexoes: string;
-  backup: BackupResumoVM;
+  backupMensagem: string;
   /** ADR-0031: links de exportação prontos (JSON e CSV). */
   exportacoes?: OpcaoVM[];
 }
@@ -177,12 +181,24 @@ export interface EnviarPrintVM {
 
 export type EstadoRevisao = 'aguardando' | 'nao_confere' | 'confere' | 'confirmado';
 
+export interface EstadoPreviaVM {
+  href: string;
+  rotulo: string;
+  ativo: boolean;
+}
+
+export interface EdicaoValorVM {
+  chave: string;
+  valorInicial: string;
+  rotuloCampo: string;
+}
+
 export interface LinhaExtraidaVM {
   id: string;
   dataCurta: string;
   descricao: string;
-  valorFormatado: string;
-  emRevisao: boolean;
+  valorFormatado?: string;
+  edicao?: EdicaoValorVM;
   duplicada: boolean;
   situacao: 'Nova' | 'Revisar' | 'Revisada' | 'Já importada';
   tomSituacao: 'confere' | 'aviso' | 'neutro';
@@ -194,6 +210,15 @@ export interface LinhaExtraidaVM {
   valorEdicao?: string;
 }
 
+export type ConfirmacaoRevisaoVM =
+  | { status: 'confirmado'; mensagem: string }
+  | {
+      status: 'pendente';
+      podeConfirmar: boolean;
+      rotuloBotao: string;
+      mensagemBloqueio?: string;
+    };
+
 export interface RevisarPrintVM {
   estado: EstadoRevisao;
   subtitulo: string;
@@ -204,14 +229,10 @@ export interface RevisarPrintVM {
   estadoSelo: EstadoSelo;
   mensagemConferencia: string;
   linhas: LinhaExtraidaVM[];
-  valorDestaqueInicial: string;
-  rotuloCampoDestaque: string;
   textoAjudaDestaque: string;
-  podeConfirmar: boolean;
-  rotuloBotaoConfirmar: string;
-  mensagemBloqueio?: string;
-  mensagemConfirmado?: string;
+  confirmacao: ConfirmacaoRevisaoVM;
   barrasPrevia: string[];
+  estadosPrevia?: readonly EstadoPreviaVM[];
   /** ADR-0031: id da importação em revisão (ausente na prévia de demonstração). */
   importId?: string;
   /** ADR-0031: imagens do print para exibir ao lado das linhas. */

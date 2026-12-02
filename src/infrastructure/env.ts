@@ -21,6 +21,9 @@ const urlHttps = z
 const opcional = <T extends z.ZodType>(schema: T) =>
   z.preprocess(vazioViraAusente, schema.optional());
 
+const textoOpcional = (min = 1) =>
+  opcional(z.string({ error: INVALIDO }).min(min, { error: INVALIDO }));
+
 const schema = z.object({
   DATABASE_URL: z.preprocess(vazioViraAusente, urlPostgres),
   OWNER_EMAIL: z.preprocess(
@@ -32,15 +35,14 @@ const schema = z.object({
   ),
   DATABASE_URL_MIGRATIONS: opcional(urlPostgres),
   SUPABASE_URL: opcional(urlHttps),
-  SUPABASE_ANON_KEY: opcional(z.string({ error: INVALIDO }).min(1, { error: INVALIDO })),
-  CRON_SECRET: opcional(z.string({ error: INVALIDO }).min(32, { error: INVALIDO })),
-  PLUGGY_CLIENT_ID: opcional(z.string({ error: INVALIDO }).min(1, { error: INVALIDO })),
-  PLUGGY_CLIENT_SECRET: opcional(z.string({ error: INVALIDO }).min(1, { error: INVALIDO })),
+  SUPABASE_ANON_KEY: textoOpcional(),
+  CRON_SECRET: textoOpcional(32),
+  PLUGGY_CLIENT_ID: textoOpcional(),
+  PLUGGY_CLIENT_SECRET: textoOpcional(),
 });
 
 export type Env = z.infer<typeof schema>;
 
-/** Valida as variáveis e devolve o objeto tipado. Pura: não lê process.env sozinha. */
 export function loadEnv(source: Record<string, string | undefined>): Env {
   const resultado = schema.safeParse(source);
   if (resultado.success) return resultado.data;
@@ -58,7 +60,6 @@ export function loadEnv(source: Record<string, string | undefined>): Env {
 
 let cache: Env | undefined;
 
-/** Lê process.env uma única vez e guarda o resultado. */
 export function env(): Env {
   cache ??= loadEnv(process.env);
   return cache;

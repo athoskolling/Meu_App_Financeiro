@@ -1,10 +1,7 @@
-import type { EstadoRevisao, LinhaExtraidaVM } from '../../contrato';
+import type { LinhaExtraidaVM } from '../../contrato';
 
-export interface TabelaLinhasExtraidasProps {
+interface TabelaLinhasExtraidasProps {
   linhas: LinhaExtraidaVM[];
-  estado: EstadoRevisao;
-  valorDestaqueInicial: string;
-  rotuloCampoDestaque: string;
 }
 
 const CLASSE_BADGE_SITUACAO: Record<LinhaExtraidaVM['tomSituacao'], string> = {
@@ -13,12 +10,7 @@ const CLASSE_BADGE_SITUACAO: Record<LinhaExtraidaVM['tomSituacao'], string> = {
   neutro: 'bg-superficie-recorte text-texto-medio',
 };
 
-export function TabelaLinhasExtraidas({
-  linhas,
-  estado,
-  valorDestaqueInicial,
-  rotuloCampoDestaque,
-}: TabelaLinhasExtraidasProps) {
+export function TabelaLinhasExtraidas({ linhas }: TabelaLinhasExtraidasProps) {
   return (
     <div className="mt-6 overflow-x-auto">
       <table className="w-full min-w-[640px] border-collapse">
@@ -49,15 +41,15 @@ export function TabelaLinhasExtraidas({
               </td>
               <td className="p-3 align-middle font-medium text-texto">{linha.descricao}</td>
               <td className="p-3 text-right align-middle font-semibold whitespace-nowrap text-texto">
-                {linha.emRevisao ? (
+                {linha.edicao ? (
                   <label className="inline-flex items-center gap-1.5 rounded-[8px] bg-aviso-fundo px-2 py-1">
                     <span className="font-semibold text-aviso-texto">−R$</span>
                     <input
-                      key={`${estado}-${valorDestaqueInicial}`}
+                      key={linha.edicao.chave}
                       type="text"
                       inputMode="decimal"
-                      aria-label={rotuloCampoDestaque}
-                      defaultValue={valorDestaqueInicial}
+                      aria-label={linha.edicao.rotuloCampo}
+                      defaultValue={linha.edicao.valorInicial}
                       className="min-h-[36px] w-[72px] rounded-[6px] border-[1.5px] border-aviso bg-sobre-primaria px-2 text-right text-[15px] font-semibold text-texto"
                     />
                   </label>

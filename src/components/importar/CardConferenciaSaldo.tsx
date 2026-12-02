@@ -1,7 +1,7 @@
 import type { EstadoSelo } from '../../contrato';
 import { SeloConferencia } from '../ui/SeloConferencia';
 
-export interface CardConferenciaSaldoProps {
+interface CardConferenciaSaldoProps {
   estadoSelo: EstadoSelo;
   mensagem: string;
 }

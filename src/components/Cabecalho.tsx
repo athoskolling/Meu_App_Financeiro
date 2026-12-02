@@ -2,7 +2,7 @@ import Link from 'next/link';
 import { Logo } from './Logo';
 import { NavegacaoAtual } from './NavegacaoAtual';
 
-export interface CabecalhoProps {
+interface CabecalhoProps {
   statusSincronizacao?: string;
   emPrevia?: boolean;
 }

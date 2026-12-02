@@ -1,23 +1,14 @@
-import { fileURLToPath } from 'node:url';
-import { ESLint } from 'eslint';
-import tseslint from 'typescript-eslint';
 import { describe, expect, it } from 'vitest';
+import { mensagensLint } from './eslint-probe';
 
 // ADR-0029: a regra de dependência das camadas em src/ é checada pelo lint.
-// Mesmo método de domain-isolation.test.ts: arquivo-sonda em memória, sem type-check.
-const eslint = new ESLint({
-  cwd: fileURLToPath(new URL('../../', import.meta.url)),
-  overrideConfig: tseslint.configs.disableTypeChecked,
-});
-
 const MENSAGEM_APPLICATION =
   'src/application/ só depende de src/domain/: infraestrutura, telas e frameworks entram por parâmetro (ADR-0029).';
 const MENSAGEM_COMPONENTS =
   'src/components/ só recebe ViewModel pronto: não importa domain/, application/ nem infrastructure/ (ADR-0028 e ADR-0029).';
 
 async function mensagens(codigo: string, filePath: string): Promise<string[]> {
-  const [resultado] = await eslint.lintText(codigo, { filePath });
-  const msgs = resultado?.messages ?? [];
+  const msgs = await mensagensLint(codigo, filePath);
   expect(msgs.filter((m) => m.fatal)).toEqual([]);
   return msgs.map((m) => m.message);
 }

@@ -1,6 +1,6 @@
-import type { ContasPatrimonioVM } from '../../contrato';
+import type { PatrimonioResumoVM } from '../../contrato';
 
-export function BlocoPatrimonio({ vm }: { vm: ContasPatrimonioVM }) {
+export function BlocoPatrimonio({ vm }: { vm: PatrimonioResumoVM }) {
   return (
     <section aria-label="Patrimônio" className="mt-7">
       <div className="text-[14px] text-texto-suave">Patrimônio hoje</div>

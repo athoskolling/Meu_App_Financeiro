@@ -64,10 +64,10 @@ describe('parseBRL: valores aceitos', () => {
     ['1.234,56', 123456],
     ['R$ 12,30', 1230],
     ['R$12,30', 1230],
-    ['R$ 12,30', 1230],
-    ['R$ 12,30', 1230],
+    ['R$\u00a012,30', 1230],
+    ['R$\u202f12,30', 1230],
     ['  R$ 12,30  ', 1230],
-    [' R$ 12,30 ', 1230],
+    ['\u00a0R$ 12,30\u202f', 1230],
     ['-R$ 12,30', -1230],
     ['- R$ 12,30', -1230],
     ['R$ -12,30', -1230],
@@ -144,7 +144,7 @@ describe('formatBRL', () => {
   ])('formata %s como %j', (entrada, esperado) => {
     const saida = formatBRL(asCents(entrada));
     expect(saida).toBe(esperado);
-    expect(saida.includes(' ') || saida.includes(' ')).toBe(false);
+    expect(saida.includes('\u00a0') || saida.includes('\u202f')).toBe(false);
   });
 
   it('recusa valor não inteiro com not_integer', () => {
