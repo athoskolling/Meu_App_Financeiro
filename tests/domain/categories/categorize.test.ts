@@ -62,13 +62,16 @@ describe('categorize e categorias padrão (A9 → implementação em A12)', () =
     it.todo('nível 2 (known_merchant) vence nível 3 (source_category) e nível 4 (heuristic)');
     it.todo('nível 3 (source_category via sourceCategoryMap) vence nível 4 (heuristic)');
     it.todo(
+      'quando sourceCategory não consta em sourceCategoryMap, segue para nível 4 (heuristic) e depois Outros (fallback)',
+    );
+    it.todo(
       'nível 4 (heuristic) categoriza despesas comuns quando níveis 1 a 3 não casam e informa source = heuristic',
     );
     it.todo(
       'sem nenhuma correspondência em despesa, cai em Outros com source = fallback (nível 5)',
     );
     it.todo(
-      'resultado inclui o motivo (source + matchedRuleId/matchedPattern quando aplicável) para explicar a decisão na UI',
+      'resultado inclui o motivo (source + matchedRuleId/matchedPattern quando aplicável) e propaga subcategory da regra vencedora para a UI',
     );
   });
 

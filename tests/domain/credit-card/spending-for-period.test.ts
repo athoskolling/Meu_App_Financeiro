@@ -35,7 +35,8 @@ import { describe, it } from 'vitest';
  *   totalIncome: Cents;
  *   // Fluxo líquido do período: totalIncome - totalExpenses (em Cents).
  *   netCashFlow: Cents;
- *   // Total movimentado em caixinhas/investimentos fora dos gastos e receitas (informativo, para nota na UI).
+ *   // Aporte líquido em caixinhas/investimentos fora dos gastos e receitas, em Cents
+ *   // (positivo = guardado em caixinhas, isto é, `-sum(investment.amount)`; negativo = resgate líquido).
  *   investmentsNet: Cents;
  *   // Alertas estruturados (ex.: pagamento maior que a fatura, transferência sem par).
  *   alerts: SpendingAlert[];
@@ -54,10 +55,13 @@ describe('spendingForPeriod (A9 → implementação em A10)', () => {
       'compra no cartão de -R$ 100,00 em 2026-10-01 + pagamento da fatura de -R$ 100,00 em 2026-10-10 ⇒ totalExpenses = 10000 (R$ 100,00), nunca R$ 200,00',
     );
     it.todo(
+      'perna positiva de credit_card_payment (+R$ 100,00 creditado na conta do cartão) nunca entra em totalIncome nem duplica o total pago de fatura',
+    );
+    it.todo(
       'pagamento parcial da fatura: compra de -R$ 100,00 + pagamento de -R$ 50,00 no mesmo mês ⇒ totalExpenses continua 10000 (R$ 100,00)',
     );
     it.todo(
-      'pagamento maior que a fatura: compra de -R$ 100,00 + pagamento de -R$ 150,00 ⇒ totalExpenses continua 10000 e emite alerta credit_card_overpayment com diferença de 5000 centavos (nunca conta como despesa)',
+      'pagamento maior que a fatura no período (quando há compras no cartão no período): compra de -R$ 100,00 + pagamento de -R$ 150,00 ⇒ totalExpenses continua 10000 e emite alerta credit_card_overpayment com diferença de 5000 centavos (nunca conta como despesa)',
     );
     it.todo(
       'estorno (refund +R$ 30,00) dentro do mesmo mês reduz a despesa líquida: compra -R$ 100,00 + estorno +R$ 30,00 ⇒ totalExpenses = 7000 (R$ 70,00) e totalIncome = 0',
@@ -75,7 +79,7 @@ describe('spendingForPeriod (A9 → implementação em A10)', () => {
 
   describe('regra do mês pela própria date e fronteiras de período', () => {
     it.todo(
-      'compra no cartão em 2026-09-28 (-R$ 100,00) e pagamento da fatura em 2026-10-05 (-R$ 100,00) ⇒ despesa conta em setembro (10000) e outubro fica com totalExpenses = 0',
+      'compra no cartão em 2026-09-28 (-R$ 100,00) e pagamento da fatura em 2026-10-05 (-R$ 100,00) ⇒ despesa conta em setembro (10000), outubro fica com totalExpenses = 0 e sem falso alerta credit_card_overpayment em outubro',
     );
     it.todo(
       'ignora postedAt diferente de date: transação com date 2026-09-30 e postedAt 2026-10-02 pertence a setembro',
@@ -89,22 +93,25 @@ describe('spendingForPeriod (A9 → implementação em A10)', () => {
 
   describe('transferências internas e caixinhas (investment) fora dos gastos e receitas', () => {
     it.todo(
-      'transferência interna casada (isMatchedTransfer = true, -R$ 500,00 e +R$ 500,00) fica fora de totalExpenses e de totalIncome',
+      'transferência interna casada (isMatchedTransfer = true, -R$ 500,00 e +R$ 500,00) fica fora de totalExpenses e de totalIncome mesmo quando a fonte classificou as pernas como expense/income',
     );
     it.todo(
       'transferência sem par (type transfer, isMatchedTransfer = false, -R$ 200,00) não conta como despesa nem receita e emite alerta unmatched_transfer',
     );
     it.todo(
-      'aplicação em caixinha/investimento (type investment, -R$ 400,00) fica fora de totalExpenses e totalIncome',
+      'aplicação em caixinha/investimento (type investment, -R$ 400,00) fica fora de totalExpenses e totalIncome e soma +40000 em investmentsNet',
     );
     it.todo(
-      'resgate de caixinha/investimento (type investment, +R$ 400,00) fica fora de totalExpenses e totalIncome',
+      'resgate de caixinha/investimento (type investment, +R$ 400,00) fica fora de totalExpenses e totalIncome e soma -40000 em investmentsNet',
     );
   });
 
   describe('receitas, exclusão lógica, precisão em centavos e imutabilidade', () => {
     it.todo(
       'receita (income +R$ 5.000,00) e despesa (expense -R$ 1.234,56) ⇒ totalIncome = 500000, totalExpenses = 123456 e netCashFlow = 376544 (tudo em Cents)',
+    );
+    it.todo(
+      'type other negativo entra em totalExpenses e type other positivo entra em totalIncome (sem perder lançamentos genéricos não tipados)',
     );
     it.todo(
       'transações com isDeleted = true (exclusão lógica) são completamente ignoradas em gastos, receitas, investimentos e alertas',
