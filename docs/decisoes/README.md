@@ -34,7 +34,11 @@ Cada decisão relevante vira um arquivo `NNNN-titulo.md` com contexto, decisão 
 
 ## Propostas (aguardam o dono)
 
-Nenhuma no momento.
+| # | Decisão | Arquivo / Issue |
+|---|---------|-----------------|
+| 0027 | Dependências do back-end no Gate A1 (`drizzle-orm`, `postgres`, `drizzle-kit`, `@supabase/ssr`, `@supabase/supabase-js` só servidor/auth), schema do MVP, RLS sem políticas e `DATABASE_URL_MIGRATIONS` | `0027-banco-schema-drizzle-e2.md` (#132 `A1`) |
+| 0028 | Estratégia UI-First: 6 telas com ViewModels puros e prévia sintética antes do back-end | `0028-estrategia-ui-first-viewmodels.md` (#131 `X2`) |
+| 0032 | Atualização de segurança do Next.js (`16.4.1` → `^16.5.0`) fechando 7 advisories do `pnpm audit` | `0032-atualizacao-seguranca-nextjs.md` (#132 `A1`) |
 
 ## Adiadas, com prazo
 
