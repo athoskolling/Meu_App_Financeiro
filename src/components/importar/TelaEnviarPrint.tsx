@@ -1,5 +1,5 @@
 import Link from 'next/link';
-import type { EnviarPrintVM } from '../contratos/ui';
+import type { EnviarPrintVM } from '../../contrato';
 
 interface TelaEnviarPrintProps {
   vm: EnviarPrintVM;

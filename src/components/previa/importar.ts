@@ -1,4 +1,4 @@
-import type { EnviarPrintVM, LinhaExtraidaVM, RevisarPrintVM } from '../contratos/ui';
+import type { EnviarPrintVM, LinhaExtraidaVM, RevisarPrintVM } from '../../contrato';
 
 export const ENVIAR_PRINT_PREVIA: EnviarPrintVM = {
   ultimoPrintTexto: 'Último print: 12 out, cobre 6 a 12 out. O próximo precisa chegar até 19 out.',
@@ -127,6 +127,7 @@ const CENARIOS_REVISAR: readonly [CenarioRevisar, ...CenarioRevisar[]] = [
     rotulo: 'Aguardando',
     vm: {
       ...BASE_REVISAR_PRINT,
+      estado: 'aguardando',
       estadoSelo: 'aguardando',
       mensagemConferencia:
         'Falta confirmar o valor da linha em destaque. Sem ele, não dá para somar os lançamentos novos.',
@@ -144,6 +145,7 @@ const CENARIOS_REVISAR: readonly [CenarioRevisar, ...CenarioRevisar[]] = [
     rotulo: 'Saldo diverge',
     vm: {
       ...BASE_REVISAR_PRINT,
+      estado: 'nao_confere',
       estadoSelo: 'nao_confere',
       mensagemConferencia:
         'A conta dá R$ 439,10, mas o print mostra R$ 438,10. Diferença de R$ 1,00. Revise o valor em destaque.',
@@ -161,6 +163,7 @@ const CENARIOS_REVISAR: readonly [CenarioRevisar, ...CenarioRevisar[]] = [
     rotulo: 'Saldo confere',
     vm: {
       ...BASE_REVISAR_PRINT,
+      estado: 'confere',
       estadoSelo: 'confere',
       mensagemConferencia:
         'Saldo anterior R$ 560,40, menos R$ 122,30 em lançamentos novos, dá R$ 438,10. Esse é o saldo que aparece no print.',
@@ -177,6 +180,7 @@ const CENARIOS_REVISAR: readonly [CenarioRevisar, ...CenarioRevisar[]] = [
     rotulo: 'Confirmado',
     vm: {
       ...BASE_REVISAR_PRINT,
+      estado: 'confirmado',
       estadoSelo: 'confere',
       mensagemConferencia:
         'Saldo anterior R$ 560,40, menos R$ 122,30 em lançamentos novos, dá R$ 438,10. Esse é o saldo que aparece no print.',

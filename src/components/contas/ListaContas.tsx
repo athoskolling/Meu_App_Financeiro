@@ -1,4 +1,4 @@
-import type { ContaResumoVM } from '../contratos/ui';
+import type { ContaResumoVM } from '../../contrato';
 import { SeloConferencia } from '../ui/SeloConferencia';
 
 export function ListaContas({ contas }: { contas: ContaResumoVM[] }) {

@@ -1,5 +1,5 @@
 import Link from 'next/link';
-import type { MovimentacaoRecenteVM } from '../contratos/ui';
+import type { MovimentacaoRecenteVM } from '../../contrato';
 import { BadgeMovimentacao, CLASSE_VALOR_MOVIMENTACAO } from '../ui/Movimentacao';
 
 export function UltimasMovimentacoes({

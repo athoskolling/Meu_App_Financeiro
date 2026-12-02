@@ -22,6 +22,9 @@ const MENSAGEM_APPLICATION =
 const MENSAGEM_COMPONENTS =
   'src/components/ só recebe ViewModel pronto: não importa domain/, application/ nem infrastructure/ (ADR-0028 e ADR-0029).';
 const FRAMEWORKS_E_BANCO = ['next', 'react', 'react-dom', 'drizzle-orm', 'pg', 'postgres'];
+// ADR-0031: o contrato entre as partes A e B só tem tipos e constantes e não importa nada fora dele.
+const MENSAGEM_CONTRATO =
+  'src/contrato/ é o contrato congelado entre as partes: só importa arquivos do próprio contrato (ADR-0031).';
 
 const importsCamada = (proibidos, mensagem, pacotes = []) => [
   'error',
@@ -111,6 +114,17 @@ export default tseslint.config(
         MENSAGEM_APPLICATION,
         FRAMEWORKS_E_BANCO,
       ),
+    },
+  },
+  // ADR-0031: o contrato não importa nada fora de src/contrato/.
+  {
+    files: ['src/contrato/**/*.{ts,tsx,mts,cts,js,jsx,mjs,cjs}'],
+    rules: {
+      'no-restricted-imports': 'off',
+      '@typescript-eslint/no-restricted-imports': [
+        'error',
+        { patterns: [{ group: ['**', '!./**', '!.'], message: MENSAGEM_CONTRATO }] },
+      ],
     },
   },
   // ADR-0028 e ADR-0029: componentes de tela só recebem ViewModel.

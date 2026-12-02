@@ -1,4 +1,4 @@
-import type { EstadoSelo } from '../contratos/ui';
+import type { EstadoSelo } from '../../contrato';
 import { SeloConferencia } from '../ui/SeloConferencia';
 
 interface CardConferenciaSaldoProps {

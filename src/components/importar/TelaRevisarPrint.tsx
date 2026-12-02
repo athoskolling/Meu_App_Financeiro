@@ -1,5 +1,5 @@
 import Link from 'next/link';
-import type { RevisarPrintVM } from '../contratos/ui';
+import type { RevisarPrintVM } from '../../contrato';
 import { CardConferenciaSaldo } from './CardConferenciaSaldo';
 import { TabelaLinhasExtraidas } from './TabelaLinhasExtraidas';
 

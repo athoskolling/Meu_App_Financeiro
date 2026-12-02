@@ -1,11 +1,17 @@
-import type { AlertaDivergenciaVM, LinhaTransacaoVM, TransacoesVM } from '../contratos/ui';
+import type { AlertaDivergenciaVM, LinhaTransacaoVM, TransacoesVM } from '../../contrato';
 
 const TODAS = 'Todas';
 const TOTAL_NO_SERVIDOR = 'Prévia (total no servidor)';
 
-const OPCOES_CONTA_PREVIA = [TODAS, 'Santander', 'Nubank conta', 'Nubank cartão', 'Caju'] as const;
+export const OPCOES_CONTA_PREVIA = [
+  TODAS,
+  'Santander',
+  'Nubank conta',
+  'Nubank cartão',
+  'Caju',
+] as const;
 
-const OPCOES_CATEGORIA_PREVIA = [
+export const OPCOES_CATEGORIA_PREVIA = [
   TODAS,
   'Mercado',
   'Alimentação fora',

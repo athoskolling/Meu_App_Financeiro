@@ -1,4 +1,4 @@
-import type { ContasPatrimonioVM } from '../contratos/ui';
+import type { ContasPatrimonioVM } from '../../contrato';
 
 export const CONTAS_PREVIA: ContasPatrimonioVM = {
   patrimonioFormatado: 'R$ 8.050,40',

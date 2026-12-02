@@ -6,7 +6,7 @@ import { ListaCategorias } from '../../src/components/painel/ListaCategorias';
 import { UltimasMovimentacoes } from '../../src/components/painel/UltimasMovimentacoes';
 import { CardContasConferidas } from '../../src/components/painel/CardContasConferidas';
 import { PAINEL_PREVIA } from '../../src/components/previa/painel';
-import type { DiaGastoVM, ResumoMesVM } from '../../src/components/contratos/ui';
+import type { DiaGastoVM, ResumoMesVM } from '../../src/contrato';
 import {
   extrairClasses,
   extrairLinks,

@@ -1,5 +1,5 @@
 import Link from 'next/link';
-import type { ResumoMesVM } from '../contratos/ui';
+import type { ResumoMesVM } from '../../contrato';
 
 function BotaoMes({
   rotulo,

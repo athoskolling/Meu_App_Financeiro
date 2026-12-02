@@ -1,4 +1,4 @@
-import type { EstadoSelo } from '../contratos/ui';
+import type { EstadoSelo } from '../../contrato';
 
 const CONFIG_SELO: Record<EstadoSelo, { rotulo: string; classes: string }> = {
   confere: {

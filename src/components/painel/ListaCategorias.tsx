@@ -1,4 +1,4 @@
-import type { CategoriaGastoVM } from '../contratos/ui';
+import type { CategoriaGastoVM } from '../../contrato';
 
 export function ListaCategorias({ categorias }: { categorias: CategoriaGastoVM[] }) {
   return (

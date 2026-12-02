@@ -1,4 +1,4 @@
-import type { CaixinhaVM } from '../contratos/ui';
+import type { CaixinhaVM } from '../../contrato';
 
 export function ListaCaixinhas({ caixinhas }: { caixinhas: CaixinhaVM[] }) {
   return (

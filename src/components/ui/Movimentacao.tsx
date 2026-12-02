@@ -1,4 +1,4 @@
-import type { TipoMovimentacao } from '../contratos/ui';
+import type { TipoMovimentacao } from '../../contrato';
 
 export const CLASSE_VALOR_MOVIMENTACAO: Record<TipoMovimentacao, string> = {
   receita: 'text-confere',

@@ -5,7 +5,7 @@ import { TelaRevisarPrint } from '../../src/components/importar/TelaRevisarPrint
 import { CardConferenciaSaldo } from '../../src/components/importar/CardConferenciaSaldo';
 import { TabelaLinhasExtraidas } from '../../src/components/importar/TabelaLinhasExtraidas';
 import { obterRevisarPrintPrevia } from '../../src/components/previa/importar';
-import type { RevisarPrintVM } from '../../src/components/contratos/ui';
+import type { RevisarPrintVM } from '../../src/contrato';
 import {
   contarLinhasTbody,
   extrairLinks,

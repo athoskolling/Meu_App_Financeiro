@@ -1,5 +1,5 @@
 import Link from 'next/link';
-import type { LinhaTransacaoVM } from '../contratos/ui';
+import type { LinhaTransacaoVM } from '../../contrato';
 import { BadgeMovimentacao, CLASSE_VALOR_MOVIMENTACAO } from '../ui/Movimentacao';
 
 export function TabelaTransacoes({ linhas }: { linhas: LinhaTransacaoVM[] }) {

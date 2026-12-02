@@ -1,4 +1,4 @@
-import type { ConexaoBancoVM } from '../contratos/ui';
+import type { ConexaoBancoVM } from '../../contrato';
 
 interface CardConexoesProps {
   resumoConexoes: string;

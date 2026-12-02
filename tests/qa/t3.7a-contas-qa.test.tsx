@@ -3,7 +3,7 @@ import { renderToStaticMarkup } from 'react-dom/server';
 import { BlocoPatrimonio } from '../../src/components/contas/BlocoPatrimonio';
 import { ListaContas } from '../../src/components/contas/ListaContas';
 import { CardConexoes } from '../../src/components/contas/CardConexoes';
-import type { EstadoSelo, PatrimonioResumoVM } from '../../src/components/contratos/ui';
+import type { EstadoSelo, PatrimonioResumoVM } from '../../src/contrato';
 import { extrairClasses, extrairTags, obterAtributo } from '../ui/html';
 
 function criarVmPatrimonio(parcial: Partial<PatrimonioResumoVM>): PatrimonioResumoVM {
