@@ -1,22 +1,39 @@
 import { describe, expect, it } from 'vitest';
-import { createLogger } from '../../src/infrastructure/log';
+import { createLogger, type LogLevel } from '../../src/infrastructure/log';
 
 function novo() {
   const linhas: string[] = [];
+  const niveis: LogLevel[] = [];
   const log = createLogger({
     now: () => '2026-10-15T12:00:00.000Z',
-    write: (l) => linhas.push(l),
+    write: (l, level) => {
+      linhas.push(l);
+      niveis.push(level);
+    },
   });
-  return { log, linhas };
+  return { log, linhas, niveis };
 }
 
 describe('createLogger', () => {
-  it('escreve a linha JSON exata', () => {
+  it('escreve a linha JSON com os campos esperados', () => {
     const { log, linhas } = novo();
     log.info('sync.start', { syncId: 's1', count: 3 });
-    expect(linhas).toEqual([
-      '{"ts":"2026-10-15T12:00:00.000Z","level":"info","event":"sync.start","syncId":"s1","count":3}',
-    ]);
+    expect(linhas).toHaveLength(1);
+    expect(JSON.parse(linhas[0]!)).toEqual({
+      ts: '2026-10-15T12:00:00.000Z',
+      level: 'info',
+      event: 'sync.start',
+      syncId: 's1',
+      count: 3,
+    });
+  });
+
+  it('passa o level correto para write em info, warn e error', () => {
+    const { log, niveis } = novo();
+    log.info('a');
+    log.warn('b');
+    log.error('c', new Error('x'));
+    expect(niveis).toEqual(['info', 'warn', 'error']);
   });
 
   it('warn usa level warn', () => {
@@ -95,6 +112,20 @@ describe('createLogger', () => {
     const { log, linhas } = novo();
     log.error('f', Object.assign(new Error('m'), { code: 500 }));
     expect(JSON.parse(linhas[0]!) as object).not.toHaveProperty('errorCode');
+  });
+
+  it('error.name acima de 64 caracteres ou vazio faz fallback para Error sem vazar o conteúdo', () => {
+    const { log, linhas } = novo();
+    const longo = Object.assign(new Error('segredo'), { name: 'E'.repeat(65) });
+    const vazio = Object.assign(new Error('segredo'), { name: '' });
+    const limite = Object.assign(new Error('segredo'), { name: 'N'.repeat(64) });
+    log.error('falhou', longo);
+    log.error('falhou', vazio);
+    log.error('falhou', limite);
+    expect(JSON.parse(linhas[0]!)).toMatchObject({ errorName: 'Error' });
+    expect(linhas[0]).not.toContain('E'.repeat(10));
+    expect(JSON.parse(linhas[1]!)).toMatchObject({ errorName: 'Error' });
+    expect(JSON.parse(linhas[2]!)).toMatchObject({ errorName: 'N'.repeat(64) });
   });
 
   it('cada chamada escreve exatamente uma linha JSON válida', () => {

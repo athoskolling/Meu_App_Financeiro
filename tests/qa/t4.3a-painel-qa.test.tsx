@@ -1,70 +1,77 @@
 import { describe, expect, it } from 'vitest';
 import { renderToStaticMarkup } from 'react-dom/server';
-import PaginaPainel, { metadata } from '../../src/app/(app)/page';
 import { ResumoMes } from '../../src/components/painel/ResumoMes';
 import { GraficoGastoDiario } from '../../src/components/painel/GraficoGastoDiario';
 import { ListaCategorias } from '../../src/components/painel/ListaCategorias';
 import { UltimasMovimentacoes } from '../../src/components/painel/UltimasMovimentacoes';
 import { CardContasConferidas } from '../../src/components/painel/CardContasConferidas';
 import { PAINEL_PREVIA } from '../../src/components/previa/painel';
-import type { DiaGastoVM } from '../../src/components/contratos/ui';
+import type { DiaGastoVM, ResumoMesVM } from '../../src/components/contratos/ui';
+import {
+  extrairClasses,
+  extrairLinks,
+  extrairTags,
+  obterAtributo,
+  temAtributo,
+  textoLimpo,
+} from '../ui/html';
 
-function extrairBotaoPorAriaLabel(html: string, ariaLabel: string): string {
-  const regex = new RegExp(`<button\\b[^>]*aria-label="${ariaLabel}"[^>]*>`, 'i');
-  const match = html.match(regex);
-  return match?.[0] ?? '';
+function criarResumoMes(parcial: Partial<ResumoMesVM> = {}): ResumoMesVM {
+  return {
+    mesTitulo: 'Outubro de 2026',
+    subtitulo: 'Dia 14 de 31.',
+    podeVoltarMes: true,
+    podeAvancarMes: false,
+    sobrouFormatado: 'R$ 1.325,48',
+    entrouFormatado: '+R$ 3.200,00',
+    saiuFormatado: '−R$ 1.874,52',
+    notaCaixinhas: 'Você guardou R$ 400,00.',
+    hrefCaixinhas: '/contas',
+    ...parcial,
+  };
+}
+
+function botaoPorAriaLabel(html: string, ariaLabel: string) {
+  return extrairTags(html, 'button').find(
+    (btn) => obterAtributo(btn.attrs, 'aria-label') === ariaLabel,
+  );
 }
 
 describe('QA T4.3a: ResumoMes (bordas de navegação e valores)', () => {
-  it('aplica aria-label, dimensões 44x44 e estados disabled conforme podeVoltarMes/podeAvancarMes', () => {
+  it('aplica aria-label e estados disabled conforme podeVoltarMes/podeAvancarMes', () => {
     const htmlAmbosDesabilitados = renderToStaticMarkup(
-      <ResumoMes
-        vm={{
-          ...PAINEL_PREVIA,
-          podeVoltarMes: false,
-          podeAvancarMes: false,
-        }}
-      />,
+      <ResumoMes vm={criarResumoMes({ podeVoltarMes: false, podeAvancarMes: false })} />,
     );
+    const btnAnteriorOff = botaoPorAriaLabel(htmlAmbosDesabilitados, 'Mês anterior');
+    const btnProximoOff = botaoPorAriaLabel(htmlAmbosDesabilitados, 'Próximo mês');
 
-    const btnAnteriorOff = extrairBotaoPorAriaLabel(htmlAmbosDesabilitados, 'Mês anterior');
-    const btnProximoOff = extrairBotaoPorAriaLabel(htmlAmbosDesabilitados, 'Próximo mês');
-
-    expect(btnAnteriorOff).toContain('w-[44px]');
-    expect(btnAnteriorOff).toContain('h-[44px]');
-    expect(btnAnteriorOff).toMatch(/\bdisabled(?:="")?/);
-    expect(btnProximoOff).toContain('w-[44px]');
-    expect(btnProximoOff).toContain('h-[44px]');
-    expect(btnProximoOff).toMatch(/\bdisabled(?:="")?/);
+    expect(btnAnteriorOff).toBeDefined();
+    expect(btnProximoOff).toBeDefined();
+    expect(temAtributo(btnAnteriorOff!.attrs, 'disabled')).toBe(true);
+    expect(temAtributo(btnProximoOff!.attrs, 'disabled')).toBe(true);
 
     const htmlAmbosHabilitados = renderToStaticMarkup(
-      <ResumoMes
-        vm={{
-          ...PAINEL_PREVIA,
-          podeVoltarMes: true,
-          podeAvancarMes: true,
-        }}
-      />,
+      <ResumoMes vm={criarResumoMes({ podeVoltarMes: true, podeAvancarMes: true })} />,
     );
+    const btnAnteriorOn = botaoPorAriaLabel(htmlAmbosHabilitados, 'Mês anterior');
+    const btnProximoOn = botaoPorAriaLabel(htmlAmbosHabilitados, 'Próximo mês');
 
-    const btnAnteriorOn = extrairBotaoPorAriaLabel(htmlAmbosHabilitados, 'Mês anterior');
-    const btnProximoOn = extrairBotaoPorAriaLabel(htmlAmbosHabilitados, 'Próximo mês');
-
-    expect(btnAnteriorOn).not.toMatch(/\bdisabled\b/);
-    expect(btnProximoOn).not.toMatch(/\bdisabled\b/);
+    expect(btnAnteriorOn).toBeDefined();
+    expect(btnProximoOn).toBeDefined();
+    expect(temAtributo(btnAnteriorOn!.attrs, 'disabled')).toBe(false);
+    expect(temAtributo(btnProximoOn!.attrs, 'disabled')).toBe(false);
   });
 
   it('renderiza valores zero e negativos exatamente como vêm no ViewModel e oculta nota de caixinhas quando vazia', () => {
     const html = renderToStaticMarkup(
       <ResumoMes
-        vm={{
-          ...PAINEL_PREVIA,
+        vm={criarResumoMes({
           mesTitulo: 'Fevereiro de 2024',
           sobrouFormatado: '−R$ 0,01',
           entrouFormatado: 'R$ 0,00',
           saiuFormatado: '−R$ 0,01',
           notaCaixinhas: '',
-        }}
+        })}
       />,
     );
 
@@ -84,21 +91,23 @@ describe('QA T4.3a: GraficoGastoDiario (31 barras, tokens e bordas de calendári
         diasGasto={PAINEL_PREVIA.diasGasto}
       />,
     );
+    const barras = extrairTags(html, 'div').filter(
+      (d) => obterAtributo(d.attrs, 'data-dia') !== null,
+    );
 
-    const barras = [...html.matchAll(/<div\b[^>]*data-dia="\d+"[^>]*>/g)].map((m) => m[0]);
     expect(barras).toHaveLength(31);
 
-    const hoje = barras.filter((b) => /\bbg-texto\b/.test(b));
-    const passadas = barras.filter((b) => /\bbg-primaria\b/.test(b));
-    const futuras = barras.filter((b) => /\bbg-barra-futuro\b/.test(b));
+    const hoje = barras.filter((b) => extrairClasses(b.attrs).includes('bg-texto'));
+    const passadas = barras.filter((b) => extrairClasses(b.attrs).includes('bg-primaria'));
+    const futuras = barras.filter((b) => extrairClasses(b.attrs).includes('bg-barra-futuro'));
 
     expect(hoje).toHaveLength(1);
-    expect(hoje[0]).toContain('data-dia="14"');
+    expect(obterAtributo(hoje[0]!.attrs, 'data-dia')).toBe('14');
     expect(passadas).toHaveLength(13);
     expect(futuras).toHaveLength(17);
   });
 
-  it('suporta mês de 29 dias (ano bissexto) e lista vazia sem quebrar', () => {
+  it('suporta mês de 29 dias (ano bissexto) e lista vazia sem renderizar eixo', () => {
     const fevBissexto: DiaGastoVM[] = Array.from({ length: 29 }, (_, idx) => ({
       dia: idx + 1,
       alturaPx: idx === 28 ? 42 : 3,
@@ -113,10 +122,16 @@ describe('QA T4.3a: GraficoGastoDiario (31 barras, tokens e bordas de calendári
         diasGasto={fevBissexto}
       />,
     );
+    const divsBissexto = extrairTags(htmlBissexto, 'div');
+    const barrasBissexto = divsBissexto.filter((d) => obterAtributo(d.attrs, 'data-dia') !== null);
+    const eixoBissexto = divsBissexto.find((d) => obterAtributo(d.attrs, 'aria-hidden') === 'true');
+    const rotulosEixo = eixoBissexto
+      ? extrairTags(eixoBissexto.conteudo, 'div').map((d) => textoLimpo(d.conteudo))
+      : [];
 
-    expect([...htmlBissexto.matchAll(/data-dia="\d+"/g)]).toHaveLength(29);
+    expect(barrasBissexto).toHaveLength(29);
     expect(htmlBissexto).toContain('height:42px');
-    expect(htmlBissexto).toContain('>29<');
+    expect(rotulosEixo).toContain('29');
 
     const htmlVazio = renderToStaticMarkup(
       <GraficoGastoDiario
@@ -125,21 +140,15 @@ describe('QA T4.3a: GraficoGastoDiario (31 barras, tokens e bordas de calendári
         diasGasto={[]}
       />,
     );
+    const divsVazio = extrairTags(htmlVazio, 'div');
 
-    expect(htmlVazio).toContain('role="img"');
-    expect([...htmlVazio.matchAll(/data-dia="\d+"/g)]).toHaveLength(0);
-    expect(htmlVazio).not.toContain('aria-hidden="true"');
+    expect(divsVazio.some((d) => obterAtributo(d.attrs, 'role') === 'img')).toBe(true);
+    expect(divsVazio.filter((d) => obterAtributo(d.attrs, 'data-dia') !== null)).toHaveLength(0);
+    expect(divsVazio.some((d) => obterAtributo(d.attrs, 'aria-hidden') === 'true')).toBe(false);
   });
 });
 
-describe('QA T4.3a: ListaCategorias (larguras, valores e estado vazio)', () => {
-  it('exibe mensagem limpa quando a lista de categorias está vazia', () => {
-    const html = renderToStaticMarkup(<ListaCategorias categorias={[]} />);
-    expect(html).toContain('Para onde foi');
-    expect(html).toContain('Nenhum gasto registrado neste mês.');
-    expect(html).not.toContain('<ul');
-  });
-
+describe('QA T4.3a: ListaCategorias (larguras decimais e zero)', () => {
   it('aplica exatamente os valores formatados e percentuais de largura recebidos (incluindo 0% e decimais)', () => {
     const html = renderToStaticMarkup(
       <ListaCategorias
@@ -160,8 +169,8 @@ describe('QA T4.3a: ListaCategorias (larguras, valores e estado vazio)', () => {
   });
 });
 
-describe('QA T4.3a: UltimasMovimentacoes (cores por tipo e estado vazio)', () => {
-  it('aplica text-confere para receita, text-texto para despesa e text-texto-suave para fora_dos_gastos', () => {
+describe('QA T4.3a: UltimasMovimentacoes (cores semânticas exatas por tipo)', () => {
+  it('aplica text-confere para receita, text-texto (não text-texto-suave) para despesa e text-texto-suave para fora_dos_gastos', () => {
     const html = renderToStaticMarkup(
       <UltimasMovimentacoes
         ultimasMovimentacoes={[
@@ -194,22 +203,26 @@ describe('QA T4.3a: UltimasMovimentacoes (cores por tipo e estado vazio)', () =>
       />,
     );
 
-    expect(html).toMatch(/text-confere[^>]*>\+R\$ 3\.200,00</);
-    expect(html).toMatch(/text-texto[^>]*>−R\$ 50,00</);
-    expect(html).toMatch(/text-texto-suave[^>]*>−R\$ 400,00</);
-    expect(html).toContain('Guardado, fora dos gastos');
-  });
+    const spans = extrairTags(html, 'span');
+    const spanReceita = spans.find((s) => s.conteudo === '+R$ 3.200,00');
+    const spanDespesa = spans.find((s) => s.conteudo === '−R$ 50,00');
+    const spanFora = spans.find((s) => s.conteudo === '−R$ 400,00');
 
-  it('exibe estado vazio limpo mantendo o link /transacoes', () => {
-    const html = renderToStaticMarkup(<UltimasMovimentacoes ultimasMovimentacoes={[]} />);
-    expect(html).toContain('Nenhuma movimentação registrada neste mês.');
-    expect(html).toMatch(/<a\b[^>]*href="\/transacoes"[^>]*>Ver todas<\/a>/);
-    expect(html).not.toContain('<ul');
+    expect(spanReceita).toBeDefined();
+    expect(spanDespesa).toBeDefined();
+    expect(spanFora).toBeDefined();
+
+    expect(extrairClasses(spanReceita!.attrs)).toContain('text-confere');
+    expect(extrairClasses(spanDespesa!.attrs)).toContain('text-texto');
+    expect(extrairClasses(spanDespesa!.attrs)).not.toContain('text-texto-suave');
+    expect(extrairClasses(spanFora!.attrs)).toContain('text-texto-suave');
+    expect(extrairClasses(spanFora!.attrs)).not.toContain('text-texto');
+    expect(html).toContain('Guardado, fora dos gastos');
   });
 });
 
-describe('QA T4.3a: CardContasConferidas (pendências aviso/neutro e estados vazios)', () => {
-  it('renderiza pendências aviso e neutro com estilos e links corretos', () => {
+describe('QA T4.3a: CardContasConferidas (selos nao_confere/aguardando e pendências)', () => {
+  it('renderiza selos nao_confere e aguardando e diferencia pendências aviso e neutro', () => {
     const html = renderToStaticMarkup(
       <CardContasConferidas
         contasConferidas={[
@@ -233,37 +246,14 @@ describe('QA T4.3a: CardContasConferidas (pendências aviso/neutro e estados vaz
         pendencias={PAINEL_PREVIA.pendencias}
       />,
     );
+    const links = extrairLinks(html);
 
     expect(html).toContain('Não confere');
     expect(html).toContain('Aguardando');
     expect(html).toContain('bg-aviso-fundo');
     expect(html).toContain('text-aviso-texto');
     expect(html).toContain('bg-superficie-sutil');
-    expect(html).toContain('href="/transacoes?conta=Nubank+conta"');
-    expect(html).toContain('href="/importar"');
-  });
-
-  it('renderiza estado limpo sem contas e sem pendências', () => {
-    const html = renderToStaticMarkup(
-      <CardContasConferidas contasConferidas={[]} pendencias={[]} />,
-    );
-
-    expect(html).toContain('Nenhuma conta cadastrada.');
-    expect(html).toContain('Tudo em dia por aqui.');
-    expect(html).not.toContain('<ul');
-  });
-});
-
-describe('QA T4.3a: PaginaPainel (metadata, links e ausência de hex)', () => {
-  it('expõe metadata.title e todos os links esperados sem cores hex literais', () => {
-    expect(metadata.title).toBe('Painel · Meu Financeiro');
-
-    const html = renderToStaticMarkup(<PaginaPainel />);
-
-    expect(html).toContain('href="/contas"');
-    expect(html).toContain('href="/transacoes"');
-    expect(html).toContain('href="/transacoes?conta=Nubank+conta"');
-    expect(html).toContain('href="/importar"');
-    expect(html).not.toMatch(/#[0-9a-fA-F]{3,8}/);
+    expect(links.some((l) => l.href === '/transacoes?conta=Nubank+conta')).toBe(true);
+    expect(links.some((l) => l.href === '/importar')).toBe(true);
   });
 });

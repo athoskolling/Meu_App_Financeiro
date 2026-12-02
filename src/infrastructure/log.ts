@@ -15,16 +15,19 @@ const CHAVES_PERMITIDAS = [
   'attempt',
 ] as const;
 
+const CHAVES_PERMITIDAS_SET: ReadonlySet<string> = new Set(CHAVES_PERMITIDAS);
+
 type Chave = (typeof CHAVES_PERMITIDAS)[number];
 type Valor = number | boolean | null | string;
 
+export type LogLevel = 'info' | 'warn' | 'error';
 export type LogFields = Partial<Record<Chave, Valor>>;
 
 const MAX_STRING = 64;
 
 export interface LoggerDeps {
   now: () => string;
-  write: (line: string) => void;
+  write: (line: string, level: LogLevel) => void;
 }
 
 export interface Logger {
@@ -43,7 +46,7 @@ function filtrar(fields: object | undefined): { kept: Record<string, Valor>; dro
   const kept: Record<string, Valor> = {};
   let dropped = 0;
   for (const [chave, valor] of Object.entries(fields ?? {})) {
-    if ((CHAVES_PERMITIDAS as readonly string[]).includes(chave) && valorAceito(valor)) {
+    if (CHAVES_PERMITIDAS_SET.has(chave) && valorAceito(valor)) {
       kept[chave] = valor;
     } else {
       dropped++;
@@ -54,7 +57,11 @@ function filtrar(fields: object | undefined): { kept: Record<string, Valor>; dro
 
 function dadosDoErro(error: unknown): Record<string, string> {
   if (!(error instanceof Error)) return { errorName: 'unknown' };
-  const dados: Record<string, string> = { errorName: error.name };
+  const name =
+    typeof error.name === 'string' && error.name.length > 0 && error.name.length <= MAX_STRING
+      ? error.name
+      : 'Error';
+  const dados: Record<string, string> = { errorName: name };
   const code: unknown = (error as { code?: unknown }).code;
   if (typeof code === 'string' && code.length <= MAX_STRING) dados.errorCode = code;
   return dados;
@@ -62,7 +69,7 @@ function dadosDoErro(error: unknown): Record<string, string> {
 
 export function createLogger({ now, write }: LoggerDeps): Logger {
   const emit = (
-    level: 'info' | 'warn' | 'error',
+    level: LogLevel,
     event: string,
     extra: Record<string, string>,
     fields: LogFields | undefined,
@@ -70,7 +77,7 @@ export function createLogger({ now, write }: LoggerDeps): Logger {
     const { kept, dropped } = filtrar(fields);
     const linha: Record<string, unknown> = { ts: now(), level, event, ...extra, ...kept };
     if (dropped > 0) linha.droppedKeys = dropped;
-    write(JSON.stringify(linha));
+    write(JSON.stringify(linha), level);
   };
   return {
     info: (event, fields) => emit('info', event, {}, fields),
@@ -79,9 +86,7 @@ export function createLogger({ now, write }: LoggerDeps): Logger {
   };
 }
 
-function escreverNoConsole(line: string): void {
-  // O erro vai para stderr; info e warn para stdout (a linha já traz o level).
-  const { level } = JSON.parse(line) as { level: string };
+function escreverNoConsole(line: string, level: LogLevel): void {
   if (level === 'error') console.error(line);
   else console.log(line);
 }

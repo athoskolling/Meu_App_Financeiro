@@ -14,12 +14,25 @@ function estaAtivo(atual: string, href: string): boolean {
   return atual === href || atual.startsWith(`${href}/`);
 }
 
-export function Navegacao({ atual }: { atual: string }) {
+interface ListaNavegacaoProps {
+  atual: string;
+  ariaLabel: string;
+  navClassName: string;
+  linkBaseClassName: string;
+  linkAtivoClassName: string;
+  linkInativoClassName: string;
+}
+
+function ListaNavegacao({
+  atual,
+  ariaLabel,
+  navClassName,
+  linkBaseClassName,
+  linkAtivoClassName,
+  linkInativoClassName,
+}: ListaNavegacaoProps) {
   return (
-    <nav
-      aria-label="Principal"
-      className="-m-1 flex min-w-0 max-w-full flex-[1_1_320px] items-center gap-x-7 overflow-x-auto p-1"
-    >
+    <nav aria-label={ariaLabel} className={navClassName}>
       {ITENS_NAVEGACAO.map(({ href, rotulo }) => {
         const ativo = estaAtivo(atual, href);
         return (
@@ -27,16 +40,38 @@ export function Navegacao({ atual }: { atual: string }) {
             key={href}
             href={href}
             aria-current={ativo ? 'page' : undefined}
-            className={`inline-flex min-h-[44px] shrink-0 items-center whitespace-nowrap border-b-2 py-3 text-[15px] no-underline transition-colors ${
-              ativo
-                ? 'border-primaria font-semibold text-texto'
-                : 'border-transparent font-medium text-texto-suave hover:text-texto'
-            }`}
+            className={`${linkBaseClassName} ${ativo ? linkAtivoClassName : linkInativoClassName}`}
           >
             {rotulo}
           </Link>
         );
       })}
     </nav>
+  );
+}
+
+export function Navegacao({ atual }: { atual: string }) {
+  return (
+    <ListaNavegacao
+      atual={atual}
+      ariaLabel="Principal"
+      navClassName="-m-1 flex min-w-0 max-w-full flex-[1_1_320px] items-center gap-x-7 overflow-x-auto p-1"
+      linkBaseClassName="inline-flex min-h-[44px] shrink-0 items-center whitespace-nowrap border-b-2 py-3 text-[15px] no-underline transition-colors"
+      linkAtivoClassName="border-primaria font-semibold text-texto"
+      linkInativoClassName="border-transparent font-medium text-texto-suave hover:text-texto"
+    />
+  );
+}
+
+export function NavegacaoMobile({ atual }: { atual: string }) {
+  return (
+    <ListaNavegacao
+      atual={atual}
+      ariaLabel="Navegação principal mobile"
+      navClassName="fixed inset-x-0 bottom-0 z-20 flex border-t border-borda bg-superficie sm:hidden"
+      linkBaseClassName="flex min-h-[56px] flex-1 items-center justify-center text-[14px] no-underline transition-colors"
+      linkAtivoClassName="font-semibold text-texto shadow-[inset_0_3px_0_0_var(--color-primaria)]"
+      linkInativoClassName="font-medium text-texto-suave hover:text-texto"
+    />
   );
 }

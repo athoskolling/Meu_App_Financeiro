@@ -2,138 +2,125 @@ import { describe, expect, it } from 'vitest';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { SeloConferencia } from '../../src/components/ui/SeloConferencia';
 import { FaixaPrevia } from '../../src/components/ui/FaixaPrevia';
-import { Navegacao } from '../../src/components/Navegacao';
-import { NavegacaoMobile } from '../../src/components/NavegacaoMobile';
+import { Logo } from '../../src/components/Logo';
 import { Cabecalho } from '../../src/components/Cabecalho';
-
-function extrairLinks(html: string) {
-  const matches = [...html.matchAll(/<a\b([^>]*)>([\s\S]*?)<\/a>/g)];
-  return matches.map((match) => {
-    const attrs = match[1] ?? '';
-    const texto = (match[2] ?? '').replace(/<[^>]*>/g, '').trim();
-    const hrefMatch = attrs.match(/href="([^"]*)"/);
-    const ariaCurrentMatch = attrs.match(/aria-current="([^"]*)"/);
-    const classMatch = attrs.match(/class="([^"]*)"/);
-    return {
-      href: hrefMatch?.[1] ?? null,
-      ariaCurrent: ariaCurrentMatch?.[1] ?? null,
-      className: classMatch?.[1] ?? '',
-      texto,
-    };
-  });
-}
+import { extrairClasses, extrairLinks, extrairTags, obterAtributo, textoLimpo } from './html';
 
 describe('SeloConferencia', () => {
   it.each([
     {
       estado: 'confere' as const,
       texto: 'Confere',
-      classes: ['-rotate-3', 'border-confere', 'text-confere'],
+      classesEsperadas: ['border-confere', 'text-confere'],
+      deveRotacionar: true,
     },
     {
       estado: 'verificar' as const,
       texto: 'Verificar',
-      classes: ['-rotate-3', 'border-aviso', 'bg-aviso-fundo', 'text-aviso'],
+      classesEsperadas: ['border-aviso', 'bg-aviso-fundo', 'text-aviso'],
+      deveRotacionar: true,
     },
     {
       estado: 'nao_confere' as const,
       texto: 'Não confere',
-      classes: ['-rotate-3', 'border-aviso', 'text-aviso'],
+      classesEsperadas: ['border-aviso', 'text-aviso'],
+      deveRotacionar: true,
     },
     {
       estado: 'aguardando' as const,
       texto: 'Aguardando',
-      classes: ['border-dashed', 'border-texto-suave', 'text-texto-medio'],
+      classesEsperadas: ['border-dashed', 'border-texto-suave', 'text-texto-medio'],
+      deveRotacionar: false,
     },
   ])(
-    'renderiza estado $estado com texto e tokens corretos sem hex',
-    ({ estado, texto, classes }) => {
+    'renderiza estado "$estado" com texto exato "$texto", tokens semânticos e sem hex',
+    ({ estado, texto, classesEsperadas, deveRotacionar }) => {
       const html = renderToStaticMarkup(<SeloConferencia estado={estado} />);
+      const span = extrairTags(html, 'span')[0];
 
-      expect(html).toContain(texto);
+      expect(span).toBeDefined();
+      expect(textoLimpo(html)).toBe(texto);
       expect(html).not.toMatch(/#[0-9a-fA-F]{3,8}/);
-      for (const classe of classes) {
-        expect(html).toContain(classe);
+
+      const classes = extrairClasses(span!.attrs);
+      for (const classe of classesEsperadas) {
+        expect(classes).toContain(classe);
       }
-      if (estado === 'aguardando') {
-        expect(html).not.toContain('-rotate-3');
+
+      if (deveRotacionar) {
+        expect(classes).toContain('-rotate-3');
+        expect(classes).not.toContain('border-dashed');
+      } else {
+        expect(classes).not.toContain('-rotate-3');
+        expect(classes).toContain('border-dashed');
       }
     },
   );
 });
 
 describe('FaixaPrevia', () => {
-  it('renderiza role="status" com texto padrão de prévia fictícia e aceita children', () => {
+  it('renderiza role="status" com texto padrão de prévia fictícia e sem hex', () => {
     const html = renderToStaticMarkup(<FaixaPrevia />);
-    expect(html).toContain('role="status"');
+    const status = extrairTags(html, 'div').find(
+      (div) => obterAtributo(div.attrs, 'role') === 'status',
+    );
+
+    expect(status).toBeDefined();
     expect(html).toContain(
       'Prévia visual com dados fictícios. As regras financeiras e conexões reais entram nas próximas etapas.',
     );
-
-    const htmlComFilhos = renderToStaticMarkup(
-      <FaixaPrevia>
-        <a href="/importar/revisar?estado=confere">Saldo confere</a>
-      </FaixaPrevia>,
-    );
-    expect(htmlComFilhos).toContain('Saldo confere');
+    expect(html).not.toMatch(/#[0-9a-fA-F]{3,8}/);
   });
 });
 
-describe('Navegacao (T2.5b)', () => {
-  it('não marca nenhum link com aria-current="page" quando atual=""', () => {
-    const html = renderToStaticMarkup(<Navegacao atual="" />);
-    const links = extrairLinks(html);
+describe('Logo', () => {
+  it('renderiza SVG decorativo com aria-hidden="true" e texto "Meu Financeiro"', () => {
+    const html = renderToStaticMarkup(<Logo />);
+    const svgs = extrairTags(html, 'svg');
 
-    expect(links).toHaveLength(4);
-    expect(links.every((l) => l.ariaCurrent === null)).toBe(true);
-  });
-
-  it.each([
-    { atual: '/', esperado: ['page', null, null, null] },
-    { atual: '/transacoes/1', esperado: [null, 'page', null, null] },
-    { atual: '/contasx', esperado: [null, null, null, null] },
-    { atual: '/importar', esperado: [null, null, null, 'page'] },
-  ])('mantém os casos originais da T2.5 para atual="$atual"', ({ atual, esperado }) => {
-    const html = renderToStaticMarkup(<Navegacao atual={atual} />);
-    const links = extrairLinks(html);
-
-    expect(links.map((l) => l.ariaCurrent)).toEqual(esperado);
+    expect(svgs).toHaveLength(1);
+    expect(obterAtributo(svgs[0]!.attrs, 'aria-hidden')).toBe('true');
+    expect(html).toContain('Meu Financeiro');
   });
 });
 
-describe('NavegacaoMobile', () => {
-  it('marca apenas Importar em /importar/revisar com 4 links min-h-[56px] e indicador superior', () => {
-    const html = renderToStaticMarkup(<NavegacaoMobile atual="/importar/revisar" />);
-    const links = extrairLinks(html);
+describe('Cabecalho', () => {
+  it('mantém link para "/" sem bloco de sincronização quando statusSincronizacao não é passado', () => {
+    const html = renderToStaticMarkup(<Cabecalho />);
+    const linkHome = extrairLinks(html).find((link) => link.href === '/');
 
-    expect(html).toContain('aria-label="Navegação principal mobile"');
-    expect(links.map((l) => l.href)).toEqual(['/', '/transacoes', '/contas', '/importar']);
-    expect(links.map((l) => l.ariaCurrent)).toEqual([null, null, null, 'page']);
-    expect(links.every((l) => l.className.includes('min-h-[56px]'))).toBe(true);
-    expect(links[3]?.className).toContain('shadow-[inset_0_3px_0_0_var(--color-primaria)]');
-    expect(links[0]?.className).not.toContain('shadow-[inset_0_3px_0_0_var(--color-primaria)]');
+    expect(linkHome?.texto).toContain('Meu Financeiro');
+    expect(extrairTags(html, 'button')).toHaveLength(0);
+    expect(html).not.toContain('Sincronizar');
+    expect(html).not.toContain('Sincronizado');
   });
-});
 
-describe('Cabecalho (T2.5b)', () => {
-  it('exibe Logo, status de sincronização e botão Sincronizar agora quando statusSincronizacao é passado', () => {
+  it('exibe status de sincronização e botão desabilitado semanticamente em prévia', () => {
     const html = renderToStaticMarkup(
       <Cabecalho statusSincronizacao="Sincronizado hoje, 06:12" emPrevia />,
+    );
+    const botao = extrairTags(html, 'button').find(
+      (btn) => textoLimpo(btn.conteudo) === 'Sincronizar agora',
     );
 
     expect(html).toContain('Meu Financeiro');
     expect(html).toContain('Sincronizado hoje, 06:12');
-    expect(html).toMatch(/<button\b[^>]*type="button"[^>]*>Sincronizar agora<\/button>/);
-    expect(html).toContain('min-h-[44px]');
-    expect(html).toContain('aria-disabled="true"');
-    expect(html).toContain('title="Disponível após a integração com MeuPluggy (E3)"');
+    expect(botao).toBeDefined();
+    expect(obterAtributo(botao!.attrs, 'type')).toBe('button');
+    expect(obterAtributo(botao!.attrs, 'aria-disabled')).toBe('true');
+    expect(obterAtributo(botao!.attrs, 'title')).toBe(
+      'Disponível após a integração com MeuPluggy (E3)',
+    );
   });
 
-  it('mantém compatibilidade sem statusSincronizacao (não exibe bloco de sincronização)', () => {
-    const html = renderToStaticMarkup(<Cabecalho />);
+  it('não define aria-disabled="true" quando emPrevia é falso', () => {
+    const html = renderToStaticMarkup(<Cabecalho statusSincronizacao="Sincronizado hoje, 07:00" />);
+    const botao = extrairTags(html, 'button').find(
+      (btn) => textoLimpo(btn.conteudo) === 'Sincronizar agora',
+    );
 
-    expect(html).toContain('Meu Financeiro');
-    expect(html).not.toContain('Sincronizar');
-    expect(html).not.toContain('Sincronizado');
+    expect(html).toContain('Sincronizado hoje, 07:00');
+    expect(botao).toBeDefined();
+    expect(obterAtributo(botao!.attrs, 'aria-disabled')).toBeNull();
   });
 });

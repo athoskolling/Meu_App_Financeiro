@@ -1,25 +1,5 @@
-import { fileURLToPath } from 'node:url';
-import { ESLint } from 'eslint';
-import tseslint from 'typescript-eslint';
 import { describe, expect, it } from 'vitest';
-
-// O arquivo-sonda não existe em disco, então o project service do lint real não o
-// encontraria. Desligamos só o type-check (overrideConfig vem por último); o bloco
-// de isolamento de domain/ em eslint.config.mjs continua sendo o testado.
-const eslint = new ESLint({
-  cwd: fileURLToPath(new URL('../../', import.meta.url)),
-  overrideConfig: tseslint.configs.disableTypeChecked,
-});
-
-const MENSAGEM = 'domain/ é TypeScript puro: sem I/O, framework ou banco (ver CLAUDE.md).';
-
-async function mensagens(codigo: string, filePath: string) {
-  const [resultado] = await eslint.lintText(codigo, { filePath });
-  return resultado?.messages ?? [];
-}
-
-const MENSAGEM_REFLEXAO =
-  "domain/ não usa reflexão (.constructor, new.target). Em classe de erro, use nome literal: this.name = 'MeuErro' (ADR-0017).";
+import { MENSAGEM_DOMAIN, MENSAGEM_REFLEXAO, mensagensLint } from './eslint-probe';
 
 const P = 'src/domain/__probe__.ts';
 const FS = 'import { readFileSync } from "fs";';
@@ -108,19 +88,19 @@ const reflexao: [string, string][] = [
 
 describe('mensagens de reflexão (T1.0a)', () => {
   it.each(reflexao)('reflexão usa MENSAGEM_REFLEXAO: %s', async (_nome, codigo) => {
-    const msgs = await mensagens(codigo, P);
+    const msgs = await mensagensLint(codigo, P);
     expect(msgs.filter((m) => m.fatal)).toEqual([]);
     expect(msgs.filter((m) => m.message === MENSAGEM_REFLEXAO).length).toBeGreaterThan(0);
   });
 
   it('import.meta continua com MENSAGEM_DOMAIN', async () => {
-    const msgs = await mensagens('export const u = import.meta.url;', P);
-    expect(msgs.filter((m) => m.message === MENSAGEM).length).toBeGreaterThan(0);
+    const msgs = await mensagensLint('export const u = import.meta.url;', P);
+    expect(msgs.filter((m) => m.message === MENSAGEM_DOMAIN).length).toBeGreaterThan(0);
     expect(msgs.filter((m) => m.message === MENSAGEM_REFLEXAO)).toEqual([]);
   });
 
   it('classe de erro com nome literal passa', async () => {
-    const msgs = await mensagens(
+    const msgs = await mensagensLint(
       "export class E extends Error { constructor() { super(); this.name = 'E'; } }",
       P,
     );
@@ -131,19 +111,19 @@ describe('mensagens de reflexão (T1.0a)', () => {
 
 describe('isolamento de domain/', () => {
   it.each(barrados)('barra em domain/: %s', async (_nome, codigo, filePath) => {
-    const msgs = await mensagens(codigo, filePath);
+    const msgs = await mensagensLint(codigo, filePath);
     expect(msgs.filter((m) => m.fatal)).toEqual([]);
-    expect(msgs.filter((m) => m.message.includes(MENSAGEM)).length).toBeGreaterThan(0);
+    expect(msgs.filter((m) => m.message.includes(MENSAGEM_DOMAIN)).length).toBeGreaterThan(0);
   });
 
   it.each(permitidos)('permite em domain/: %s', async (_nome, codigo, filePath) => {
-    const msgs = await mensagens(codigo, filePath);
+    const msgs = await mensagensLint(codigo, filePath);
     expect(msgs.filter((m) => m.fatal)).toEqual([]);
-    expect(msgs.filter((m) => m.message.includes(MENSAGEM))).toEqual([]);
+    expect(msgs.filter((m) => m.message.includes(MENSAGEM_DOMAIN))).toEqual([]);
   });
 
   it.each(barradosAdr17)('ADR-0017 barra em domain/: %s', async (_nome, codigo, filePath) => {
-    const msgs = await mensagens(codigo, filePath);
+    const msgs = await mensagensLint(codigo, filePath);
     expect(msgs.filter((m) => m.fatal)).toEqual([]);
     expect(
       msgs.filter((m) => m.severity === 2 && /domain\/.*(ADR-0017|CLAUDE\.md)/.test(m.message))
@@ -152,24 +132,24 @@ describe('isolamento de domain/', () => {
   });
 
   it.each(permitidosAdr17)('ADR-0017 permite em domain/: %s', async (_nome, codigo, filePath) => {
-    const msgs = await mensagens(codigo, filePath);
+    const msgs = await mensagensLint(codigo, filePath);
     expect(msgs.filter((m) => m.fatal)).toEqual([]);
     expect(msgs.filter((m) => m.ruleId?.includes('restricted'))).toEqual([]);
   });
 
   it('.cjs fora de domain/ não quebra o lint (module.exports)', async () => {
-    const msgs = await mensagens('module.exports = {};', 'src/infrastructure/__probe__.cjs');
+    const msgs = await mensagensLint('module.exports = {};', 'src/infrastructure/__probe__.cjs');
     expect(msgs.filter((m) => m.fatal || m.severity === 2)).toEqual([]);
   });
 
   it('JS fora de domain/ não quebra o lint', async () => {
-    const msgs = await mensagens('export const x = 1;', 'src/infrastructure/__probe__.mjs');
+    const msgs = await mensagensLint('export const x = 1;', 'src/infrastructure/__probe__.mjs');
     expect(msgs.filter((m) => m.fatal)).toEqual([]);
   });
 
   it('controle: fora de domain/ a regra nao vale', async () => {
-    const msgs = await mensagens(FS, 'src/infrastructure/__probe__.ts');
+    const msgs = await mensagensLint(FS, 'src/infrastructure/__probe__.ts');
     expect(msgs.filter((m) => m.fatal)).toEqual([]);
-    expect(msgs.filter((m) => m.message.includes(MENSAGEM))).toEqual([]);
+    expect(msgs.filter((m) => m.message.includes(MENSAGEM_DOMAIN))).toEqual([]);
   });
 });

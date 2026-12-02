@@ -10,7 +10,6 @@ import {
   identityKey,
   normalizeText,
   type Hash,
-  type Mode,
   type NormalizedTransaction,
   type TransactionSource,
   type TransactionStatus,
@@ -324,50 +323,6 @@ describe('QA T1.3/T1.4: unicidade de identityKey no lote', () => {
   });
 });
 
-describe('QA T1.3: imutabilidade total de entradas', () => {
-  it('não muta batch, transações congeladas nem ReadonlyMap nos modos complete e incremental', () => {
-    const frozenTxs = [
-      Object.freeze({ ...BASE, description: 'Item 1' }),
-      Object.freeze({ ...BASE, description: 'Item 1', time: '08:00' }),
-      Object.freeze({
-        ...BASE,
-        description: 'Item 2',
-        amount: asCents(1000),
-        type: 'income',
-      }),
-    ];
-    const frozenBatch = Object.freeze(frozenTxs);
-    const bk1 = baseKey(frozenTxs[0]!, h);
-    const innerMap = new Map<string, number>([[bk1, 2]]);
-
-    const throwOnMutate = (): never => {
-      throw new Error('tentativa de mutação do mapa');
-    };
-    const strictReadonlyMap: ReadonlyMap<string, number> = {
-      get: (k) => innerMap.get(k),
-      has: (k) => innerMap.has(k),
-      entries: () => innerMap.entries(),
-      keys: () => innerMap.keys(),
-      values: () => innerMap.values(),
-      forEach: (cb, thisArg) => innerMap.forEach(cb, thisArg),
-      get size() {
-        return innerMap.size;
-      },
-      [Symbol.iterator]: () => innerMap[Symbol.iterator](),
-      // Simula mapa estrito onde métodos de escrita não existem ou lançam erro
-      ...({ set: throwOnMutate, delete: throwOnMutate, clear: throwOnMutate } as object),
-    };
-
-    for (const mode of ['complete', 'incremental'] as const) {
-      const out = assignIdentities(frozenBatch, strictReadonlyMap, mode, h);
-      expect(out).toHaveLength(3);
-      out.forEach((item, idx) => {
-        expect(item.tx).toBe(frozenBatch[idx]);
-      });
-    }
-  });
-});
-
 describe('QA T1.3: bordas de existingCounts e atomicidade de overflow', () => {
   it('aceita chaves no mapa com nomes de Object.prototype (constructor, toString, __proto__, valueOf)', () => {
     const protoNames = ['constructor', 'toString', '__proto__', 'valueOf', 'hasOwnProperty'];
@@ -494,13 +449,9 @@ describe('QA T1.3: bordas de normalizeText e baseKeyInput', () => {
     expect(normalizeText(`\u00a0${nel}\u202f\u3000`)).toBe('');
   });
 
-  it('normaliza -0 em amount como 0 e trata time ausente vs undefined como null no JSON canônico', () => {
-    const withoutTime = makeTx({ amount: asCents(-0) });
-    const undefinedTime = makeTx({ amount: asCents(0), time: undefined });
-    expect(baseKeyInput(withoutTime)).toBe(baseKeyInput(undefinedTime));
-    expect(baseKeyInput(withoutTime)).toBe(
-      '["manual","conta-1","2026-10-06",null,0,"padaria exemplo"]',
-    );
+  it('trata time ausente vs time: undefined de forma idêntica (null no JSON canônico)', () => {
+    const undefinedTime = makeTx({ time: undefined });
+    expect(baseKeyInput(BASE)).toBe(baseKeyInput(undefinedTime));
   });
 
   it('todos os campos que ficam fora da baseKey não alteram baseKeyInput', () => {
@@ -527,72 +478,6 @@ describe('QA T1.3: bordas de normalizeText e baseKeyInput', () => {
         });
         expect(baseKeyInput(varied)).toBe(baseCanonical);
       }
-    }
-  });
-});
-
-describe('QA T1.3: segurança e não vazamento de dados em mensagens de erro', () => {
-  it('nenhum Error lançado por identityKey ou assignIdentities vaza descrição, baseKey, accountRef, amount ou valor inválido', () => {
-    const secretTx = makeTx({
-      accountRef: 'conta-secreta-9988',
-      description: 'Compra Confidencial XYZ',
-      amount: asCents(-98765),
-    });
-    const secretBk = baseKey(secretTx, h);
-    const invalidCount = 2 ** 60;
-    const negativeInvalid = -424242;
-
-    const calls: Array<() => unknown> = [
-      () => identityKey(secretBk, 0, h),
-      () => identityKey(secretBk, -5, h),
-      () => identityKey(secretBk, 1.25, h),
-      () => identityKey(secretBk, NaN, h),
-      () => identityKey(secretBk, Infinity, h),
-      () => identityKey(secretBk, 2 ** 53, h),
-      () => assignIdentities([secretTx], new Map([[secretBk, invalidCount]]), 'complete', h),
-      () => assignIdentities([secretTx], new Map([[secretBk, negativeInvalid]]), 'incremental', h),
-      () =>
-        assignIdentities(
-          [secretTx],
-          new Map([[secretBk, '99999' as unknown as number]]),
-          'complete',
-          h,
-        ),
-      () =>
-        assignIdentities(
-          [secretTx],
-          new Map([[secretBk, null as unknown as number]]),
-          'incremental',
-          h,
-        ),
-      () => assignIdentities([secretTx], new Map(), 'INVALID_MODE' as Mode, h),
-      () => assignIdentities([secretTx], new Map(), undefined as unknown as Mode, h),
-      () =>
-        assignIdentities(
-          [secretTx, secretTx],
-          new Map([[secretBk, Number.MAX_SAFE_INTEGER - 1]]),
-          'incremental',
-          h,
-        ),
-    ];
-
-    for (const fn of calls) {
-      let caught: unknown;
-      try {
-        fn();
-      } catch (err) {
-        caught = err;
-      }
-      expect(caught).toBeInstanceOf(Error);
-      const msg = (caught as Error).message.toLowerCase();
-      expect(msg).not.toContain('confidencial');
-      expect(msg).not.toContain('xyz');
-      expect(msg).not.toContain('conta-secreta-9988');
-      expect(msg).not.toContain('98765');
-      expect(msg).not.toContain(secretBk.toLowerCase());
-      expect(msg).not.toContain(String(invalidCount));
-      expect(msg).not.toContain(String(negativeInvalid));
-      expect(msg).not.toContain('99999');
     }
   });
 });

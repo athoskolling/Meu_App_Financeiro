@@ -74,7 +74,5 @@ export const CONTAS_PREVIA: ContasPatrimonioVM = {
     },
   ],
   notaConexoes: 'Se o banco pedir uma nova autorização, o botão Reconectar leva ao MeuPluggy.',
-  backup: {
-    mensagem: 'Último dump do banco: 18 set. Hora de fazer o próximo em 18 out.',
-  },
+  backupMensagem: 'Último dump do banco: 18 set. Hora de fazer o próximo em 18 out.',
 };
