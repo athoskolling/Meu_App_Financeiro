@@ -105,7 +105,39 @@ export interface PluggyProbeClientOptions {
   readonly now?: () => string;
 }
 
-const CONTROL_CHARS_RE = /[\r\n\t\0]/;
+const UNSAFE_ITEM_ID_CHARS_RE = /[\\/?#%]/;
+
+function hasControlChar(value: string): boolean {
+  for (let i = 0; i < value.length; i++) {
+    const code = value.charCodeAt(i);
+    if (code <= 0x1f || code === 0x7f) {
+      return true;
+    }
+  }
+  return false;
+}
+
+function validateItemId(rawItemId: string): string {
+  if (hasControlChar(rawItemId)) {
+    throw new PluggyProbeError(
+      'INVALID_CONFIG',
+      'Identificador de item inválido em PLUGGY_ITEM_IDS.',
+    );
+  }
+  const trimmed = rawItemId.trim();
+  if (
+    trimmed === '' ||
+    trimmed === '.' ||
+    trimmed === '..' ||
+    UNSAFE_ITEM_ID_CHARS_RE.test(trimmed)
+  ) {
+    throw new PluggyProbeError(
+      'INVALID_CONFIG',
+      'Identificador de item inválido em PLUGGY_ITEM_IDS.',
+    );
+  }
+  return trimmed;
+}
 
 function isRecord(value: unknown): value is Record<string, unknown> {
   return typeof value === 'object' && value !== null && !Array.isArray(value);
@@ -161,7 +193,7 @@ function parseHttpsBaseUrl(rawUrl: string): URL {
  * impedindo SSRF ou exfiltração do header `X-API-KEY` para terceiros.
  */
 export function resolveSafeTransactionsNextUrl(baseOrigin: URL, next: string): URL {
-  if (CONTROL_CHARS_RE.test(next)) {
+  if (hasControlChar(next)) {
     throw new PluggyProbeError(
       'UNSAFE_NEXT_CURSOR',
       'Cursor next inválido em /v2/transactions.',
@@ -270,8 +302,13 @@ export function createPluggyProbeClient(options: PluggyProbeClientOptions): Plug
     const timer = setTimeout(() => {
       controller.abort();
     }, timeoutMs);
+    let response: Response;
     try {
-      return await fetchImpl(url.toString(), { ...init, signal: controller.signal });
+      response = await fetchImpl(url.toString(), {
+        ...init,
+        redirect: 'error',
+        signal: controller.signal,
+      });
     } catch {
       // Nunca repassar a mensagem original do erro de rede: pode conter URL com IDs.
       throw new PluggyProbeError(
@@ -283,6 +320,21 @@ export function createPluggyProbeClient(options: PluggyProbeClientOptions): Plug
     } finally {
       clearTimeout(timer);
     }
+
+    if (response.type === 'opaqueredirect' || (response.status >= 300 && response.status < 400)) {
+      const redirectStatus =
+        response.status >= 300 && response.status < 400 ? response.status : undefined;
+      throw new PluggyProbeError(
+        'HTTP_ERROR',
+        redirectStatus !== undefined
+          ? `Redirecionamento HTTP ${redirectStatus} não permitido ao consultar ${endpointTemplate}.`
+          : `Redirecionamento HTTP não permitido ao consultar ${endpointTemplate}.`,
+        redirectStatus,
+        endpointTemplate,
+      );
+    }
+
+    return response;
   }
 
   async function parseJsonSafe(
@@ -606,13 +658,14 @@ export function createPluggyProbeClient(options: PluggyProbeClientOptions): Plug
   return {
     authenticate: () => authenticateInternal(),
     async collect(itemIds: readonly string[]): Promise<ProbeRawData> {
-      const normalizedIds = itemIds.map((id) => id.trim()).filter((id) => id !== '');
-      if (normalizedIds.length === 0) {
+      if (itemIds.length === 0) {
         throw new PluggyProbeError(
           'INVALID_CONFIG',
           'Informe ao menos um identificador em PLUGGY_ITEM_IDS.',
         );
       }
+
+      const normalizedIds = itemIds.map(validateItemId);
 
       const endpoints: EndpointCallRecord[] = [];
       const apiKey = await authenticateInternal(endpoints);

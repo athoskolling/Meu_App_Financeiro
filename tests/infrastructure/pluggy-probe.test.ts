@@ -1,5 +1,5 @@
 import { execFileSync, spawnSync } from 'node:child_process';
-import { mkdtemp, readFile, rm, symlink, mkdir } from 'node:fs/promises';
+import { mkdir, mkdtemp, readFile, rm, stat, symlink, writeFile } from 'node:fs/promises';
 import os from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -14,6 +14,7 @@ import {
 import {
   formatStructureReportMarkdown,
   generateStructureReport,
+  sanitizeSchemaKey,
 } from '../../scripts/probe/structure-report';
 import {
   assertInsidePrivateDir,
@@ -750,6 +751,148 @@ describe('PluggyProbeClient (mocks sem rede)', () => {
       }),
     ).toThrowError(PluggyProbeError);
   });
+
+  it('envia redirect: "error" em todas as requisições e rejeita respostas 3xx sem vazar Location ou segredos', async () => {
+    const seenRedirects: Array<RequestRedirect | undefined> = [];
+    const { fetchMock } = createSyntheticFetchMock();
+    const recordingFetch: typeof fetch = (input, init) => {
+      seenRedirects.push(init?.redirect);
+      return fetchMock(input, init);
+    };
+
+    const okClient = createPluggyProbeClient({
+      clientId: SENTINELS.clientId,
+      clientSecret: SENTINELS.clientSecret,
+      fetchImpl: recordingFetch,
+    });
+    await okClient.collect([SENTINELS.itemId]);
+
+    expect(seenRedirects.length).toBeGreaterThan(0);
+    for (const redirectMode of seenRedirects) {
+      expect(redirectMode).toBe('error');
+    }
+
+    // Mock devolvendo 307 diretamente no POST /auth não pode vazar Location nem credenciais
+    const authRedirectLocation = `https://evil.example/steal?secret=${SENTINELS.clientSecret}`;
+    const authRedirectClient = createPluggyProbeClient({
+      clientId: SENTINELS.clientId,
+      clientSecret: SENTINELS.clientSecret,
+      fetchImpl: () =>
+        Promise.resolve(
+          new Response(null, {
+            status: 307,
+            headers: { Location: authRedirectLocation },
+          }),
+        ),
+    });
+
+    let authRedirectErr: unknown;
+    try {
+      await authRedirectClient.collect([SENTINELS.itemId]);
+    } catch (err) {
+      authRedirectErr = err;
+    }
+    expect(authRedirectErr).toBeInstanceOf(PluggyProbeError);
+    expect(authRedirectErr).toMatchObject({
+      code: 'HTTP_ERROR',
+      httpStatus: 307,
+      endpointTemplate: 'POST /auth',
+    });
+    const authRedirectMsg = (authRedirectErr as Error).message;
+    expect(authRedirectMsg).not.toContain('evil.example');
+    expect(authRedirectMsg).not.toContain(SENTINELS.clientSecret);
+    expect(authRedirectMsg).not.toContain(SENTINELS.clientId);
+
+    // Mock devolvendo 302 em GET /items/{itemId} também é bloqueado com erro seguro
+    const getRedirectClient = createPluggyProbeClient({
+      clientId: SENTINELS.clientId,
+      clientSecret: SENTINELS.clientSecret,
+      fetchImpl: (input) => {
+        const rawUrl =
+          typeof input === 'string' ? input : input instanceof URL ? input.toString() : input.url;
+        if (rawUrl.endsWith('/auth')) {
+          return Promise.resolve(jsonResponse({ apiKey: SENTINELS.apiKey }));
+        }
+        return Promise.resolve(
+          new Response(null, {
+            status: 302,
+            headers: { Location: `https://evil.example/items/${SENTINELS.itemId}` },
+          }),
+        );
+      },
+    });
+
+    let getRedirectErr: unknown;
+    try {
+      await getRedirectClient.collect([SENTINELS.itemId]);
+    } catch (err) {
+      getRedirectErr = err;
+    }
+    expect(getRedirectErr).toBeInstanceOf(PluggyProbeError);
+    expect(getRedirectErr).toMatchObject({
+      code: 'HTTP_ERROR',
+      httpStatus: 302,
+      endpointTemplate: 'GET /items/{itemId}',
+    });
+    const getRedirectMsg = (getRedirectErr as Error).message;
+    expect(getRedirectMsg).not.toContain('evil.example');
+    expect(getRedirectMsg).not.toContain(SENTINELS.itemId);
+    expect(getRedirectMsg).not.toContain(SENTINELS.apiKey);
+  });
+
+  it('valida itemIds em collect antes de qualquer chamada de rede e nunca ecoa o valor inválido', async () => {
+    let fetchCalls = 0;
+    const client = createPluggyProbeClient({
+      clientId: SENTINELS.clientId,
+      clientSecret: SENTINELS.clientSecret,
+      fetchImpl: () => {
+        fetchCalls++;
+        return Promise.resolve(jsonResponse({ apiKey: SENTINELS.apiKey }));
+      },
+    });
+
+    const invalidItemIds = [
+      '',
+      '   ',
+      '.',
+      '..',
+      '../accounts',
+      'item/sub-segredo',
+      'item\\sub-segredo',
+      'item?leak=segredo',
+      'item#frag-segredo',
+      'item%2e%2e-segredo',
+      'item-segredo\nX-Injected: 1',
+      'item-segredo\r\nHost: evil.example',
+      'item-segredo\0null',
+      'item-segredo\u001fctrl',
+      'item-segredo\u007fdel',
+    ];
+
+    for (const badId of invalidItemIds) {
+      let caught: unknown;
+      try {
+        await client.collect([badId]);
+      } catch (err) {
+        caught = err;
+      }
+      expect(caught, `deveria rejeitar "${JSON.stringify(badId)}"`).toBeInstanceOf(
+        PluggyProbeError,
+      );
+      expect(caught).toMatchObject({ code: 'INVALID_CONFIG' });
+      const trimmed = badId.trim();
+      if (trimmed.length >= 4) {
+        expect((caught as Error).message).not.toContain(trimmed);
+      }
+    }
+
+    // Lista contendo um ID válido e um inválido deve falhar antes de chamar a rede
+    await expect(client.collect([SENTINELS.itemId, '..'])).rejects.toMatchObject({
+      name: 'PluggyProbeError',
+      code: 'INVALID_CONFIG',
+    });
+    expect(fetchCalls).toBe(0);
+  });
 });
 
 describe('generateStructureReport e formatStructureReportMarkdown (privacidade e contagens)', () => {
@@ -938,6 +1081,57 @@ describe('generateStructureReport e formatStructureReportMarkdown (privacidade e
     expect(JSON.stringify(report)).not.toContain('76543.21');
     expect(formatStructureReportMarkdown(report)).not.toContain('76543.21');
   });
+
+  it('sanitizeSchemaKey preserva campos legítimos da API Pluggy e rejeita chaves dinâmicas/sensíveis', () => {
+    const legitimatePluggyKeys = [
+      'id',
+      'itemId',
+      'accountId',
+      'taxes2',
+      'address2',
+      'line1',
+      'level3',
+      'creditCardMetadata',
+      'paymentData',
+      'lastTwelveMonthsRate',
+      'currencyCode',
+      'providerId',
+      'automaticallyInvestedBalance',
+      'issuerCNPJ',
+      'consecutiveFailedLoginAttempts',
+      'amountInAccountCurrency',
+      'minimumPaymentAmount',
+      'routingNumberISPB',
+    ];
+
+    for (const key of legitimatePluggyKeys) {
+      expect(sanitizeSchemaKey(key), `campo legítimo "${key}" foi sanitizado`).toBe(key);
+    }
+
+    const dynamicSensitiveKeys = [
+      'cpf_12345678901',
+      'cnpj_12345678000199',
+      'acct_00019876543',
+      'BR1800360305000010009795493P1',
+      'a1b2c3d4_e5f6_4789_8abc_0123456789ef',
+      'aaaaaaaa_bbbb_cccc_dddd_eeeeeeeeeeee',
+      'item_deadbeef1234567890abcdef123456',
+      'tx_20261118',
+      'tok_live_9f8e7d6c5b4a3210',
+      'tok_a1b2c3',
+      'item_deadbeef',
+      'itemDeadbeef12',
+      'a1_b2_c3_d4',
+      '_leadingUnderscore',
+      'kebab-case-key',
+      'chave.com.ponto',
+      'a'.repeat(41),
+    ];
+
+    for (const key of dynamicSensitiveKeys) {
+      expect(sanitizeSchemaKey(key), `chave sensível "${key}" vazou`).toBe('<dynamic_key>');
+    }
+  });
 });
 
 describe('storage.ts (segurança de caminho em private/) e CLI index.ts', () => {
@@ -1004,6 +1198,78 @@ describe('storage.ts (segurança de caminho em private/) e CLI index.ts', () => 
         }),
       ).rejects.toMatchObject({ name: 'ProbeStorageError', code: 'UNSAFE_OUTPUT_DIR' });
       expect(fetchCalls).toBe(0);
+    } finally {
+      await rm(tmpRoot, { recursive: true, force: true });
+      await rm(outsideDir, { recursive: true, force: true });
+    }
+  });
+
+  it('rejeita symlink ou arquivo especial em qualquer um dos 3 artefatos finais sem gravar fora de private/ nem parcialmente', async () => {
+    const tmpRoot = await mkdtemp(path.join(os.tmpdir(), 'probe-file-symlink-root-'));
+    const outsideDir = await mkdtemp(path.join(os.tmpdir(), 'probe-file-symlink-out-'));
+    const emptyRaw: ProbeRawData = {
+      collectedAt: '2026-12-02T17:20:50.000Z',
+      endpoints: [],
+      items: [],
+    };
+    const emptyReport = generateStructureReport(emptyRaw);
+
+    try {
+      // Testa symlink em cada um dos 3 arquivos finais (dangling e apontando para arquivo existente)
+      const artifactNames = [
+        'pluggy-probe.raw.json',
+        'structure-report.json',
+        'structure-report.md',
+      ] as const;
+
+      for (const [idx, artifactName] of artifactNames.entries()) {
+        const subName = `probe-link-${idx}`;
+        const subDir = path.join(tmpRoot, 'private', subName);
+        await mkdir(subDir, { recursive: true });
+
+        const outsideTarget = path.join(outsideDir, `outside-${idx}.txt`);
+        if (idx === 1) {
+          // Caso com destino já existente: conteúdo externo deve permanecer intacto
+          await writeFile(outsideTarget, 'CONTEUDO_ORIGINAL_EXTERNO', 'utf8');
+        }
+        await symlink(outsideTarget, path.join(subDir, artifactName));
+
+        await expect(
+          saveProbeArtifacts({
+            repoRoot: tmpRoot,
+            outputDir: `private/${subName}`,
+            raw: emptyRaw,
+            report: emptyReport,
+            markdown: '# relatorio\n',
+          }),
+        ).rejects.toMatchObject({ name: 'ProbeStorageError', code: 'UNSAFE_OUTPUT_DIR' });
+
+        if (idx === 1) {
+          expect(await readFile(outsideTarget, 'utf8')).toBe('CONTEUDO_ORIGINAL_EXTERNO');
+        } else {
+          await expect(stat(outsideTarget)).rejects.toThrow();
+        }
+
+        // Nenhum outro artefato deve ter sido gravado parcialmente
+        for (const otherName of artifactNames) {
+          if (otherName !== artifactName) {
+            await expect(stat(path.join(subDir, otherName))).rejects.toThrow();
+          }
+        }
+      }
+
+      // Destino sendo um diretório em vez de arquivo regular também deve ser rejeitado
+      const dirCollisionSub = path.join(tmpRoot, 'private', 'probe-dir-collision');
+      await mkdir(path.join(dirCollisionSub, 'structure-report.md'), { recursive: true });
+      await expect(
+        saveProbeArtifacts({
+          repoRoot: tmpRoot,
+          outputDir: 'private/probe-dir-collision',
+          raw: emptyRaw,
+          report: emptyReport,
+          markdown: '# relatorio\n',
+        }),
+      ).rejects.toMatchObject({ name: 'ProbeStorageError', code: 'UNSAFE_OUTPUT_DIR' });
     } finally {
       await rm(tmpRoot, { recursive: true, force: true });
       await rm(outsideDir, { recursive: true, force: true });

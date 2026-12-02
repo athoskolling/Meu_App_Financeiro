@@ -134,8 +134,13 @@ export interface GenerateStructureReportOptions {
 }
 
 const MAX_SCHEMA_DEPTH = 12;
-const SAFE_SCHEMA_KEY_RE = /^[A-Za-z_][A-Za-z0-9_]{0,63}$/;
-const HEX_LIKE_KEY_RE = /^[0-9a-f]{8,}$/i;
+const MAX_SCHEMA_KEY_DIGITS = 3;
+const SAFE_SCHEMA_KEY_RE = /^[A-Za-z][A-Za-z0-9_]{0,39}$/;
+const LONG_DIGIT_RUN_RE = /\d{4,}/;
+const DIGIT_RE = /\d/;
+const UUID_UNDERSCORE_RE = /^[0-9a-f]{8}_[0-9a-f]{4}_[0-9a-f]{4}_[0-9a-f]{4}_[0-9a-f]{12}$/i;
+const HEX_SEGMENT_RE = /^[0-9a-f]{6,}$/i;
+const INLINE_HEX_RUN_RE = /[0-9a-f]{8,}/gi;
 
 const YYYY_MM_DD_RE = /^\d{4}-\d{2}-\d{2}$/;
 const ISO_DATETIME_RE = /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(?:\.\d+)?(?:Z|[+-]\d{2}:\d{2})$/;
@@ -419,10 +424,43 @@ function getJsType(value: unknown): JsValueType {
   }
 }
 
-function sanitizeSchemaKey(rawKey: string): string {
-  if (!SAFE_SCHEMA_KEY_RE.test(rawKey) || HEX_LIKE_KEY_RE.test(rawKey)) {
+/**
+ * Sanitiza nomes de chaves de objetos coletados no inventário de esquema (fail-closed).
+ * Preserva identificadores limpos camelCase/snake_case da API (ex.: `itemId`, `taxes2`,
+ * `automaticallyInvestedBalance`, `issuerCNPJ`) e substitui chaves dinâmicas/sensíveis
+ * (CPF, CNPJ, conta/IBAN, datas, UUIDs, tokens/hashes hexadecimais) por `<dynamic_key>`.
+ */
+export function sanitizeSchemaKey(rawKey: string): string {
+  if (!SAFE_SCHEMA_KEY_RE.test(rawKey) || LONG_DIGIT_RUN_RE.test(rawKey)) {
     return '<dynamic_key>';
   }
+
+  let digitCount = 0;
+  for (let i = 0; i < rawKey.length; i++) {
+    const code = rawKey.charCodeAt(i);
+    if (code >= 0x30 && code <= 0x39) {
+      digitCount++;
+      if (digitCount > MAX_SCHEMA_KEY_DIGITS) {
+        return '<dynamic_key>';
+      }
+    }
+  }
+
+  if (UUID_UNDERSCORE_RE.test(rawKey)) {
+    return '<dynamic_key>';
+  }
+
+  for (const segment of rawKey.split('_')) {
+    if (HEX_SEGMENT_RE.test(segment) && (segment.length >= 8 || DIGIT_RE.test(segment))) {
+      return '<dynamic_key>';
+    }
+  }
+
+  const inlineHexRuns = rawKey.match(INLINE_HEX_RUN_RE);
+  if (inlineHexRuns !== null && inlineHexRuns.some((run) => DIGIT_RE.test(run))) {
+    return '<dynamic_key>';
+  }
+
   return rawKey;
 }
 

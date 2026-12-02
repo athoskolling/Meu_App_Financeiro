@@ -1,7 +1,8 @@
 // Persistência segura dos artefatos da sondagem Pluggy estritamente em <repoRoot>/private/ (issue #148 / A15).
 // Protege contra path traversal (".."), caminhos absolutos externos e escape via symlink.
 
-import { lstat, mkdir, realpath, writeFile } from 'node:fs/promises';
+import { constants as fsConstants } from 'node:fs';
+import { lstat, mkdir, open, realpath } from 'node:fs/promises';
 import path from 'node:path';
 import type { ProbeRawData } from './pluggy-client';
 import type { StructureReport } from './structure-report';
@@ -155,6 +156,63 @@ async function ensureSafeRealOutputDir(repoRoot: string, resolvedOutput: string)
   return realOutput;
 }
 
+async function assertSafeTargetFile(filePath: string): Promise<void> {
+  let existing: Awaited<ReturnType<typeof lstat>> | null;
+  try {
+    existing = await statOrNull(filePath);
+  } catch {
+    throw new ProbeStorageError(
+      'WRITE_FAILED',
+      'Falha ao inspecionar o arquivo de destino dentro de private/.',
+    );
+  }
+  if (existing !== null && (existing.isSymbolicLink() || !existing.isFile())) {
+    throw new ProbeStorageError(
+      'UNSAFE_OUTPUT_DIR',
+      'Arquivo de destino dentro de private/ não pode ser symlink nem arquivo especial.',
+    );
+  }
+}
+
+async function writeSafePrivateFile(filePath: string, content: string): Promise<void> {
+  await assertSafeTargetFile(filePath);
+
+  let fileHandle: Awaited<ReturnType<typeof open>> | undefined;
+  try {
+    fileHandle = await open(
+      filePath,
+      fsConstants.O_WRONLY | fsConstants.O_CREAT | fsConstants.O_TRUNC | fsConstants.O_NOFOLLOW,
+      0o600,
+    );
+    const handleStat = await fileHandle.stat();
+    if (!handleStat.isFile()) {
+      throw new ProbeStorageError(
+        'UNSAFE_OUTPUT_DIR',
+        'Arquivo de destino dentro de private/ deve ser um arquivo regular.',
+      );
+    }
+    await fileHandle.writeFile(content, 'utf8');
+  } catch (err) {
+    if (err instanceof ProbeStorageError) {
+      throw err;
+    }
+    if (err instanceof Error && (err as NodeJS.ErrnoException).code === 'ELOOP') {
+      throw new ProbeStorageError(
+        'UNSAFE_OUTPUT_DIR',
+        'Symlink não permitido no arquivo de destino dentro de private/.',
+      );
+    }
+    throw new ProbeStorageError(
+      'WRITE_FAILED',
+      'Falha ao gravar os artefatos da sondagem dentro de private/.',
+    );
+  } finally {
+    if (fileHandle !== undefined) {
+      await fileHandle.close();
+    }
+  }
+}
+
 export async function saveProbeArtifacts(
   options: SaveProbeArtifactsOptions,
 ): Promise<SavedProbeArtifacts> {
@@ -168,27 +226,18 @@ export async function saveProbeArtifacts(
   const reportJsonPath = path.join(safeRealDir, 'structure-report.json');
   const reportMarkdownPath = path.join(safeRealDir, 'structure-report.md');
 
-  try {
-    await Promise.all([
-      writeFile(rawFilePath, `${JSON.stringify(options.raw, null, 2)}\n`, {
-        encoding: 'utf8',
-        mode: 0o600,
-      }),
-      writeFile(reportJsonPath, `${JSON.stringify(options.report, null, 2)}\n`, {
-        encoding: 'utf8',
-        mode: 0o600,
-      }),
-      writeFile(reportMarkdownPath, options.markdown, {
-        encoding: 'utf8',
-        mode: 0o600,
-      }),
-    ]);
-  } catch {
-    throw new ProbeStorageError(
-      'WRITE_FAILED',
-      'Falha ao gravar os artefatos da sondagem dentro de private/.',
-    );
-  }
+  // Valida todos os alvos antes de qualquer escrita para evitar gravação parcial caso algum seja symlink.
+  await Promise.all([
+    assertSafeTargetFile(rawFilePath),
+    assertSafeTargetFile(reportJsonPath),
+    assertSafeTargetFile(reportMarkdownPath),
+  ]);
+
+  await Promise.all([
+    writeSafePrivateFile(rawFilePath, `${JSON.stringify(options.raw, null, 2)}\n`),
+    writeSafePrivateFile(reportJsonPath, `${JSON.stringify(options.report, null, 2)}\n`),
+    writeSafePrivateFile(reportMarkdownPath, options.markdown),
+  ]);
 
   return {
     outputDir: safeRealDir,
