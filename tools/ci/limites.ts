@@ -44,6 +44,7 @@ const COMUM = ['tests/qa/', 'package.json', 'pnpm-lock.yaml'];
 const ESTRUTURAS_APROVADAS: ReadonlyMap<string, string> = new Map([
   ['src-camadas', 'ADR-0029'],
   ['contrato-v1', 'ADR-0031'],
+  ['contrato-v2', 'ADR-0032'],
 ]);
 
 const AREAS_DE_CODIGO = [...AREA_A, ...AREA_B, ...CONTRATO, 'tests/qa/'];
