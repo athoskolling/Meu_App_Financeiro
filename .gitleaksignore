@@ -1,0 +1,13 @@
+# Falsos-positivos conferidos um a um (03/12/2026). Cada linha dispensa UM alerta exato
+# (commit:arquivo:regra:linha); um segredo novo, em outro commit ou linha, continua sendo barrado.
+# Só entra aqui valor sintético de teste, conferido por quem abre o PR. Merge pelo dono.
+#
+# Branch parte-a/A15 (#148): sentinelas dos testes de vazamento da sondagem Pluggy.
+# Valores fictícios: "apikey-sentinela-...", JWTs com sub "qa-apikey" e e-mail
+# "qa@exemplo.invalido" e assinaturas "assinaturaQaFake123"/"sigQaToken", hex sequencial
+# e "tok_live_9f8e7d6c5b4a3210".
+9c2d981ef82075d2bf6f534517173f3fa1fdf75c:tests/infrastructure/pluggy-probe.test.ts:generic-api-key:31
+fb5e146eb17362c19b5c0e5a4c68f7dc4375abf4:tests/qa/a15-pluggy-probe-qa.test.ts:jwt:68
+fb5e146eb17362c19b5c0e5a4c68f7dc4375abf4:tests/qa/a15-pluggy-probe-qa.test.ts:generic-api-key:95
+fb5e146eb17362c19b5c0e5a4c68f7dc4375abf4:tests/qa/a15-pluggy-probe-qa.test.ts:jwt:97
+fb5e146eb17362c19b5c0e5a4c68f7dc4375abf4:tests/qa/a15-pluggy-probe-qa.test.ts:generic-api-key:345
