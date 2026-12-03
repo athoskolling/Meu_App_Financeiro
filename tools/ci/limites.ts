@@ -1,3 +1,4 @@
+// Fonte única das áreas das partes (ADR-0031): docs e agentes apontam para cá e não copiam as listas.
 // ADR-0025 e ADR-0031: cada branch só pode mexer nos arquivos da sua área.
 // Roda no CI (job "limites", .github/workflows/limites.yml) sobre a lista de arquivos do PR.
 // Só lê nomes de arquivo: não executa nada do código do PR.
@@ -8,16 +9,8 @@ import { pathToFileURL } from 'node:url';
 export type Resultado =
   { ok: true; regra: string } | { ok: false; regra: string; motivo: string; foraDaArea: string[] };
 
-// ADR-0031: o projeto foi dividido em duas partes independentes, ligadas só pelo contrato.
-//   Parte A (motor: back-end)  → branch parte-a/A{n}
-//   Parte B (telas: front-end) → branch parte-b/B{n}
-//   Integração final (v1.0)    → branch integracao/V{n}
-// O contrato (src/contrato/) e a composição (src/composicao/) só mudam por estrutura/{slug}.
-
-/** Contrato congelado entre as partes: nenhuma das duas mexe aqui (ADR-0031). */
 const CONTRATO = ['src/contrato/', 'src/composicao/', 'tests/contrato/'];
 
-/** Parte A: domínio, casos de uso, infraestrutura, banco, auth, API, scripts. */
 const AREA_A = [
   'src/domain/',
   'src/application/',
@@ -38,13 +31,10 @@ const AREA_A = [
   'tests/lint/',
 ];
 
-/** Rotas de API ficam na Parte A, mesmo dentro de `app/`. */
 const API = ['src/app/api/'];
 
-/** Parte B: páginas, componentes, estilos e README. */
-const AREA_B = ['src/app/', 'src/components/', 'src/styles/', 'public/', 'README.md', 'tests/ui/'];
+const AREA_B = ['src/app/', 'src/components/', 'public/', 'README.md', 'tests/ui/'];
 
-/** Valem para as duas partes: QA da tarefa e dependências (com ADR aceita, conferida pelo revisor). */
 const COMUM = ['tests/qa/', 'package.json', 'pnpm-lock.yaml'];
 
 /**
@@ -57,7 +47,6 @@ const ESTRUTURAS_APROVADAS: ReadonlyMap<string, string> = new Map([
   ['contrato-v2', 'ADR-0032'],
 ]);
 
-/** Código: proibido nas branches de processo (`cto/`, `claude/`). */
 const AREAS_DE_CODIGO = [...AREA_A, ...AREA_B, ...CONTRATO, 'tests/qa/'];
 
 const SLUG = /^[a-z0-9][a-z0-9._-]*$/;
