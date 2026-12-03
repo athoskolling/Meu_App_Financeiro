@@ -22,9 +22,9 @@ Na raiz ficam só as pastas `src/`, `tests/`, `docs/`, `tools/`, `.claude/`, `.a
 
 | Pasta de código | Parte (ADR-0031) |
 | --- | --- |
-| `src/domain/`, `src/application/`, `src/infrastructure/`, `src/app/api/`, `src/proxy.ts`, `drizzle/`, `scripts/` | A — Motor |
-| `src/app/` (fora de `src/app/api/`), `src/components/`, `src/styles/`, `public/`, `README.md` | B — Telas |
-| `src/contrato/`, `src/composicao/`, `tests/contrato/` | contrato: só com ADR e branch `estrutura/{slug}` |
+| `tools/ci/limites.ts`, constante `AREA_A` | A — Motor |
+| `tools/ci/limites.ts`, constante `AREA_B` | B — Telas |
+| `tools/ci/limites.ts`, constante `CONTRATO` | contrato: só com ADR e branch `estrutura/{slug}` |
 | `tests/` | a parte da tarefa (o QA escreve em `tests/qa/`) |
 | `tools/ci/` | a verificação de limites do CI |
 | `.claude/` e `.agents/` | os agentes de cada equipe (só o `cto` ou o dono mudam) |

@@ -46,21 +46,13 @@ const importsCamada = (proibidos, mensagem, pacotes = []) => [
 const importsDomain = (permitidosExtras = []) => [
   'error',
   {
-    paths: [...builtinModules, 'drizzle-orm', 'pg', 'postgres', 'next', 'react', 'react-dom'].map(
-      (name) => ({ name, message: MENSAGEM_DOMAIN }),
-    ),
+    paths: [...builtinModules, ...FRAMEWORKS_E_BANCO].map((name) => ({
+      name,
+      message: MENSAGEM_DOMAIN,
+    })),
     patterns: [
       {
-        group: [
-          'node:*',
-          'drizzle-orm/*',
-          '@supabase/*',
-          'next/*',
-          'react/*',
-          'react-dom/*',
-          'pg/*',
-          'postgres/*',
-        ],
+        group: ['node:*', '@supabase/*', ...FRAMEWORKS_E_BANCO.map((p) => `${p}/*`)],
         message: MENSAGEM_DOMAIN,
       },
       // A lista de permitidos vem por último: as exceções "!" precisam ser as últimas.
