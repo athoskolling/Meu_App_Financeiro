@@ -1,6 +1,7 @@
 # 0031 — Projeto em duas partes independentes, ligadas por um contrato congelado
 
 - **Status:** aceita pelo dono em 01/12/2026 (escolheu "Back-end × Front-end", "fechar e recriar as issues" e "gates por parte")
+- **Emenda 1 (04/12/2026):** quem faz cada issue (rótulos `equipe:*`; seis issues da Parte A passam para a Gemini)
 - **Substitui:** ADR-0030 (gates G0–G9 por trilha) e as partes da ADR-0023, ADR-0025 e ADR-0026 que falam de branch por equipe (`equipe-claude/T{id}`, `equipe-gemini/T{id}`) e de cartão em `docs/tasks/`
 - **Resolve:** a dúvida da issue #124 (onde ficam os contratos de ViewModel diante da regra de dependência) e a Q16 (recorte e compressão dos prints)
 - **Verificação automática:** job `limites` (`tools/ci/limites.ts`) e lint (`eslint.config.mjs`)
@@ -95,3 +96,32 @@ A cadeia de cada tarefa continua a da ADR-0025: dev → QA da mesma equipe → r
 - Mudar o contrato fica caro de propósito (ADR + merge do dono). Isso protege a independência.
 - Os ids antigos (T1.6, T3.4…) somem do fluxo; a tabela de equivalência está em `docs/ESTADO.md`.
 - As 73 issues antigas foram fechadas como "substituída", com link para a nova; podem ser reabertas se preciso.
+
+## Emenda 1 (04/12/2026): quem faz cada issue
+
+Aprovada pelo dono em 04/12/2026. Muda só a coluna "Quem faz, por padrão" da seção 1. Partes, pastas, contrato, branches e merges continuam iguais.
+
+**Por quê:** pela divisão por parte, o Claude ficava com 44 issues abertas e a Gemini com 16. Além disso, quem ataca com testes as regras do motor deve ser de **outra família de modelos** que não a de quem as escreveu, para não repetir os mesmos pontos cegos.
+
+**Regra:** cada issue tem um rótulo `equipe:claude`, `equipe:gemini` ou `equipe:dono`, e o `docs/ROADMAP.md` tem a coluna "Equipe". O padrão continua: a Parte A é do Claude, a Parte B é da Gemini, e o dono faz as ações de conta e de dados reais. As exceções são **seis issues da Parte A que passam para a Gemini**:
+
+| Issue | O que é | Por que a Gemini |
+| --- | --- | --- |
+| #138 `A7` | CI: `pnpm build`, Postgres nos testes e `.env.example` | configuração, sem regra financeira |
+| #145 `A13` | ataque de testes das regras de relatório | outra família ataca o que o Claude escreveu |
+| #157 `A24` | QA da sincronização | idem |
+| #162 `A28` | exportação em JSON e CSV | lê o que já existe, sem regra nova |
+| #163 `A29` | QA da camada de consulta | outra família ataca o que o Claude escreveu |
+| #171 `A36` | QA da importação do Caju | idem |
+
+A #148 `A15` (sondagem) já era da Gemini e continua com ela. Na integração, a #191 `V6` (README) também é da Gemini, porque o README é da área da Parte B.
+
+**Condições para essas seis:**
+
+1. Quem faz é o `gemini-dev-backend` (ou o `gemini-qa`, nas issues de QA) em **Neon**, nunca em Hydrogen. O Hydrogen continua sem decidir regra financeira, banco, auth, sincronização nem segurança (`GEMINI.md`, seção 4).
+2. A branch continua `parte-a/A{n}`. O job `limites` não muda, porque ele confere a área, não a equipe.
+3. Cadeia: Gemini (dev ou QA em Neon) → `gemini-qa` → `revisor` do Claude (cruzado, abre o PR) → `gemini-revisor` (mesma equipe), quando a issue toca regra financeira, sincronização ou dados pessoais (A13, A24, A28, A29 e A36) → o `cto` do Claude faz o merge, porque é Parte A.
+4. Se um ataque de testes (A13, A24, A29, A36) achar um bug, o teste que falha fica na branch da Gemini e a **correção** vira uma issue nova do Claude (`dev-backend`). A Gemini não corrige o código do motor.
+5. As issues de QA esperam o código que atacam, como já estava no `docs/ROADMAP.md`. A mudança de equipe não muda nenhuma dependência.
+
+**Resultado (issues abertas em 04/12/2026):** 39 com o Claude, 24 com a Gemini (contando as issues de gate de cada parte) e 9 com o dono.

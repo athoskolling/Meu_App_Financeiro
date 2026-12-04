@@ -11,14 +11,14 @@
 
 ## Issues
 
-- [ ] #186 `V1` — Ligar `FONTE_DADOS=real` em produção e fazer o teste de fumaça ponta a ponta
-- [ ] #187 `V2` — [DONO] Primeira sincronização real (Santander e Nubank) e conferência dos saldos
-- [ ] #188 `V3` — [DONO] Conferir um mês fechado ao centavo contra o app do banco
-- [ ] #189 `V4` — [DONO] Medir a taxa de correção manual sobre ≥ 4 semanas de prints reais do Caju
-- [ ] #190 `V5` — Backup: dump manual e restauração num banco vazio
-- [ ] #191 `V6` — README de instalação do zero, validado num ambiente limpo
-- [ ] #192 `V7` — Varredura gitleaks no histórico, arquivo LICENSE e licença das skills copiadas
-- [ ] #193 `V8` — Gate V: critérios de sucesso do MVP (spec 19), CHANGELOG e release v1.0
+- [ ] #186 `V1` — Ligar `FONTE_DADOS=real` em produção e fazer o teste de fumaça ponta a ponta · **Claude**
+- [ ] #187 `V2` — [DONO] Primeira sincronização real (Santander e Nubank) e conferência dos saldos · **dono**
+- [ ] #188 `V3` — [DONO] Conferir um mês fechado ao centavo contra o app do banco · **dono**
+- [ ] #189 `V4` — [DONO] Medir a taxa de correção manual sobre ≥ 4 semanas de prints reais do Caju · **dono**
+- [ ] #190 `V5` — Backup: dump manual e restauração num banco vazio · **dono**
+- [ ] #191 `V6` — README de instalação do zero, validado num ambiente limpo · **Gemini**
+- [ ] #192 `V7` — Varredura gitleaks no histórico, arquivo LICENSE e licença das skills copiadas · **Claude**
+- [ ] #193 `V8` — Gate V: critérios de sucesso do MVP (spec 19), CHANGELOG e release v1.0 · **Claude**
 
 ## Para o dono explicar (sem olhar o código)
 
