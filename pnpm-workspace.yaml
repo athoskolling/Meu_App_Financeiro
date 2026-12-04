@@ -1,0 +1,4 @@
+# Scripts de instalação permitidos (pnpm 12 lê só daqui). ADR-0027, nota de 04/12/2026.
+# esbuild (vem do drizzle-kit): o binário chega por pacote opcional; o script só o confere.
+allowBuilds:
+  esbuild: false
