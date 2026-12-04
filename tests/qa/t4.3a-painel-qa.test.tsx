@@ -83,7 +83,7 @@ describe('QA T4.3a: ResumoMes (bordas de navegação e valores)', () => {
 });
 
 describe('QA T4.3a: GraficoGastoDiario (31 barras, tokens e bordas de calendário)', () => {
-  it('renderiza exatamente 31 barras na prévia: 1 bg-texto (hoje), 13 bg-primaria e 17 bg-barra-futuro', () => {
+  it('renderiza exatamente 31 barras na prévia: 1 bg-destaque (hoje), 13 bg-primaria e 17 bg-barra-futuro', () => {
     const html = renderToStaticMarkup(
       <GraficoGastoDiario
         maiorGastoTexto={PAINEL_PREVIA.maiorGastoTexto}
@@ -97,7 +97,7 @@ describe('QA T4.3a: GraficoGastoDiario (31 barras, tokens e bordas de calendári
 
     expect(barras).toHaveLength(31);
 
-    const hoje = barras.filter((b) => extrairClasses(b.attrs).includes('bg-texto'));
+    const hoje = barras.filter((b) => extrairClasses(b.attrs).includes('bg-destaque'));
     const passadas = barras.filter((b) => extrairClasses(b.attrs).includes('bg-primaria'));
     const futuras = barras.filter((b) => extrairClasses(b.attrs).includes('bg-barra-futuro'));
 

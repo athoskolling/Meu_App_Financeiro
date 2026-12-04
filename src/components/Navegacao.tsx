@@ -57,7 +57,7 @@ export function Navegacao({ atual }: { atual: string }) {
       ariaLabel="Principal"
       navClassName="-m-1 flex min-w-0 max-w-full flex-[1_1_320px] items-center gap-x-7 overflow-x-auto p-1"
       linkBaseClassName="inline-flex min-h-[44px] shrink-0 items-center whitespace-nowrap border-b-2 py-3 text-[15px] no-underline transition-colors"
-      linkAtivoClassName="border-primaria font-semibold text-texto"
+      linkAtivoClassName="border-destaque font-semibold text-texto"
       linkInativoClassName="border-transparent font-medium text-texto-suave hover:text-texto"
     />
   );
@@ -70,7 +70,7 @@ export function NavegacaoMobile({ atual }: { atual: string }) {
       ariaLabel="Navegação principal mobile"
       navClassName="fixed inset-x-0 bottom-0 z-20 flex border-t border-borda bg-superficie sm:hidden"
       linkBaseClassName="flex min-h-[56px] flex-1 items-center justify-center text-[14px] no-underline transition-colors"
-      linkAtivoClassName="font-semibold text-texto shadow-[inset_0_3px_0_0_var(--color-primaria)]"
+      linkAtivoClassName="font-semibold text-texto shadow-[inset_0_3px_0_0_var(--color-destaque)]"
       linkInativoClassName="font-medium text-texto-suave hover:text-texto"
     />
   );

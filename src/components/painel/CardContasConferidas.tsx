@@ -65,7 +65,7 @@ export function CardContasConferidas({ contasConferidas, pendencias }: CardConta
                 <Link
                   href={pendencia.href}
                   className={`mt-0.5 block font-semibold hover:underline ${
-                    isAviso ? 'text-aviso-texto' : 'text-primaria'
+                    isAviso ? 'text-aviso-texto' : 'text-destaque'
                   }`}
                 >
                   {pendencia.rotuloLink}

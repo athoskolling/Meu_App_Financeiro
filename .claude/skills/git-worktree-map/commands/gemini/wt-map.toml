@@ -1,9 +1,0 @@
-description = "Atalho curto para /git-worktree-map: mapa visual e diagnóstico read-only de branches e worktrees Git"
-prompt = """
-Activate and follow the `git-worktree-map` skill to inspect the target Git repository in strictly read-only mode (never run mutating or destructive git commands).
-
-Present the ASCII/Unicode topology tree, structured Markdown tables, read-only diagnostics with safe suggested commands, and SVG/HTML or terminal visual preview.
-
-Optional user arguments (repo path or flags such as --graph, --no-remotes, --terminal-preview):
-{{args}}
-"""

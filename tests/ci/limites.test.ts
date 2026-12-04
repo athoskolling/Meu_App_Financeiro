@@ -51,7 +51,7 @@ describe('limites das branches (ADR-0025 e ADR-0031)', () => {
       'src/app/(app)/importar/page.tsx',
       'src/app/(app)/importar/acoes.ts',
       'src/components/importar/Recorte.tsx',
-      'src/styles/x.css',
+      'src/app/globals.css',
       'public/icone.png',
       'README.md',
       'tests/ui/enviar.test.tsx',
@@ -138,6 +138,7 @@ describe('limites das branches (ADR-0025 e ADR-0031)', () => {
       ]).ok,
     ).toBe(true);
     expect(verificarLimites('estrutura/src-camadas', ['src/domain/a.ts']).ok).toBe(true);
+    expect(verificarLimites('estrutura/contrato-v2', ['src/contrato/fonte.ts']).ok).toBe(true);
     expect(verificarLimites('estrutura/outra-coisa', ['README.md']).ok).toBe(false);
   });
 
