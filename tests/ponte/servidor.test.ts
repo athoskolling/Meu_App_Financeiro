@@ -218,7 +218,11 @@ describe('gemini_delegar', () => {
       '--json-schema',
       join(dir, 'tarefas', 'B11-20261204-183000', 'esquema.json'),
       '--settings',
-      '{"permissions":{"allow":["read_file","run_command"]}}',
+      JSON.stringify({
+        permissions: {
+          allow: ['read_file', 'run_command', `read_file(${join(dir, 'worktree', '.git')})`],
+        },
+      }),
     ]);
     expect(existsSync(join(dir, 'tarefas', 'B11-20261204-183000', 'esquema.json'))).toBe(true);
   });
