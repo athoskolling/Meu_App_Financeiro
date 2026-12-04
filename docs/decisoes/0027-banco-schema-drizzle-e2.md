@@ -77,3 +77,9 @@ Para destravar todo o **Gate A1** — schema Drizzle e migrações das 11 tabela
 ## Aprovação do dono
 
 - [ ] Aprovo as dependências (`drizzle-orm`, `postgres`, `drizzle-kit`, `@supabase/ssr`, `@supabase/supabase-js` apenas no servidor para auth) e as decisões dos itens 1 a 5 desta ADR.
+
+## Nota de 04/12/2026 (A1, passo 2): scripts de instalação
+
+Com o `drizzle-kit`, o pnpm 12 recusa a instalação limpa (`pnpm install --frozen-lockfile`, a que o CI usa) enquanto os scripts de build do `esbuild` não forem aprovados ou negados (`ERR_PNPM_IGNORED_BUILDS`). O pnpm 12 não lê mais o campo `"pnpm"` do `package.json`; a lista fica em `pnpm-workspace.yaml`, na raiz, com `allowBuilds: { esbuild: false }`. O script do esbuild só confere o binário, que chega por pacote opcional da plataforma. **Se o `drizzle-kit` falhar na A3 por falta desse script**, a troca para `true` vai num PR `cto/` com o motivo.
+
+O `drizzle-kit@0.31.11` traz `esbuild@0.18.20`, com um aviso moderado no `pnpm audit` (`esbuild <=0.24.2`, só o servidor de desenvolvimento do esbuild, que o projeto não usa). Fica aceito enquanto o `drizzle-kit` não atualizar: é dependência de desenvolvimento e não entra no build de produção.
