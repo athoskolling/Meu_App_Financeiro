@@ -16,6 +16,8 @@ Leia também, antes de trabalhar: **`docs/ESTADO.md`** (onde estamos), a **ADR-0
 
 ## 2. Modelos por papel (ADR-0026)
 
+> **Divisão por equipe (Emenda 1 da ADR-0031, 04/12/2026):** além da Parte B, a Gemini faz seis issues da Parte A, **sempre em Neon**: #138 `A7`, #145 `A13`, #157 `A24`, #162 `A28`, #163 `A29` e #171 `A36` (e a #148 `A15`, que já era dela). Branch `parte-a/A{n}`; o revisor cruzado é o do Claude; bug achado num ataque de testes vira issue do `dev-backend` do Claude. Filtro: `label:equipe:gemini`.
+
 > **Rodada atual (04/12/2026):** os modelos e as 5 issues da equipe Gemini estão em [`docs/equipes/RODADA_10_ISSUES.md`](docs/equipes/RODADA_10_ISSUES.md). Enquanto a rodada durar, a tabela de lá vale sobre a tabela abaixo (CTO Neon XHigh, revisor Neon High, o resto Hydrogen High).
 
 **Carbon coordena e fecha; Neon implementa domínio/back-end e revisa em esforço máximo; Hydrogen executa UI, QA e consertos bem definidos.** O CTO não gasta contexto implementando código, e o Hydrogen nunca decide regra financeira.
