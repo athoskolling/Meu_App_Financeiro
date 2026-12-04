@@ -36,6 +36,7 @@ type CodigoProblema =
   | 'data-nao-reconhecida'
   | 'data-invalida'
   | 'data-depois-da-captura'
+  | 'data-fora-da-janela'
   | 'valor-invalido'
   | 'valor-zero'
   | 'sinal-indefinido'
@@ -132,13 +133,14 @@ const CASOS_DATAS_QA: readonly Caso[] = [
     'mês abreviado diferente de dezembro ("05 set") usa o mês do texto',
     { dataTexto: '05 set' },
     gasto({ date: '2026-09-05' }),
+    '2026-09-10',
   ),
   caso('mês 13 é data inválida', { dataTexto: '02/13' }, problema('data-invalida')),
   caso('dia 00 é data inválida', { dataTexto: '00/12' }, problema('data-invalida')),
   caso(
-    '29/02 capturado em 28/02/2028 cai depois da captura (ano bissexto, mas ainda não chegou)',
+    '29/02 capturado em 28/02/2028: o 29/02 mais recente é de 2024, fora da janela de 45 dias',
     { dataTexto: '29/02' },
-    problema('data-depois-da-captura'),
+    problema('data-fora-da-janela'),
     '2028-02-28',
   ),
   caso(
@@ -270,7 +272,7 @@ describe('parser de linhas do Caju (A31-QA): o print inteiro', () => {
     'duas linhas iguais (mesma data, descrição e valor) saem as duas: o parser não deduplica (spec 5.4)',
   );
   it.todo(
-    'linha com a data do cabeçalho do dia ("Ontem" em cima, dataTexto vazio embaixo) herda a data do cabeçalho (a decidir: o contrato proposto não diz como o cabeçalho chega às linhas)',
+    'linha com a data do cabeçalho do dia ("Ontem" em cima, dataTexto vazio embaixo) herda a data do cabeçalho (decidido pelo cto na rodada 1: ver o topo de tests/domain/caju/parser.test.ts)',
   );
   it.todo(
     'capturadoEm com formato certo mas data que não existe ("2026-02-30") lança, como o formato errado (entrada fora do tipo)',

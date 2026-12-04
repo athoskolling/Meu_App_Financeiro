@@ -14,7 +14,15 @@
  * - O parser não lança erro por regra de negócio: o que não entende vira `Problema` com o índice
  *   da linha, para a tela de revisão mostrar. Nunca adivinha data, valor nem sinal.
  * - A ordem de saída é a ordem de entrada (spec 5.4, regra 1).
- * - A data inferida nunca fica depois de `capturadoEm`.
+ * - Datas (decidido na rodada 1 do QA):
+ *   - sem ano, a data é a **mais recente** com aquele dia e mês que não passa de `capturadoEm`
+ *     ("30/12" capturado em 03/01/2027 é 30/12/2026);
+ *   - se essa data cair **mais de 45 dias** antes da captura, vira `data-fora-da-janela` (os prints
+ *     são semanais; uma data tão antiga indica erro de leitura);
+ *   - data que já vem depois da captura (ano explícito maior, "Amanhã") é `data-depois-da-captura`.
+ * - Cabeçalho do dia: a linha com data e sem descrição nem valor é ignorada como lançamento, mas a
+ *   data dela passa para as linhas seguintes que chegam com `dataTexto` vazio, até o próximo
+ *   cabeçalho. Linha com valor e sem data nenhuma (nem herdada) é `data-nao-reconhecida`.
  *
  * Quando a A32 implementar, cada `it.todo` vira um `it` que compara
  * `parseCajuLines([caso.entrada], contexto)` com `caso.esperado`.
@@ -48,6 +56,7 @@ type CodigoProblema =
   | 'data-nao-reconhecida'
   | 'data-invalida'
   | 'data-depois-da-captura'
+  | 'data-fora-da-janela'
   | 'valor-invalido'
   | 'valor-zero'
   | 'sinal-indefinido'
@@ -152,11 +161,16 @@ const CASOS_DATAS: readonly Caso[] = [
     problema('data-invalida'),
     '2027-03-10',
   ),
+  caso(
+    'sem ano, data até 45 dias antes da captura vale ("21/10" capturado em 04/12/2026)',
+    { dataTexto: '21/10' },
+    gasto({ date: '2026-10-21' }),
+  ),
   caso('"31/11" é data inválida', { dataTexto: '31/11' }, problema('data-invalida')),
   caso(
-    'data que cairia depois da captura não é adivinhada: pede revisão',
+    'sem ano, "20/12" capturado em 04/12/2026 seria 20/12/2025, mais de 45 dias antes: pede revisão',
     { dataTexto: '20/12' },
-    problema('data-depois-da-captura'),
+    problema('data-fora-da-janela'),
   ),
   caso(
     'texto de data desconhecido ("Anteontem") não é adivinhado',
