@@ -2,7 +2,7 @@ import type { DiaGastoVM } from '../../contrato';
 
 const CLASSE_COR_DIA: Record<DiaGastoVM['estado'], string> = {
   passado: 'bg-primaria',
-  hoje: 'bg-texto',
+  hoje: 'bg-destaque',
   futuro: 'bg-barra-futuro',
 };
 
