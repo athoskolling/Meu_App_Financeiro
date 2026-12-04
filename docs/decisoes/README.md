@@ -37,7 +37,7 @@ Cada decisão relevante vira um arquivo `NNNN-titulo.md` com contexto, decisão 
 ## Propostas (aguardam o dono)
 
 - **0034** — Ponte Claude → Gemini por MCP (branch `cto/ponte-gemini`).
-- **0035** — Como medir o extrator dos prints do Caju: caminho extrator + parser, taxa de linhas erradas, barreira de privacidade e desempate pelo OCR local (branch `cto/A31-adr`, issue #166 `A31`). O vencedor sai da A33, numa emenda.
+- **0035** — Como medir o extrator dos prints do Caju: caminho extrator + parser, taxa de linhas erradas, barreira de privacidade e desempate pelo OCR local (branch `cto/a31-adr`, issue #166 `A31`). O vencedor sai da A33, numa emenda.
 
 ## Adiadas, com prazo
 

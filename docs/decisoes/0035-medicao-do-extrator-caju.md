@@ -1,6 +1,6 @@
 # 0035 — Como medir o extrator dos prints do Caju (Q14)
 
-- **Status:** proposta em 04/12/2026, aguardando o dono (merge da branch `cto/A31-adr`)
+- **Status:** proposta em 04/12/2026, aguardando o dono (merge da branch `cto/a31-adr`)
 - **Issue:** #166 `A31` (gate A5)
 - **Spec:** `docs/spec/Meu_financeiro.md`, seções 9.1 a 9.6 e decisão 6 da tabela de pendências
 - **Decide:** **como** escolher o extrator. **Não decide** o vencedor: ele sai da medição feita na A33, numa emenda desta ADR
