@@ -42,13 +42,14 @@ Cada decisão relevante vira um arquivo `NNNN-titulo.md` com contexto, decisão 
 | 0028 | Estratégia UI-First: 6 telas com ViewModels puros e prévia sintética antes do back-end | `0028-estrategia-ui-first-viewmodels.md` (#131 `X2`) |
 | 0033 | Atualização de segurança do Next.js (`16.4.1` → `^16.5.0`) fechando 7 advisories do `pnpm audit` | `0033-atualizacao-seguranca-nextjs.md` (#132 `A1`) |
 | 0034 | Ponte Claude → Gemini por MCP | `0034-ponte-claude-gemini.md` (branch `cto/ponte-gemini`) |
+| 0035 | Como medir o extrator dos prints do Caju: caminho extrator + parser, taxa de linhas erradas, barreira de privacidade e desempate pelo OCR local | `0035-medicao-do-extrator-caju.md` (#166 `A31`) |
 
 ## Adiadas, com prazo
 
 | # | Decisão | Vence |
 |---|---------|-------|
 | Q15 | Sincronização (cron diário, botão, lock em `sync_logs`, polling) | issue A18 (gate A3) |
-| Q14 | Motor de extração dos prints (Claude × GPT-5.6 Luna, medindo) | issue A31 (gate A5) |
+| Q14 | Motor de extração dos prints (Claude × GPT-5.6 Luna × OCR local): o **método** está na ADR-0035; o vencedor sai da medição | issue A33 (gate A5) |
 
 ## A resolver na sondagem (issue A18, gate A3)
 
