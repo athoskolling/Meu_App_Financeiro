@@ -32,10 +32,11 @@ Cada decisão relevante vira um arquivo `NNNN-titulo.md` com contexto, decisão 
 | 0030 | Gates renumerados por trilha na ordem real: G0 Fundação, G1 Núcleo, G2 Telas com prévia, G3 Esqueleto do back-end, G4 Regras, G5 Sondagem, G6 Pluggy, G7 Painel com dados reais, G8 Caju, G9 Fechamento; tags v0.0 a v0.7 e v1.0 na ordem; ids de tarefa e pastas de cartão não mudam | `0030-gates-por-trilhas.md` |
 | 0031 | Projeto em duas partes independentes (A — Motor, B — Telas) ligadas por um contrato congelado em `src/contrato/` (ViewModels, `FonteDeDados`, rotas) e pela composição `src/composicao/` (`FONTE_DADOS=previa\|real`); gates Base, A1–A5, B1–B3 e V (v1.0); a issue do GitHub é o cartão; branches `parte-a/A{n}`, `parte-b/B{n}`, `integracao/V{n}`, `cto/`, `estrutura/`; Q16 decidida. **Substitui a 0030** e as partes de branch e cartão da 0023, 0025 e 0026 | `0031-duas-partes-independentes.md` |
 | 0032 | Contrato v2: formato de dinheiro único nos ViewModels (`−R$ 12,80`, `+R$ 3.200,00`, `R$ 0,00`) com função de exibição no domínio; campos só da prévia saem do contrato; `PAGINAS` e funções de `href` no contrato, com filtros por id (`OpcaoVM[]`, "todas" = sem filtro); um jeito só de dizer cada coisa e testes do contrato limpos (itens propostos, aprovados com o merge). Código na branch `estrutura/contrato-v2`, depois da issue #173 (B1). **Altera a 0031 (seção 2)** | `0032-contrato-v2.md` |
+| 0034 | Ponte Claude → Gemini por MCP (`tools/ponte/servidor.ts`, `.mcp.json`): o `cto` do Claude delega uma issue da Gemini, o `gemini-cto` roda sem tela (`agy --print`) numa worktree própria, faz dev → QA → revisão e responde num JSON fixo; o revisor do Claude revisa de novo e abre o PR. Uma tarefa por vez, nada da ponte no Git. `pnpm acompanhar` mostra ao vivo, em outro terminal, o que os agentes das duas equipes fazem. **Proposta** | `0034-ponte-claude-gemini.md` |
 
 ## Propostas (aguardam o dono)
 
-Nenhuma no momento.
+- **0034** — Ponte Claude → Gemini por MCP (branch `cto/ponte-gemini`).
 
 ## Adiadas, com prazo
 

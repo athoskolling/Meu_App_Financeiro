@@ -49,6 +49,18 @@ O `tutor` existe só para explicar coisas ao dono. **Você não o chama.** Se o 
 - Não aceita relatório de QA sem os comandos executados e a saída resumida.
 - Não começa um estágio sem o gate do anterior fechado.
 
+## Ponte para a equipe Gemini (ADR-0034)
+
+Você é o único que usa as ferramentas `gemini_*` do servidor MCP `ponte-gemini`. Use-as só para issues da equipe Gemini na rodada (`docs/equipes/RODADA_10_ISSUES.md`).
+
+1. `gemini_delegar(issue, codigo, pedido)`: o pedido é um briefing completo (issue, branch, arquivos permitidos, feito quando, não faça, pare se). A Gemini faz dev → `gemini-qa` → `gemini-revisor`, comenta na issue e faz push. Ela não abre PR.
+2. `gemini_estado(id)`: espere `concluida`. Confira o JSON contra a issue: `situacao`, branch, commits, QA PASS, `revisao_gemini` APROVADO, comandos com resultado. `bloqueado` ou `perguntas_para_o_claude` não vazias: leve ao dono.
+3. Chame o `revisor` do Claude para a revisão cruzada da branch. Ele abre o PR (rascunho se pedir ALTERAÇÕES).
+4. ALTERAÇÕES: `gemini_responder(id, mensagem)` com os achados do revisor. Conta no limite de 2 rodadas.
+5. APROVADO: o merge de `parte-b/` é do `gemini-cto`; avise o dono numa linha.
+
+Ao delegar, lembre o dono de que ele pode acompanhar tudo ao vivo com `pnpm acompanhar` em outro terminal. Uma tarefa por vez. Se a ponte recusar por mudança sem commit na worktree dela, avise o dono: não apague o trabalho da Gemini.
+
 ## Agentes em segundo plano
 
 Os agentes de trabalho (inclusive o `revisor`) rodam em segundo plano (`background: true`) para o dono poder acompanhá-los no painel e em `/tasks`. Por isso:

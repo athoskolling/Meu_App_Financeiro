@@ -27,5 +27,6 @@ Na raiz ficam só as pastas `src/`, `tests/`, `docs/`, `tools/`, `.claude/`, `.a
 | `tools/ci/limites.ts`, constante `CONTRATO` | contrato: só com ADR e branch `estrutura/{slug}` |
 | `tests/` | a parte da tarefa (o QA escreve em `tests/qa/`) |
 | `tools/ci/` | a verificação de limites do CI |
+| `tools/ponte/` e `.mcp.json` | a ponte MCP Claude → Gemini e o `pnpm acompanhar`, que mostra ao vivo o que os agentes fazem (ADR-0034) |
 | `.claude/` e `.agents/` | os agentes de cada equipe (só o `cto` ou o dono mudam) |
 | `.claude/skills/` e `.agents/skills/` | skills dos agentes; as compartilhadas têm cópia idêntica nas duas pastas (`tests/ci/skills-espelho.test.ts`) e um `FONTE.md` com a origem |
