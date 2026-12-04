@@ -24,7 +24,8 @@
  *   - data que já vem depois da captura (ano explícito maior, "Amanhã") é `data-depois-da-captura`.
  * - Decididos pelo dono em 04/12/2026 (issue #166): estado não exibido é `posted`; travessão
  *   ("–" U+2013 e "—" U+2014) vale como sinal de menos; "R$ 12" sem centavos é 1200; linha sem valor
- *   nem descrição é elemento de interface e é ignorada (não existe lançamento sem valor); saldo
+ *   nem descrição é elemento de interface e é ignorada; linha com descrição e sem valor vira
+ *   `valor-invalido` (um valor que o OCR perdeu não pode sumir em silêncio); saldo
  *   negativo vira `saldo-negativo`; dois saldos diferentes no mesmo print viram `saldo-conflitante`
  *   (o mesmo saldo repetido vale uma vez só).
  * - Cabeçalho do dia: a linha com data e sem descrição nem valor é ignorada como lançamento, mas a
@@ -228,6 +229,22 @@ const CASOS_VALOR_E_SINAL: readonly Caso[] = [
     'prefixo e cor discordam: pede revisão',
     { valorTexto: '-R$ 5,00', cor: 'verde' },
     problema('sinal-conflitante'),
+  ),
+  caso(
+    'travessão (U+2013) vale como menos',
+    { valorTexto: '\u2013R$ 12,80' },
+    gasto({ amount: -1280 }),
+  ),
+  caso(
+    'travessão longo (U+2014) vale como menos',
+    { valorTexto: '\u2014R$ 12,80' },
+    gasto({ amount: -1280 }),
+  ),
+  caso('"R$ 12" sem centavos é 1200', { valorTexto: '-R$ 12' }, gasto({ amount: -1200 })),
+  caso(
+    'descrição sem valor não some: vira valor-invalido para revisão',
+    { descricao: 'PADARIA EXEMPLO', valorTexto: '' },
+    problema('valor-invalido'),
   ),
   caso(
     'valor zero é sinalizado',

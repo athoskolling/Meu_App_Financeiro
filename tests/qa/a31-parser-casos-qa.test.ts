@@ -256,8 +256,8 @@ const CASOS_INTERFACE_QA: readonly Caso[] = [
     { tipo: 'ignorada' },
   ),
   caso(
-    'botão de interface ("Voltar", sem data nem valor) é ignorado (decidido: linha sem valor nem descrição de lançamento é interface)',
-    { dataTexto: '', descricao: 'Voltar', valorTexto: '' },
+    'botão ou barra sem data, descrição nem valor é ignorado',
+    { dataTexto: '', descricao: '', valorTexto: '' },
     { tipo: 'ignorada' },
   ),
 ];
