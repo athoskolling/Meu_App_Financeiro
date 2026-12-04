@@ -2,11 +2,11 @@
 
 Camada da clean architecture entre o domínio e o mundo externo (ADR-0029). Ainda está vazia, de propósito: o primeiro módulo entra com o primeiro caso de uso real.
 
-| Caso de uso previsto                   | Tarefa | Usa                                                              |
-| -------------------------------------- | ------ | ---------------------------------------------------------------- |
-| Lançamento manual                      | T2.6   | `assignIdentities` do domínio; repositório de transações (porta) |
-| Sincronização Pluggy (`SyncService`)   | T3.4   | identidade, mapper; cliente Pluggy e banco (portas)              |
-| Importação de prints (`ImportService`) | T5.5   | parser, mesclador; extrator e banco (portas)                     |
+| Caso de uso previsto                   | Tarefa     | Usa                                                              |
+| -------------------------------------- | ---------- | ---------------------------------------------------------------- |
+| Lançamento manual                      | A5 (#136)  | `assignIdentities` do domínio; repositório de transações (porta) |
+| Sincronização Pluggy (`SyncService`)   | A21 (#154) | identidade, mapper; cliente Pluggy e banco (portas)              |
+| Importação de prints (`ImportService`) | A35 (#170) | parser, mesclador; extrator e banco (portas)                     |
 
 Regras (o lint barra, `tests/lint/camadas.test.ts`):
 
