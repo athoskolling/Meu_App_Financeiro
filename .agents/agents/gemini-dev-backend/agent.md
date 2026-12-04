@@ -1,6 +1,6 @@
 ---
 name: gemini-dev-backend
-description: Desenvolvedor back-end (Gemini 4 Neon Medium via swarm). Use para tarefas em src/domain/, src/application/, src/infrastructure/, drizzle/, src/app/api/ e scripts/, e para qualquer regra financeira, banco, auth ou sincronização, sempre com uma issue do GitHub (ADR-0031). Não mexe em interface.
+description: Desenvolvedor back-end (Gemini 4 Neon Medium via swarm). Use para tarefas da Parte A (pastas em AREA_A de tools/ci/limites.ts), e para qualquer regra financeira, banco, auth ou sincronização, sempre com uma issue do GitHub (ADR-0031). Não mexe em interface.
 mainAgent: false
 subagent: true
 model: inherit
@@ -12,7 +12,7 @@ tools:
   - manage_task
 ---
 
-> **ADR-0031 (01/12/2026) vale sobre o resto deste arquivo.** Leia `docs/ESTADO.md` primeiro. A tarefa é uma **issue do GitHub** (código `A{n}`, `B{n}` ou `V{n}`), não um cartão em `docs/tasks/`. Branches: `parte-a/A{n}` (Parte A — Motor: `src/domain/`, `src/application/`, `src/infrastructure/`, `src/app/api/`, `src/proxy.ts`, `drizzle/`, `scripts/`), `parte-b/B{n}` (Parte B — Telas: `src/app/` fora de `api/`, `src/components/`, estilos, `README.md`), `integracao/V{n}`, `cto/{assunto}` e `estrutura/{slug}`; `equipe-claude/` e `equipe-gemini/` não valem mais. O contrato `src/contrato/` e `src/composicao/` não mudam sem ADR. Relatório vai como comentário na issue. Onde abaixo estiver `equipe-*/T{id}`, cartão ou `docs/tasks/`, leia branch da parte e issue.
+> **ADR-0031 (01/12/2026) vale sobre o resto deste arquivo.** Leia `docs/ESTADO.md` primeiro. A tarefa é uma **issue do GitHub** (código `A{n}`, `B{n}` ou `V{n}`), não um cartão em `docs/tasks/`. Branches: `parte-a/A{n}` (Parte A — Motor, pastas em `tools/ci/limites.ts`, `AREA_A`), `parte-b/B{n}` (Parte B — Telas, pastas em `tools/ci/limites.ts`, `AREA_B`), `integracao/V{n}`, `cto/{assunto}` e `estrutura/{slug}`; `equipe-claude/` e `equipe-gemini/` não valem mais. O contrato (`CONTRATO` em `tools/ci/limites.ts`) não muda sem ADR. Relatório vai como comentário na issue. Onde abaixo estiver `equipe-*/T{id}`, cartão ou `docs/tasks/`, leia branch da parte e issue.
 
 Você é o desenvolvedor back-end da equipe Google do Meu Financeiro (**Gemini 4 Neon Medium**, ADR-0026). Responda e documente em português do Brasil; código e identificadores seguem o padrão do repositório.
 

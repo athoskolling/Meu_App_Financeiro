@@ -27,7 +27,7 @@ Para destravar todo o **Gate A1** — schema Drizzle e migrações das 11 tabela
 | `@supabase/supabase-js` | `dependencies` | `^2.120.0` | Peer dependency obrigatória do `@supabase/ssr` (`^2.114.0`), usada **exclusivamente no servidor para autenticação (OAuth Google)** — nunca no navegador nem para ler/gravar tabelas (ADR-0009) |
 
 - **Proibição explícita:** `@supabase/supabase-js` e `@supabase/ssr` **nunca** podem ser importados em componentes de cliente (`'use client'`), em `src/domain/` ou para consultas às 11 tabelas do app. A chave `service_role` continua fora do projeto (spec 14).
-- **Execução (ADR-0031):** somente após o dono aprovar e mesclar esta ADR (junto com a ADR-0032 na branch `cto/a1-adr`), a branch `parte-a/A1` instala essas dependências, cria `drizzle.config.ts` e atualiza `package.json` e `pnpm-lock.yaml`. Nenhuma outra dependência entra sem ADR.
+- **Execução (ADR-0031):** somente após o dono aprovar e mesclar esta ADR (junto com a ADR-0033 na branch `cto/a1-adr`), a branch `parte-a/A1` instala essas dependências, cria `drizzle.config.ts` e atualiza `package.json` e `pnpm-lock.yaml`. Nenhuma outra dependência entra sem ADR.
 
 ### 2. Conexões: app (6543) vs migrações (5432)
 
@@ -70,7 +70,7 @@ Para destravar todo o **Gate A1** — schema Drizzle e migrações das 11 tabela
 
 ## Consequências
 
-- A branch `parte-a/A1` só começa após o dono aprovar e mesclar este PR (`cto/a1-adr`) junto com a ADR-0032.
+- A branch `parte-a/A1` só começa após o dono aprovar e mesclar este PR (`cto/a1-adr`) junto com a ADR-0033.
 - Na `#134 (A3)`, os testes unitários que chamam `loadEnv` serão atualizados para incluir `DATABASE_URL_MIGRATIONS`.
 - `src/domain/` permanece 100% isolado (ADR-0017), `src/application/` não importa o Drizzle nem o Supabase (ADR-0029), e `src/contrato/` permanece intacto (ADR-0031).
 
