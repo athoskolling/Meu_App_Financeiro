@@ -14,7 +14,8 @@
     "lint": "eslint . --max-warnings=0",
     "test": "vitest run",
     "format": "prettier --write .",
-    "format:check": "prettier --check ."
+    "format:check": "prettier --check .",
+    "acompanhar": "node tools/ponte/acompanhar.ts"
   },
   "devDependencies": {
     "@eslint/js": "^10.0.1",

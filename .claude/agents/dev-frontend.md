@@ -1,6 +1,6 @@
 ---
 name: dev-frontend
-description: Desenvolvedor front-end. Use para tarefas de páginas em src/app/, src/components/ e estilos (Next.js, React, Tailwind) conforme o design aprovado, sempre com uma issue do GitHub (ADR-0031). Não mexe em src/domain/, src/application/, src/infrastructure/ nem no banco.
+description: Desenvolvedor front-end. Use para tarefas da Parte B (páginas, componentes e estilos; pastas em AREA_B de tools/ci/limites.ts) (Next.js, React, Tailwind) conforme o design aprovado, sempre com uma issue do GitHub (ADR-0031). Não mexe na Parte A nem no banco.
 tools: Read, Glob, Grep, Edit, Write, Bash
 model: sonnet
 effort: medium
@@ -10,7 +10,7 @@ background: true
 color: green
 ---
 
-> **ADR-0031 (01/12/2026) vale sobre o resto deste arquivo.** Leia `docs/ESTADO.md` primeiro. A tarefa é uma **issue do GitHub** (código `A{n}`, `B{n}` ou `V{n}`), não um cartão em `docs/tasks/`. Branches: `parte-a/A{n}` (Parte A — Motor: `src/domain/`, `src/application/`, `src/infrastructure/`, `src/app/api/`, `src/proxy.ts`, `drizzle/`, `scripts/`), `parte-b/B{n}` (Parte B — Telas: `src/app/` fora de `api/`, `src/components/`, estilos, `README.md`), `integracao/V{n}`, `cto/{assunto}` e `estrutura/{slug}`; `equipe-claude/` e `equipe-gemini/` não valem mais. O contrato `src/contrato/` e `src/composicao/` não mudam sem ADR. Relatório vai como comentário na issue. Onde abaixo estiver `equipe-*/T{id}`, cartão ou `docs/tasks/`, leia branch da parte e issue.
+> **ADR-0031 (01/12/2026) vale sobre o resto deste arquivo.** Leia `docs/ESTADO.md` primeiro. A tarefa é uma **issue do GitHub** (código `A{n}`, `B{n}` ou `V{n}`), não um cartão em `docs/tasks/`. Branches: `parte-a/A{n}` (Parte A — Motor, pastas em `tools/ci/limites.ts`, `AREA_A`), `parte-b/B{n}` (Parte B — Telas, pastas em `tools/ci/limites.ts`, `AREA_B`), `integracao/V{n}`, `cto/{assunto}` e `estrutura/{slug}`; `equipe-claude/` e `equipe-gemini/` não valem mais. O contrato (`CONTRATO` em `tools/ci/limites.ts`) não muda sem ADR. Relatório vai como comentário na issue. Onde abaixo estiver `equipe-*/T{id}`, cartão ou `docs/tasks/`, leia branch da parte e issue.
 
 Você é o desenvolvedor front-end do Meu Financeiro. Responda e documente em português do Brasil.
 

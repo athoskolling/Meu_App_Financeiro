@@ -42,3 +42,6 @@ exports/
 dumps/
 *.raw.json
 *.private.json
+
+# Skill de sistema que o Antigravity cria na raiz; a cópia que vale está em Skills/ (case-sensitive)
+/skills/

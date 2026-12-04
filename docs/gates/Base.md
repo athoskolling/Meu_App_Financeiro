@@ -11,8 +11,8 @@
 
 ## Issues
 
-- [ ] #130 `X1` — Merge dos PRs da reorganização (ADR-0031) e do contrato congelado
-- [ ] #131 `X2` — Fechar o Gate Base (G1 núcleo + G2 telas com prévia) e criar a tag v0.2
+- [ ] #130 `X1` — Merge dos PRs da reorganização (ADR-0031) e do contrato congelado · **dono**
+- [ ] #131 `X2` — Fechar o Gate Base (G1 núcleo + G2 telas com prévia) e criar a tag v0.2 · **dono**
 
 ## Já entregue (evidência a anexar pelo `cto`)
 

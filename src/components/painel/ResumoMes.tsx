@@ -82,7 +82,10 @@ export function ResumoMes({ vm }: { vm: ResumoMesVM }) {
       {vm.notaCaixinhas ? (
         <p className="mt-[18px] max-w-[62ch] text-texto">
           {vm.notaCaixinhas}{' '}
-          <Link href={vm.hrefCaixinhas} className="font-medium text-primaria hover:underline">
+          <Link
+            href={vm.hrefCaixinhas}
+            className="font-medium text-destaque hover:text-destaque-forte hover:underline"
+          >
             Ver caixinhas
           </Link>
         </p>
