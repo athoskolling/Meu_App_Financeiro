@@ -154,6 +154,22 @@ const CASOS_DATAS_QA: readonly Caso[] = [
     { dataTexto: '' },
     problema('data-nao-reconhecida'),
   ),
+  caso(
+    'sem ano, exatamente 45 dias antes da captura ainda vale ("20/10" capturado em 04/12/2026)',
+    { dataTexto: '20/10' },
+    gasto({ date: '2026-10-20' }),
+  ),
+  caso(
+    'sem ano, 46 dias antes da captura é data-fora-da-janela ("19/10" capturado em 04/12/2026)',
+    { dataTexto: '19/10' },
+    problema('data-fora-da-janela'),
+  ),
+  caso(
+    'sem ano, virada do ano dentro da janela: "10/12" capturado em 03/01/2027 é 10/12/2026',
+    { dataTexto: '10/12' },
+    gasto({ date: '2026-12-10' }),
+    '2027-01-03',
+  ),
 ];
 
 /** Valor e sinal: concordância entre prefixo e cor, posição do sinal, formatos e limites. */
