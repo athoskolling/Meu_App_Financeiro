@@ -37,13 +37,14 @@ Cada decisão relevante vira um arquivo `NNNN-titulo.md` com contexto, decisão 
 ## Propostas (aguardam o dono)
 
 - **0034** — Ponte Claude → Gemini por MCP (branch `cto/ponte-gemini`).
+- **0035** — Como medir o extrator dos prints do Caju: caminho extrator + parser, taxa de linhas erradas, barreira de privacidade e desempate pelo OCR local (branch `cto/A31-adr`, issue #166 `A31`). O vencedor sai da A33, numa emenda.
 
 ## Adiadas, com prazo
 
 | # | Decisão | Vence |
 |---|---------|-------|
 | Q15 | Sincronização (cron diário, botão, lock em `sync_logs`, polling) | issue A18 (gate A3) |
-| Q14 | Motor de extração dos prints (Claude × GPT-5.6 Luna, medindo) | issue A31 (gate A5) |
+| Q14 | Motor de extração dos prints (Claude × GPT-5.6 Luna × OCR local): o **método** está na ADR-0035; o vencedor sai da medição | issue A33 (gate A5) |
 
 ## A resolver na sondagem (issue A18, gate A3)
 
