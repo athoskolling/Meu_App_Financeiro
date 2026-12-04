@@ -11,6 +11,7 @@ App pessoal e open source de controle financeiro (Santander e Nubank via MeuPlug
 - **Cadeia de cada tarefa:** dev → `qa` da mesma equipe → revisor da **outra** equipe (sempre) → revisor da mesma equipe (em regra financeira, auth, banco, sincronização e segurança) → `cto` faz o merge. O dev e o QA só fazem push; **o revisor cruzado abre o PR** (rascunho se pedir ALTERAÇÕES), o da mesma equipe comenta nele, e o `cto` faz o merge com CI verde e os pareceres APROVADO. PR de branch `cto/`, `claude/`, `estrutura/` ou `integracao/` é o dono quem faz o merge. Relatórios do dev, do QA e dos revisores vão como comentário na issue ou no PR.
 - **Rodada atual:** as 5 issues de cada equipe, os modelos e a ordem estão em `docs/equipes/RODADA_10_ISSUES.md`.
 - **Skills:** ficam em `Skills/`, uma pasta só para as duas equipes; `.claude/skills` e `.agents/skills` são links para ela. Skill nova vai em `Skills/{nome}/` com `SKILL.md` e `FONTE.md`.
+- **Ver os agentes trabalhando:** `pnpm acompanhar`, em outro terminal, mostra ao vivo cada passo da sessão principal, dos subagentes do Claude e das tarefas da Gemini que passam pela ponte (ADR-0034).
 - **Dúvidas do dono** vão para o `tutor` (`claude --agent tutor`), não para o fluxo de tarefas.
 - Antes de qualquer coisa, leia `docs/ESTADO.md` e confira o gate da issue (`docs/gates/`). Dentro de uma parte, não trabalhe num gate cujo anterior não fechou; entre partes, não há espera.
 - Mudança de escopo, de dependência ou de regra financeira vira ADR em `docs/decisoes/` antes do código.

@@ -113,6 +113,16 @@ issue já existe (ADR-0031) ─► gemini-cto delega
 
 Quando o Claude retomar, volta o fluxo de duas equipes com revisão cruzada (ADR-0025 e ADR-0031).
 
+## 6.1 Quando a tarefa chega pela ponte do Claude (ADR-0034)
+
+Às vezes o `gemini-cto` é chamado sem tela (`agy --print`) pela ponte MCP do Claude, com uma issue e um pedido do `cto` do Claude. Nesse caso:
+
+- Você está numa **worktree só da ponte**, não na pasta do dono. Crie a branch da issue a partir de `origin/main`.
+- Rode a cadeia inteira: dev → `gemini-qa` → `gemini-revisor` (como revisor da mesma equipe). Relatórios na issue, push da branch.
+- **Não abra PR e não faça merge.** Quem revisa de novo e abre o PR é o `revisor` do Claude. O merge, depois do APROVADO, continua seu (`parte-b/`).
+- Termine respondendo **só com o JSON do esquema** que a ponte manda. Se travar, responda `situacao: "bloqueado"` e ponha as dúvidas em `perguntas_para_o_claude`.
+- Uma rodada nova pela ponte (`gemini_responder`) traz as ALTERAÇÕES do revisor do Claude: corrija na mesma branch e repita QA e revisão.
+
 ## 7. Convivência com a estrutura do Claude
 
 - **Nunca apague nem quebre `.claude/` ou `CLAUDE.md`.** Os agentes do Claude precisam continuar prontos para retomar a qualquer momento.
