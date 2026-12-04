@@ -19,7 +19,14 @@
  *     ("30/12" capturado em 03/01/2027 é 30/12/2026);
  *   - se essa data cair **mais de 45 dias** antes da captura, vira `data-fora-da-janela` (os prints
  *     são semanais; uma data tão antiga indica erro de leitura);
+ *   - a janela de 45 dias vale também para data com ano explícito ("02/12/2025" num print de
+ *     04/12/2026 é `data-fora-da-janela`);
  *   - data que já vem depois da captura (ano explícito maior, "Amanhã") é `data-depois-da-captura`.
+ * - Decididos pelo dono em 04/12/2026 (issue #166): estado não exibido é `posted`; travessão
+ *   ("–" U+2013 e "—" U+2014) vale como sinal de menos; "R$ 12" sem centavos é 1200; linha sem valor
+ *   nem descrição é elemento de interface e é ignorada (não existe lançamento sem valor); saldo
+ *   negativo vira `saldo-negativo`; dois saldos diferentes no mesmo print viram `saldo-conflitante`
+ *   (o mesmo saldo repetido vale uma vez só).
  * - Cabeçalho do dia: a linha com data e sem descrição nem valor é ignorada como lançamento, mas a
  *   data dela passa para as linhas seguintes que chegam com `dataTexto` vazio, até o próximo
  *   cabeçalho. Linha com valor e sem data nenhuma (nem herdada) é `data-nao-reconhecida`.
@@ -61,7 +68,9 @@ type CodigoProblema =
   | 'valor-zero'
   | 'sinal-indefinido'
   | 'sinal-conflitante'
-  | 'descricao-vazia';
+  | 'descricao-vazia'
+  | 'saldo-negativo'
+  | 'saldo-conflitante';
 
 type Esperado =
   | { tipo: 'lancamento'; linha: LinhaExtraida }
@@ -156,9 +165,9 @@ const CASOS_DATAS: readonly Caso[] = [
     '2028-03-01',
   ),
   caso(
-    '"29/02" inferido num ano que não é bissexto é data inválida',
+    '"29/02" capturado em 10/03/2027: o 29/02 mais recente é de 2024, fora da janela',
     { dataTexto: '29/02' },
-    problema('data-invalida'),
+    problema('data-fora-da-janela'),
     '2027-03-10',
   ),
   caso(
@@ -278,6 +287,11 @@ const CASOS_INTERFACE: readonly Caso[] = [
     { dataTexto: '', descricao: 'Saldo disponível', valorTexto: 'R$ 230,00' },
     { tipo: 'saldo', saldoInformado: 23000 },
   ),
+  caso(
+    'saldo negativo pede revisão (o benefício não fica negativo)',
+    { dataTexto: '', descricao: 'Saldo disponível', valorTexto: '-R$ 5,00' },
+    problema('saldo-negativo'),
+  ),
 ];
 
 describe('parser de linhas do Caju (A32): datas relativas e ano inferido', () => {
@@ -302,6 +316,8 @@ describe('parser de linhas do Caju (A32): elementos de interface', () => {
 
 describe('parser de linhas do Caju (A32): o print inteiro', () => {
   it.todo('mantém a ordem das linhas de entrada na saída (spec 5.4, regra 1)');
+  it.todo('o mesmo saldo repetido no print vale uma vez só');
+  it.todo('dois saldos diferentes no mesmo print viram saldo-conflitante');
   it.todo('uma linha com problema não derruba as outras: cada problema leva o índice da linha');
   it.todo('mesma entrada dá sempre a mesma saída (função pura, sem relógio do sistema)');
   it.todo('lança só por entrada fora do tipo (capturadoEm que não é YYYY-MM-DD), nunca por regra');

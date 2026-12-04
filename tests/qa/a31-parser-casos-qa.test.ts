@@ -4,7 +4,7 @@
  * Spec 5.2, 5.4 e 9.3; método de medição na ADR-0035.
  *
  * Tudo aqui é sintético. Nada depende do relógio do sistema: a captura é sempre passada.
- * Os casos marcados "(a decidir)" dependem de uma regra que a ADR ainda não fixou: o dono ou o cto
+ * Os antigos "(a decidir)" foram decididos pelo dono em 04/12/2026 (topo de tests/domain/caju/parser.test.ts). Antes: o dono ou o cto
  * decide antes da A32 implementar.
  */
 import { describe, it } from 'vitest';
@@ -110,9 +110,9 @@ const CASOS_DATAS_QA: readonly Caso[] = [
     gasto({ date: '2026-12-02' }),
   ),
   caso(
-    'ano explícito anterior ao da captura ("02/12/2025") é usado como veio',
+    'ano explícito mais de 45 dias antes da captura ("02/12/2025") pede revisão (decidido pelo dono em 04/12/2026)',
     { dataTexto: '02/12/2025' },
-    gasto({ date: '2025-12-02' }),
+    problema('data-fora-da-janela'),
   ),
   caso(
     'ano explícito posterior à captura ("02/12/2027") pede revisão',
@@ -256,7 +256,7 @@ const CASOS_INTERFACE_QA: readonly Caso[] = [
     { tipo: 'ignorada' },
   ),
   caso(
-    'botão de interface ("Voltar", sem data nem valor) é ignorado (a decidir: regra para distinguir de lançamento sem valor)',
+    'botão de interface ("Voltar", sem data nem valor) é ignorado (decidido: linha sem valor nem descrição de lançamento é interface)',
     { dataTexto: '', descricao: 'Voltar', valorTexto: '' },
     { tipo: 'ignorada' },
   ),
