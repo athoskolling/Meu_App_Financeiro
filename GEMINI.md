@@ -16,6 +16,8 @@ Leia também, antes de trabalhar: **`docs/ESTADO.md`** (onde estamos), a **ADR-0
 
 ## 2. Modelos por papel (ADR-0026)
 
+> **Rodada atual (04/12/2026):** os modelos e as 5 issues da equipe Gemini estão em [`docs/equipes/RODADA_10_ISSUES.md`](docs/equipes/RODADA_10_ISSUES.md). Enquanto a rodada durar, a tabela de lá vale sobre a tabela abaixo (CTO Neon XHigh, revisor Neon High, o resto Hydrogen High).
+
 **Carbon coordena e fecha; Neon implementa domínio/back-end e revisa em esforço máximo; Hydrogen executa UI, QA e consertos bem definidos.** O CTO não gasta contexto implementando código, e o Hydrogen nunca decide regra financeira.
 
 | Papel no projeto                      | Modelo na equipe Google (ADR-0026)                                                                                                 | Equivale no Claude | O que faz                                                                                                          |

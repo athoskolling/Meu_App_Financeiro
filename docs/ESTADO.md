@@ -17,6 +17,8 @@ A **base está pronta** (núcleo de domínio e as 6 telas com dados fictícios).
 | Qualidade do código na `main` | typecheck, lint e 1202 testes verdes; **o `pnpm build` falha** por um aviso de segurança do Next.js (resolvido na issue A1) |
 | Reorganização (ADR-0031) | **feita**: gates novos, 64 issues novas, regras de branch novas; aguardando o merge do dono (issue X1) |
 
+**Rodada atual (04/12/2026):** 5 issues para cada equipe, com modelos e ordem, em [`equipes/RODADA_10_ISSUES.md`](equipes/RODADA_10_ISSUES.md).
+
 **Passo atual:** Gate Base. O que destrava tudo é a **issue X1** (#130): o dono faz o merge dos dois PRs da reorganização.
 
 ## O que fazer agora (por ordem)
@@ -93,7 +95,7 @@ O job `limites` do CI reprova qualquer outro nome e qualquer arquivo fora da ár
 - Gates G0–G9, cartões de `docs/tasks/`, `GUIA_ATE_V1.md` e o roteiro antigo movidos para `docs/historico/`.
 - Dúvida da issue #124 resolvida: o contrato saiu de `src/components/contratos/` para `src/contrato/`.
 - Q16 (recorte e compressão dos prints) decidida na ADR-0031.
-- Skills novas instaladas em `.claude/skills/` e `.agents/skills/`: `git-worktree-map`, `autoresearch`, `harness2`, `find-skills` e `playwright-cli` (origem e licença em cada `FONTE.md`; licenças sem declaração ficam para a V7).
+- Skills novas instaladas em `.claude/skills/` e `.agents/skills/`: `git-worktree-map`, `autoresearch`, `harness2`, `find-skills` e `playwright-cli` (origem e licença em cada `FONTE.md`; licenças sem declaração ficam para a V7). Desde 04/12/2026 ficam numa pasta só, `Skills/`.
 
 ## Equivalência com os ids antigos
 
