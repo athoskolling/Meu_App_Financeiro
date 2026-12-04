@@ -79,3 +79,9 @@ O dono pediu para ver, no terminal ou em outro terminal, tudo o que os subagente
   - se o Claude Code inicia o servidor na raiz do projeto, porque o `.mcp.json` usa um caminho relativo. Na primeira vez, o Claude Code pede para aprovar o servidor do projeto.
 - Uma tarefa longa da Gemini continua rodando mesmo se a sessão do Claude fechar: a saída e o código de saída ficam gravados, e `gemini_estado` os lê depois.
 - Testes: `tests/ponte/servidor.test.ts` (protocolo MCP, as quatro ferramentas, travas e um teste de ponta a ponta por stdio com um `agy` falso). Nenhum teste chama o `agy` de verdade.
+
+## Emenda 1 (04/12/2026): permissões das sessões da ponte
+
+Na primeira delegação real (B1), o `agy` sem tela parou: ele nega sozinho tudo que pediria aprovação, e o sandbox dele isola a worktree. Assim, o `git` não alcança o `.git` do repositório principal (a worktree aponta para ele) e o `gh` fica sem o login do dono. Teste manual na worktree da ponte, com `--settings '{"permissions":{"allow":["read_file","run_command"]}}'`: `git status` e `gh auth status` funcionaram.
+
+**Decisão (aprovada pelo dono em 04/12/2026):** a ponte passa essas permissões com `--settings` em **cada** sessão que ela abre. Nada é gravado em `~/.gemini/antigravity-cli/settings.json`, então o uso do Gemini fora da ponte continua pedindo aprovação como antes. `--dangerously-skip-permissions` continua fora. Limite honesto: dentro da sessão da ponte, a Gemini roda qualquer comando de terminal sem perguntar. Quem segura o que ela faz é o pedido (arquivos permitidos, "não faça"), o job `limites` e a revisão cruzada do Claude.
