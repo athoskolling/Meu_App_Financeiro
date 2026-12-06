@@ -2,6 +2,8 @@
 
 Este guia explica como funciona, quem faz o quê e como rodar. O plano de tarefas está em `docs/ROADMAP.md` e nas issues do GitHub; o estado atual, em `docs/ESTADO.md`. As definições dos agentes estão em `.claude/agents/`.
 
+> **Atualização de 04/12/2026 (Emenda 1 da ADR-0031):** cada issue tem um rótulo `equipe:claude`, `equipe:gemini` ou `equipe:dono`. A Parte A continua do Claude, menos A7, A13, A24, A28, A29 e A36, que a Gemini faz em Neon (nunca Hydrogen); a correção de um bug que esses ataques acharem volta para o `dev-backend`.
+
 > **Atualização de 01/12/2026 (ADR-0031), vale sobre todas as abaixo:** o projeto foi dividido em duas partes independentes, **A — Motor** (back-end) e **B — Telas** (front-end), ligadas pelo contrato `src/contrato/`. A tarefa é uma **issue do GitHub**; não há mais cartão em `docs/tasks/`. Branches: `parte-a/A{n}`, `parte-b/B{n}`, `integracao/V{n}`, `cto/{assunto}`, `estrutura/{slug}`. Gates: Base, A1–A5, B1–B3 e V. O `GUIA_ATE_V1.md` foi para `docs/historico/`.
 
 > **Atualização de 19/11/2026 (ADR-0023):** agora há duas equipes, Claude (`.claude/agents/`) e Gemini (`.agents/agents/`, ver `GEMINI.md`), **divididas por área**. Claude fica com a Parte A e Gemini com a Parte B (pastas em `tools/ci/limites.ts`, `AREA_A` e `AREA_B`). Só o `cto` Claude planeja. Cada tarefa tem **uma branch** (`equipe-claude/T{nn}` ou `equipe-gemini/T{nn}`), onde o dev e o QA fazem commit. A **revisão é cruzada**: a outra equipe sempre revisa, e em regra financeira, banco, auth, sincronização e segurança os dois revisores olham. A `main` é protegida no GitHub. Onde este guia disser outra coisa, vale a ADR-0023.

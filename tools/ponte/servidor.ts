@@ -11,6 +11,15 @@ import { dirname, join, resolve } from 'node:path';
 import { createInterface } from 'node:readline';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 
+/** Permissões das sessões da ponte (ADR-0034, emenda de 04/12/2026). */
+export function permissoesAgy(pasta: string): { permissions: { allow: string[] } } {
+  // `read_file` sozinho não cobre o arquivo `.git` da worktree (caminho sensível): ele precisa
+  // de uma regra com o caminho exato, só de leitura.
+  return {
+    permissions: { allow: ['read_file', 'run_command', `read_file(${join(pasta, '.git')})`] },
+  };
+}
+
 export interface Dependencias {
   dir: string;
   repo: string;
@@ -282,6 +291,11 @@ export function criarPonte(dep: Dependencias) {
       'stream-json', // cada passo vira uma linha: é o que `pnpm acompanhar` mostra ao vivo
       '--json-schema',
       esquema,
+      // Sem tela, o agy nega sozinho o que precisaria de aprovação, e o sandbox dele isola a
+      // worktree: o git não alcança o .git do repositório e o gh fica sem login. Liberamos só
+      // leitura e terminal, e só nesta sessão (nada é gravado nas configurações do agy).
+      '--settings',
+      JSON.stringify(permissoesAgy(pastaTrabalho)),
       ...(t.conversa ? ['--conversation', t.conversa] : []),
       ...(dep.modo ? ['--mode', dep.modo] : []),
     ];
