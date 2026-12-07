@@ -1,6 +1,6 @@
 # 0036 — Ponte com opencode, qualquer modelo aprovado e comparação entre modelos
 
-- **Status:** proposta em 07/12/2026, aguardando o dono (merge da branch `cto/ponte-opencode`)
+- **Status:** aceita em 07/12/2026, pelo dono (merge da branch `cto/ponte-opencode`)
 - **Número:** 0035 é a medição do extrator do Caju; este é o próximo livre
 - **Altera:** a ADR-0034 (a ponte deixa de ser só para o `gemini-cto`) e a ADR-0031 só nos **padrões de nome de branch** de `tools/ci/limites.ts` e nos prefixos aceitos. Cadeia de revisão, áreas e quem faz merge continuam iguais
 - **Depende de:** verificação do opencode na máquina do dono (ver "Pendências")
