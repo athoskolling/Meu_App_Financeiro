@@ -1,6 +1,6 @@
 # Estado do projeto
 
-> Atualizado em **04/12/2026**, com a divisão por equipe (Emenda 1 da ADR-0031).
+> Atualizado em **07/12/2026**, com a divisão por equipe (Emenda 1 da ADR-0031) e as 10 skills em `Skills/`.
 > Quem atualiza: o `cto`, a cada merge de gate. Este é o primeiro arquivo a ler para saber onde estamos.
 
 ## Em uma frase
@@ -88,6 +88,29 @@ O job `limites` do CI reprova qualquer outro nome e qualquer arquivo fora da ár
 - **CTO:** prepara ADRs e gates, faz o merge das tarefas. O orquestrador Claude (Opus) só entra quando outro modelo falhar.
 - **Dono:** aprova ADRs, faz as ações de conta e dados reais (`area:dono`), responde às perguntas dos gates, faz o merge das branches `cto/`, `estrutura/` e `integracao/`, cria as tags.
 
+## Skills (`Skills/`, 10 no total)
+
+`Skills/` é a pasta única das duas equipes. `.claude/skills` e `.agents/skills` são links para ela, e o teste `tests/ci/skills-compartilhadas.test.ts` confere isso. Cada skill tem `SKILL.md` e `FONTE.md` (origem, commit e licença).
+
+| Skill | Origem | Licença |
+| --- | --- | --- |
+| `autoresearch` | Athenaeum (próprio) | arquivo LICENSE na pasta |
+| `caveman` | JuliusBrussee/caveman (terceiro) | a verificar (V7, #192) |
+| `file-organizer` | JOHNadonis/claude-code-skills (terceiro) | a verificar (V7, #192); organiza arquivos do computador, não o repositório |
+| `find-skills` | Athenaeum (próprio) | a verificar (V7, #192) |
+| `git-worktree-map` | Athenaeum (próprio) | a verificar (V7, #192) |
+| `harness2` | Athenaeum, de google-research/harness2 | Apache-2.0 pela descrição do upstream; a verificar (V7, #192) |
+| `improve-codebase-architecture` | JOHNadonis/claude-code-skills (terceiro) | a verificar (V7, #192) |
+| `playwright-cli` | Athenaeum (próprio) | a verificar (V7, #192); útil só se o E2E entrar (#96) |
+| `run-workflow` | Antigravity (sistema) | **não declarada** (V7, #192) |
+| `untangle-codebase` | Athenaeum, de caldoai/skills (terceiro) | a verificar (V7, #192) |
+
+**Pendente:**
+- Dono decide: manter ou remover `file-organizer` e `harness2`.
+- Dono decide: `improve-codebase-architecture` e `untangle-codebase` se sobrepõem; manter uma.
+- Ajuste: `improve-codebase-architecture` pede `CONTEXT.md` e `docs/adr/`, que não existem aqui (o projeto usa `docs/decisoes/`).
+- Licenças: como o repositório é público, as skills de terceiros precisam de licença confirmada antes da v1.0 (#192).
+
 ## O que foi limpo em 01/12/2026
 
 - 73 issues antigas fechadas com o rótulo `substituida` e um comentário apontando a issue nova; 5 do pós-MVP fechadas com `pos-v1`. Milestones G1–G9 e "Pós-MVP" fechados.
@@ -95,7 +118,7 @@ O job `limites` do CI reprova qualquer outro nome e qualquer arquivo fora da ár
 - Gates G0–G9, cartões de `docs/tasks/`, `GUIA_ATE_V1.md` e o roteiro antigo movidos para `docs/historico/`.
 - Dúvida da issue #124 resolvida: o contrato saiu de `src/components/contratos/` para `src/contrato/`.
 - Q16 (recorte e compressão dos prints) decidida na ADR-0031.
-- Skills novas instaladas em `.claude/skills/` e `.agents/skills/`: `git-worktree-map`, `autoresearch`, `harness2`, `find-skills` e `playwright-cli` (origem e licença em cada `FONTE.md`; licenças sem declaração ficam para a V7). Desde 04/12/2026 ficam numa pasta só, `Skills/`.
+- Skills instaladas: `git-worktree-map`, `autoresearch`, `harness2`, `find-skills`, `playwright-cli`, `caveman`, `file-organizer`, `improve-codebase-architecture`, `run-workflow` e `untangle-codebase` (origem e licença em cada `FONTE.md`). Desde 04/12/2026 ficam numa pasta só, `Skills/`, e `.claude/skills/` e `.agents/skills/` são links para ela (ver a seção Skills abaixo).
 
 ## Equivalência com os ids antigos
 
