@@ -21,6 +21,9 @@ credentials.json
 *.[oO][fF][xX]
 *.[pP][dD][fF]
 *.[sS][qQ][lL]
+# Migrações do Drizzle são SQL versionado (ADR-0027): a regra acima não as pode esconder
+!drizzle/
+!drizzle/**/*.sql
 *.[dD][uU][mM][pP]
 *.[pP][nN][gG]
 *.[jJ][pP][gG]
