@@ -1,5 +1,5 @@
-// Acompanha ao vivo, num terminal, o que os agentes do Claude e da Gemini estão fazendo.
-// Uso: `pnpm acompanhar` (tudo), `pnpm acompanhar -- --so claude`, `-- --so gemini`, `-- --historico`.
+// Acompanha ao vivo, num terminal, o que os agentes do Claude, da Gemini e do opencode estão fazendo.
+// Uso: `pnpm acompanhar` (tudo), `pnpm acompanhar -- --so claude`, `-- --so gemini`, `-- --so opencode`, `-- --historico`.
 // Só lê arquivos locais: as transcrições do Claude Code (~/.claude/projects/) e a atividade das
 // tarefas da ponte (PONTE_DIR/tarefas/*/saida.jsonl, ADR-0034). Não grava nada, não manda nada.
 
@@ -103,9 +103,39 @@ export function formatarGemini(o: Record<string, unknown>): string[] {
   return [];
 }
 
+/** Um evento do `opencode run --format json` (JSONL) → linhas para mostrar (ADR-0036). */
+export function formatarOpencode(o: Record<string, unknown>): string[] {
+  const p = (typeof o.part === 'object' && o.part !== null ? o.part : o) as Record<string, unknown>;
+  if (o.type === 'text' && typeof p.text === 'string' && p.text.trim()) {
+    return [`💬 ${curto(p.text)}`];
+  }
+  if (o.type === 'tool_use') {
+    const estado = (p.state ?? {}) as Record<string, unknown>;
+    const nome = typeof p.tool === 'string' ? p.tool : '?';
+    if (estado.status === 'error') return [`✖ ${nome}: ${curto(estado.error, 100)}`];
+    const r = resumoDeEntrada(estado.input ?? p.input);
+    return [`▶ ${nome}${r ? `: ${r}` : ''}`];
+  }
+  if (o.type === 'step_finish') {
+    const custo = p.cost ?? o.cost;
+    const t = (p.tokens ?? o.tokens) as Record<string, unknown> | undefined;
+    const n = (k: string) => (typeof t?.[k] === 'number' ? t[k] : 0);
+    const tokens =
+      typeof t?.total === 'number' ? t.total : n('input') + n('output') + n('reasoning');
+    const partes = [
+      tokens ? `${tokens} tokens` : '',
+      typeof custo === 'number' ? `custo ${custo}` : '',
+    ].filter(Boolean);
+    return [`■ passo terminou${partes.length ? ` (${partes.join(', ')})` : ''}`];
+  }
+  return [];
+}
+
+type Equipe = 'claude' | 'gemini' | 'opencode';
+
 interface Fonte {
   arquivo: string;
-  equipe: 'claude' | 'gemini';
+  equipe: Equipe;
   rotulo: string;
 }
 
@@ -144,14 +174,24 @@ function listarJsonl(pasta: string, profundidade = 3): string[] {
   return r;
 }
 
-function fontes(
+/** `tarefa.json` das tarefas da ADR-0036 traz o executor; as antigas da Gemini não têm. */
+function executorDaTarefa(pasta: string): string | undefined {
+  try {
+    const t = JSON.parse(readFileSync(join(pasta, 'tarefa.json'), 'utf8')) as { executor?: string };
+    return t.executor;
+  } catch {
+    return undefined;
+  }
+}
+
+export function fontes(
   so: string | undefined,
   repo: string,
   dirPonte: string,
   raizClaude: string,
 ): Fonte[] {
   const r: Fonte[] = [];
-  if (so !== 'gemini') {
+  if (so === undefined || so === 'claude') {
     for (const pasta of pastasDoClaude(raizClaude, repo)) {
       for (const arquivo of listarJsonl(pasta))
         r.push({ arquivo, equipe: 'claude', rotulo: rotuloDoClaude(arquivo) });
@@ -162,7 +202,10 @@ function fontes(
     if (existsSync(tarefas)) {
       for (const id of readdirSync(tarefas)) {
         const arquivo = join(tarefas, id, 'saida.jsonl');
-        if (existsSync(arquivo)) r.push({ arquivo, equipe: 'gemini', rotulo: `ponte ${id}` });
+        if (!existsSync(arquivo)) continue;
+        const equipe: Equipe =
+          executorDaTarefa(join(tarefas, id)) === 'opencode' ? 'opencode' : 'gemini';
+        if (so === undefined || so === equipe) r.push({ arquivo, equipe, rotulo: `ponte ${id}` });
       }
     }
   }
@@ -178,8 +221,14 @@ function main(): void {
   const dirPonte = process.env.PONTE_DIR ?? join(estado, 'meu-financeiro-ponte');
   const raizClaude = join(process.env.CLAUDE_CONFIG_DIR ?? join(homedir(), '.claude'), 'projects');
   const cor = process.stdout.isTTY
-    ? { claude: '\x1b[35m', gemini: '\x1b[36m', cinza: '\x1b[2m', fim: '\x1b[0m' }
-    : { claude: '', gemini: '', cinza: '', fim: '' };
+    ? {
+        claude: '\x1b[35m',
+        gemini: '\x1b[36m',
+        opencode: '\x1b[33m',
+        cinza: '\x1b[2m',
+        fim: '\x1b[0m',
+      }
+    : { claude: '', gemini: '', opencode: '', cinza: '', fim: '' };
 
   const posicao = new Map<string, number>();
   const resto = new Map<string, string>();
@@ -208,7 +257,12 @@ function main(): void {
         } catch {
           continue;
         }
-        const mostrar = f.equipe === 'claude' ? formatarClaude(o) : formatarGemini(o);
+        const mostrar =
+          f.equipe === 'claude'
+            ? formatarClaude(o)
+            : f.equipe === 'opencode'
+              ? formatarOpencode(o)
+              : formatarGemini(o);
         const hora = new Date().toLocaleTimeString('pt-BR', { timeZone: 'America/Sao_Paulo' });
         for (const m of mostrar) {
           console.log(
@@ -221,7 +275,7 @@ function main(): void {
   };
 
   console.log(
-    `Acompanhando ${so ?? 'Claude e Gemini'} (${historico ? 'com histórico' : 'só o que acontecer daqui em diante'}). Ctrl+C sai.`,
+    `Acompanhando ${so ?? 'Claude, Gemini e opencode'} (${historico ? 'com histórico' : 'só o que acontecer daqui em diante'}). Ctrl+C sai.`,
   );
   varrer();
   setInterval(varrer, 700);
