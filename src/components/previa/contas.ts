@@ -1,78 +1,83 @@
 import type { ContasPatrimonioVM } from '../../contrato';
+import {
+  ATUALIZADA_HOJE_TEXTO,
+  CAIXINHAS_DADOS_PREVIA,
+  CONEXAO_ATUALIZADA_HOJE_TEXTO,
+  CONEXOES_DADOS_PREVIA,
+  CONTAS_DADOS_PREVIA,
+} from './dados';
+import {
+  formatarDataCurtaPrevia,
+  formatarMoedaPrevia,
+  percentualInteiroPrevia,
+  somarCentavos,
+} from './formatar';
+
+const { santander, nubankConta, nubankCartao, caju } = CONTAS_DADOS_PREVIA;
+
+const TOTAL_CONTAS_CENTAVOS = somarCentavos([santander.saldoCentavos, nubankConta.saldoCentavos]);
+const TOTAL_CAIXINHAS_CENTAVOS = somarCentavos(
+  CAIXINHAS_DADOS_PREVIA.map((caixinha) => caixinha.valorCentavos),
+);
+const PATRIMONIO_CENTAVOS = somarCentavos([TOTAL_CONTAS_CENTAVOS, TOTAL_CAIXINHAS_CENTAVOS]);
+
+const PERCENTUAL_CONTAS = percentualInteiroPrevia(TOTAL_CONTAS_CENTAVOS, PATRIMONIO_CENTAVOS);
+const PERCENTUAL_CAIXINHAS = 100 - PERCENTUAL_CONTAS;
+
+const TOTAL_CONTAS_FORMATADO = formatarMoedaPrevia(TOTAL_CONTAS_CENTAVOS);
+const TOTAL_CAIXINHAS_FORMATADO = formatarMoedaPrevia(TOTAL_CAIXINHAS_CENTAVOS);
 
 export const CONTAS_PREVIA: ContasPatrimonioVM = {
-  patrimonioFormatado: 'R$ 8.050,40',
-  percentualContas: 41,
-  percentualCaixinhas: 59,
-  descricaoBarra: 'Contas: R$ 3.300,40, 41 por cento. Caixinhas: R$ 4.750,00, 59 por cento.',
-  totalContasFormatado: 'R$ 3.300,40',
-  totalCaixinhasFormatado: 'R$ 4.750,00',
-  ressalva: 'A fatura aberta (R$ 612,30) e o saldo do Caju (R$ 438,10) ficam de fora desta soma.',
+  patrimonioFormatado: formatarMoedaPrevia(PATRIMONIO_CENTAVOS),
+  percentualContas: PERCENTUAL_CONTAS,
+  percentualCaixinhas: PERCENTUAL_CAIXINHAS,
+  descricaoBarra: `Contas: ${TOTAL_CONTAS_FORMATADO}, ${PERCENTUAL_CONTAS} por cento. Caixinhas: ${TOTAL_CAIXINHAS_FORMATADO}, ${PERCENTUAL_CAIXINHAS} por cento.`,
+  totalContasFormatado: TOTAL_CONTAS_FORMATADO,
+  totalCaixinhasFormatado: TOTAL_CAIXINHAS_FORMATADO,
+  ressalva: `A fatura aberta (${formatarMoedaPrevia(nubankCartao.saldoCentavos)}) e o saldo do Caju (${formatarMoedaPrevia(caju.saldoCentavos)}) ficam de fora desta soma.`,
   contas: [
     {
-      id: 'santander',
-      nome: 'Santander, conta corrente',
-      nota: 'Atualizada hoje, 06:12',
-      saldoFormatado: 'R$ 1.284,07',
-      estadoSelo: 'confere',
+      id: santander.id,
+      nome: santander.nomeCompleto,
+      nota: ATUALIZADA_HOJE_TEXTO,
+      saldoFormatado: formatarMoedaPrevia(santander.saldoCentavos),
+      estadoSelo: santander.estadoSelo,
     },
     {
-      id: 'nubank-conta',
-      nome: 'Nubank, conta',
-      nota: 'Diferença de R$ 23,90 desde 9 out',
-      saldoFormatado: 'R$ 2.016,33',
-      estadoSelo: 'verificar',
+      id: nubankConta.id,
+      nome: nubankConta.nomeCompleto,
+      nota: `Diferença de ${formatarMoedaPrevia(nubankConta.divergencia.valorCentavos)} desde ${formatarDataCurtaPrevia(nubankConta.divergencia.desdeData)}`,
+      saldoFormatado: formatarMoedaPrevia(nubankConta.saldoCentavos),
+      estadoSelo: nubankConta.estadoSelo,
     },
     {
-      id: 'nubank-cartao',
-      nome: 'Nubank, cartão',
-      nota: 'Fatura aberta, fecha em 20 out',
-      saldoFormatado: 'R$ 612,30',
-      estadoSelo: 'confere',
+      id: nubankCartao.id,
+      nome: nubankCartao.nomeCompleto,
+      nota: `Fatura aberta, fecha em ${formatarDataCurtaPrevia(nubankCartao.dataFechamentoOutubro)}`,
+      saldoFormatado: formatarMoedaPrevia(nubankCartao.saldoCentavos),
+      estadoSelo: nubankCartao.estadoSelo,
     },
     {
-      id: 'caju',
-      nome: 'Caju, benefício alimentação',
-      nota: 'Último print em 12 out',
-      saldoFormatado: 'R$ 438,10',
-      estadoSelo: 'confere',
+      id: caju.id,
+      nome: caju.nomeCompleto,
+      nota: `Último print em ${formatarDataCurtaPrevia(caju.ultimoPrintData)}`,
+      saldoFormatado: formatarMoedaPrevia(caju.saldoCentavos),
+      estadoSelo: caju.estadoSelo,
     },
   ],
-  caixinhas: [
-    {
-      id: 'reserva',
-      nome: 'Reserva de emergência',
-      detalhe: 'Caixinha do Nubank, lida como CDB, atualizada hoje',
-      valorFormatado: 'R$ 2.350,00',
-    },
-    {
-      id: 'viagem',
-      nome: 'Viagem',
-      detalhe: 'Caixinha do Nubank, lida como CDB, atualizada hoje',
-      valorFormatado: 'R$ 1.620,00',
-    },
-    {
-      id: 'notebook',
-      nome: 'Notebook',
-      detalhe: 'Caixinha do Nubank, lida como CDB, atualizada hoje',
-      valorFormatado: 'R$ 780,00',
-    },
-  ],
-  resumoConexoes: '2 de 5 conexões do MeuPluggy em uso.',
-  conexoes: [
-    {
-      id: 'santander',
-      instituicao: 'Santander',
-      statusTexto: 'Ativa, atualizada hoje 06:12',
-      expirada: false,
-    },
-    {
-      id: 'nubank',
-      instituicao: 'Nubank',
-      statusTexto: 'Ativa, atualizada hoje 06:12',
-      expirada: false,
-    },
-  ],
-  notaConexoes: 'Se o banco pedir uma nova autorização, o botão Reconectar leva ao MeuPluggy.',
-  backupMensagem: 'Último dump do banco: 18 set. Hora de fazer o próximo em 18 out.',
+  caixinhas: CAIXINHAS_DADOS_PREVIA.map((caixinha) => ({
+    id: caixinha.id,
+    nome: caixinha.nome,
+    detalhe: caixinha.detalhe,
+    valorFormatado: formatarMoedaPrevia(caixinha.valorCentavos),
+  })),
+  resumoConexoes: `${CONEXOES_DADOS_PREVIA.lista.length} de ${CONEXOES_DADOS_PREVIA.totalSlotsPluggy} conexões do MeuPluggy em uso.`,
+  conexoes: CONEXOES_DADOS_PREVIA.lista.map((conexao) => ({
+    id: conexao.id,
+    instituicao: conexao.instituicao,
+    statusTexto: CONEXAO_ATUALIZADA_HOJE_TEXTO,
+    expirada: conexao.expirada,
+  })),
+  notaConexoes: CONEXOES_DADOS_PREVIA.notaConexoes,
+  backupMensagem: `Último dump do banco: ${formatarDataCurtaPrevia(CONEXOES_DADOS_PREVIA.backup.ultimoDumpData)}. Hora de fazer o próximo em ${formatarDataCurtaPrevia(CONEXOES_DADOS_PREVIA.backup.proximoDumpData)}.`,
 };
