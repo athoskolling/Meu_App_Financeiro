@@ -9,20 +9,28 @@ const auth = {
   signOut: vi.fn(),
 };
 type SetAll = (c: { name: string; value: string; options: object }[], h: object) => void;
+const opcoesRecebidas: { cookieOptions?: Record<string, unknown> }[] = [];
 vi.mock('@supabase/ssr', () => ({
-  createServerClient: (_url: string, _key: string, opts: { cookies: { setAll: SetAll } }) => ({
-    auth: {
-      ...auth,
-      // Simula o Supabase gravando o cookie de sessão ao trocar o código.
-      exchangeCodeForSession: async (code: string) => {
-        const r: unknown = await auth.exchangeCodeForSession(code);
-        opts.cookies.setAll([{ name: 'sb-teste-auth-token', value: 'x', options: {} }], {
-          'cache-control': 'no-store',
-        });
-        return r;
+  createServerClient: (
+    _url: string,
+    _key: string,
+    opts: { cookieOptions?: Record<string, unknown>; cookies: { setAll: SetAll } },
+  ) => (
+    opcoesRecebidas.push(opts),
+    {
+      auth: {
+        ...auth,
+        // Simula o Supabase gravando o cookie de sessão ao trocar o código.
+        exchangeCodeForSession: async (code: string) => {
+          const r: unknown = await auth.exchangeCodeForSession(code);
+          opts.cookies.setAll([{ name: 'sb-teste-auth-token', value: 'x', options: {} }], {
+            'cache-control': 'no-store',
+          });
+          return r;
+        },
       },
-    },
-  }),
+    }
+  ),
 }));
 
 import { GET as callback } from '../../../src/app/api/auth/callback/route';
@@ -184,6 +192,41 @@ describe('callback do Google', () => {
     auth.exchangeCodeForSession.mockRejectedValue(new Error('rede'));
     const r = await callback(req('/api/auth/callback?code=abc'));
     expect(destino(r)).toBe('/entrar?erro=falha');
+  });
+});
+
+describe('cookies de sessão', () => {
+  it('são httpOnly, sameSite lax, path / e secure só em https (ou produção)', async () => {
+    auth.signInWithOAuth.mockResolvedValue({ data: { url: 'https://g.example/x' }, error: null });
+    opcoesRecebidas.length = 0;
+    await login(req('/api/auth/login', { method: 'POST' }));
+    await login(new NextRequest('https://app.example/api/auth/login', { method: 'POST' }));
+    expect(opcoesRecebidas[0]?.cookieOptions).toEqual({
+      httpOnly: true,
+      secure: false,
+      sameSite: 'lax',
+      path: '/',
+    });
+    expect(opcoesRecebidas[1]?.cookieOptions).toMatchObject({ httpOnly: true, secure: true });
+  });
+
+  it('em produção é sempre secure', async () => {
+    vi.stubEnv('NODE_ENV', 'production');
+    auth.signInWithOAuth.mockResolvedValue({ data: { url: 'https://g.example/x' }, error: null });
+    opcoesRecebidas.length = 0;
+    await login(req('/api/auth/login', { method: 'POST' }));
+    expect(opcoesRecebidas[0]?.cookieOptions).toMatchObject({ secure: true });
+  });
+
+  it('conta recusada com signOut falhando não recebe cookie de sessão', async () => {
+    auth.exchangeCodeForSession.mockResolvedValue({
+      data: { session: { user: { email: 'outra@example.com' } } },
+      error: null,
+    });
+    auth.signOut.mockRejectedValue(new Error('rede'));
+    const r = await callback(req('/api/auth/callback?code=abc'));
+    expect(destino(r)).toBe('/entrar?erro=recusado');
+    expect(r.cookies.get('sb-teste-auth-token')).toBeUndefined();
   });
 });
 

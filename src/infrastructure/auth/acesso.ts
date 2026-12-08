@@ -14,7 +14,11 @@ export const urlEntrar = (base: string | URL, erro?: ErroLogin): URL => {
 
 /** Só o e-mail do dono entra (spec 14, ADR-0010). Comparação sem diferenciar maiúsculas. */
 export function ehDono(email: unknown, ownerEmail: string): boolean {
-  return typeof email === 'string' && email.trim().toLowerCase() === ownerEmail.toLowerCase();
+  return (
+    ownerEmail.length > 0 &&
+    typeof email === 'string' &&
+    email.trim().toLowerCase() === ownerEmail.toLowerCase()
+  );
 }
 
 const ROTAS_DE_AUTH: readonly string[] = [ROTAS.entrar, ROTAS.callback, ROTAS.sair];

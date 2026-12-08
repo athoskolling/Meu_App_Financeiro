@@ -21,6 +21,14 @@ export function criarClienteAuth(request: NextRequest, config: ConfigAuth): Clie
   const cabecalhos: Record<string, string> = {};
 
   const supabase = createServerClient(config.supabaseUrl, config.supabaseAnonKey, {
+    // A auth é 100% no servidor (ADR-0027): o navegador nunca lê estes cookies. Valem na gravação
+    // e na remoção, inclusive do verificador PKCE. `lax` mantém o retorno GET do Google funcionando.
+    cookieOptions: {
+      httpOnly: true,
+      secure: process.env.NODE_ENV === 'production' || request.nextUrl.protocol === 'https:',
+      sameSite: 'lax',
+      path: '/',
+    },
     cookies: {
       getAll: () => request.cookies.getAll(),
       setAll: (cookies, headers) => {

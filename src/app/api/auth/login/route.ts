@@ -7,7 +7,11 @@ import { configAuth } from '../../../../infrastructure/auth/config';
 import { log } from '../../../../infrastructure/log';
 
 export async function POST(request: NextRequest): Promise<NextResponse> {
-  const falha = () => NextResponse.redirect(urlEntrar(request.url, 'falha'), { status: 303 });
+  const falha = () =>
+    NextResponse.redirect(urlEntrar(request.url, 'falha'), {
+      status: 303,
+      headers: { 'cache-control': 'no-store' },
+    });
   try {
     const { supabase, aplicar } = criarClienteAuth(request, configAuth());
     const { data, error } = await supabase.auth.signInWithOAuth({
