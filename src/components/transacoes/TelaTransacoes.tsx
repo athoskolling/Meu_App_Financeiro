@@ -1,9 +1,12 @@
+import Link from 'next/link';
 import type { TransacoesVM } from '../../contrato';
 import { BannerDivergencia } from './BannerDivergencia';
 import { BarraFiltros } from './BarraFiltros';
 import { TabelaTransacoes } from './TabelaTransacoes';
 
-export function TelaTransacoes({ vm }: { vm: TransacoesVM }) {
+export function TelaTransacoes({ vm, mes }: { vm: TransacoesVM; mes?: string }) {
+  const temNavegacaoMes = Boolean(vm.hrefMesAnterior || vm.hrefMesSeguinte || vm.rotuloMesAnterior);
+
   return (
     <section aria-labelledby="titulo-transacoes">
       <div className="flex flex-wrap items-baseline justify-between gap-x-6 gap-y-2">
@@ -24,6 +27,7 @@ export function TelaTransacoes({ vm }: { vm: TransacoesVM }) {
         filtroConta={vm.filtroConta}
         filtroCategoria={vm.filtroCategoria}
         filtroBusca={vm.filtroBusca}
+        mes={mes}
       />
 
       <div className="mt-7 flex flex-wrap justify-between gap-x-6 gap-y-1 border-b-2 border-texto pb-2.5">
@@ -34,18 +38,40 @@ export function TelaTransacoes({ vm }: { vm: TransacoesVM }) {
         </span>
       </div>
 
-      <TabelaTransacoes linhas={vm.linhas} />
+      <TabelaTransacoes linhas={vm.linhas} mes={mes} />
 
-      <div className="flex justify-center border-t border-borda pt-7 pb-2">
-        <button
-          type="button"
-          aria-disabled="true"
-          title="Disponível após a integração com banco de dados (E4)"
-          className="inline-flex min-h-[44px] cursor-not-allowed items-center justify-center rounded-lg border-[1.5px] border-texto bg-transparent px-6 text-[14px] font-semibold text-texto opacity-75"
+      {temNavegacaoMes ? (
+        <nav
+          aria-label="Navegação entre meses"
+          className="flex flex-wrap justify-center gap-3 border-t border-borda pt-7 pb-2"
         >
-          {vm.rotuloMesAnterior}
-        </button>
-      </div>
+          {vm.hrefMesAnterior ? (
+            <Link
+              href={vm.hrefMesAnterior}
+              className="inline-flex min-h-[44px] items-center justify-center rounded-lg border-[1.5px] border-texto bg-transparent px-6 text-[14px] font-semibold text-texto no-underline transition-colors hover:bg-superficie-sutil"
+            >
+              {vm.rotuloMesAnterior || 'Ver mês anterior'}
+            </Link>
+          ) : vm.rotuloMesAnterior ? (
+            <button
+              type="button"
+              disabled
+              className="inline-flex min-h-[44px] cursor-not-allowed items-center justify-center rounded-lg border-[1.5px] border-texto bg-transparent px-6 text-[14px] font-semibold text-texto opacity-45"
+            >
+              {vm.rotuloMesAnterior}
+            </button>
+          ) : null}
+
+          {vm.hrefMesSeguinte ? (
+            <Link
+              href={vm.hrefMesSeguinte}
+              className="inline-flex min-h-[44px] items-center justify-center rounded-lg border-[1.5px] border-primaria bg-transparent px-6 text-[14px] font-semibold text-primaria no-underline transition-colors hover:bg-primaria-fundo/40"
+            >
+              Próximo mês
+            </Link>
+          ) : null}
+        </nav>
+      ) : null}
     </section>
   );
 }

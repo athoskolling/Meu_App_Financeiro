@@ -5,7 +5,7 @@
 import type { FonteDeDados, ResultadoAcao } from '../../contrato';
 import { CONTAS_PREVIA } from './contas';
 import { ENVIAR_PRINT_PREVIA, obterRevisarPrintPrevia } from './importar';
-import { PAINEL_PREVIA } from './painel';
+import { obterPainelPrevia } from './painel';
 import { OPCOES_CATEGORIA_PREVIA, OPCOES_CONTA_PREVIA, obterTransacoesPrevia } from './transacoes';
 
 const AVISO = 'Prévia: nada foi gravado.';
@@ -21,9 +21,11 @@ export const fontePrevia: FonteDeDados = {
   modo: 'previa',
 
   cabecalho: () => Promise.resolve({ rotuloStatus: 'Sincronizado hoje, 06:12', emPrevia: true }),
-  painel: () => Promise.resolve(PAINEL_PREVIA),
+  painel: (mes) => Promise.resolve(obterPainelPrevia(mes)),
   transacoes: (f) =>
-    Promise.resolve(obterTransacoesPrevia({ conta: f.conta, categoria: f.categoria, q: f.busca })),
+    Promise.resolve(
+      obterTransacoesPrevia({ mes: f.mes, conta: f.conta, categoria: f.categoria, q: f.busca }),
+    ),
   contas: () => Promise.resolve(CONTAS_PREVIA),
   formularioLancamento: () =>
     Promise.resolve({
