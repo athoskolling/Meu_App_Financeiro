@@ -70,6 +70,9 @@ export type ResultadoLancamento =
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
+/** + - U+2212 (menos) U+2010..U+2015 (hífens e travessões) U+FE63 U+FF0D e parênteses. */
+const SINAL_NO_TEXTO = /[+\-\u2212\u2010-\u2015\ufe63\uff0b\uff0d()]/u;
+
 const MENSAGEM_ERRO = 'Confira os campos destacados e tente de novo.';
 const MENSAGEM_DUPLICADO = 'Esse lançamento já existe; não foi duplicado.';
 const ERRO_FORMATO_VALOR = 'Valor inválido. Use o formato 1.234,56.';
@@ -92,6 +95,8 @@ const CAMPO_POR_PROBLEMA: Partial<Record<ProblemCode, ['contaId' | 'data' | 'des
 
 function valorEmCentavos(entrada: unknown): { cents: Cents } | { erro: string } {
   if (typeof entrada !== 'string') return { erro: TEXTO_ERRO_VALOR.empty ?? ERRO_FORMATO_VALOR };
+  // O sinal vem só de `sentido`: qualquer sinal ou parêntese no texto é erro (antes do parseBRL).
+  if (SINAL_NO_TEXTO.test(entrada)) return { erro: ERRO_SINAL };
   try {
     const parsed = parseBRL(entrada);
     if (parsed === 0) return { erro: 'O valor precisa ser maior que zero.' };

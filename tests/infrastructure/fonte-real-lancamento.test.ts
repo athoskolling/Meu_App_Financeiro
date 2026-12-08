@@ -108,6 +108,12 @@ describe('criarLancamento', () => {
     ['0', 'maior que zero'],
     ['-10,00', 'sem sinal'],
     ['(10,00)', 'sem sinal'],
+    ['+10,00', 'sem sinal'],
+    ['R$ +10,00', 'sem sinal'],
+    ['+ 10,00', 'sem sinal'],
+    ['\u221210,00', 'sem sinal'],
+    ['\u201310,00', 'sem sinal'],
+    ['\u201410,00', 'sem sinal'],
   ])('valor %j vira erro de campo', async (valor, trecho) => {
     const { fonte, gravados } = nova();
     const r = await fonte.criarLancamento({ ...base, valor });
