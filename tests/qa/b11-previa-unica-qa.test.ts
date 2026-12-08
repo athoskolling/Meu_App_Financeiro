@@ -151,8 +151,11 @@ describe('QA B11: Coerência entre telas da prévia a partir da fonte única', (
         valor: '10,00',
         sentido: 'saida',
       }),
-      fontePrevia.receberPrint({ capturadoEm: '2026-10-14' }),
-      fontePrevia.confirmarImportacao('demo'),
+      fontePrevia.receberPrint({
+        imagem: new Blob(['previa'], { type: 'image/jpeg' }),
+        capturadoEm: '2026-10-14',
+      }),
+      fontePrevia.confirmarImportacao({ importId: 'demo' }),
     ]);
 
     expect(painel.pendencias.find((p) => p.id === 'pend-nubank')?.href).toBe(
