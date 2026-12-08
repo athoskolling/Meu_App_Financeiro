@@ -96,7 +96,9 @@ function paraMovimentacaoPainel(lancamento: LancamentoDadoPrevia): MovimentacaoR
     metadados,
     valorFormatado: formatarMoedaPrevia(lancamento.valorCentavos, { comSinal: true }),
     tipo: lancamento.tipo,
-    ...(lancamento.badge ? { badge: lancamento.badge } : {}),
+    ...(lancamento.tipo === 'fora_dos_gastos' && lancamento.badge
+      ? { badge: lancamento.badge }
+      : {}),
   };
 }
 
