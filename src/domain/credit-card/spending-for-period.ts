@@ -58,6 +58,13 @@ function assertPeriod(period: SpendingPeriod): void {
   }
 }
 
+function toCents(value: bigint): Cents {
+  if (value > BigInt(Number.MAX_SAFE_INTEGER) || value < -BigInt(Number.MAX_SAFE_INTEGER)) {
+    throw new RangeError('total fora da faixa segura de centavos');
+  }
+  return cents(Number(value));
+}
+
 function alertOrder(a: SpendingAlert, b: SpendingAlert): number {
   if (a.code !== b.code) return a.code < b.code ? -1 : 1;
   return (a.amount ?? 0) - (b.amount ?? 0);
@@ -69,30 +76,38 @@ export function spendingForPeriod(
 ): SpendingSummary {
   assertPeriod(period);
 
-  let expenses = 0;
-  let income = 0;
-  let invested = 0;
-  let purchases = 0;
-  let payments = 0;
+  // bigint: passos intermediários nunca perdem centavos; a faixa segura é checada no fim.
+  let expenses = 0n;
+  let income = 0n;
+  let invested = 0n;
+  let purchases = 0n;
+  let payments = 0n;
   const alerts: SpendingAlert[] = [];
 
   for (const item of items) {
     if (item.isDeleted === true) continue;
     const { tx } = item;
+    if (!isCivilDate(tx.date)) throw new RangeError('transação com data civil inválida');
     if (tx.date < period.from || tx.date > period.to) continue;
     if (item.isMatchedTransfer === true) continue;
 
-    const amount: number = tx.amount;
+    if (!Number.isSafeInteger(tx.amount)) {
+      throw new RangeError('transação com valor fora da faixa de centavos inteiros');
+    }
+    const amount = BigInt(tx.amount);
     switch (tx.type) {
       case 'transfer':
-        alerts.push({ code: 'unmatched_transfer', amount: cents(Math.abs(amount)) });
+        alerts.push({
+          code: 'unmatched_transfer',
+          amount: cents(Number(amount < 0n ? -amount : amount)),
+        });
         break;
       case 'investment':
         invested -= amount;
         break;
       case 'credit_card_payment':
         // Só a perna de saída é pagamento; a perna positiva não é receita.
-        if (amount < 0) payments -= amount;
+        if (amount < 0n) payments -= amount;
         break;
       case 'credit_card_purchase':
         purchases -= amount;
@@ -106,22 +121,22 @@ export function spendingForPeriod(
         income += amount;
         break;
       case 'other':
-        if (amount < 0) expenses -= amount;
+        if (amount < 0n) expenses -= amount;
         else income += amount;
         break;
     }
   }
 
-  if (purchases > 0 && payments > purchases) {
-    alerts.push({ code: 'credit_card_overpayment', amount: cents(payments - purchases) });
+  if (purchases > 0n && payments > purchases) {
+    alerts.push({ code: 'credit_card_overpayment', amount: toCents(payments - purchases) });
   }
   alerts.sort(alertOrder);
 
   return {
-    totalExpenses: cents(expenses),
-    totalIncome: cents(income),
-    netCashFlow: cents(income - expenses),
-    investmentsNet: cents(invested),
+    totalExpenses: toCents(expenses),
+    totalIncome: toCents(income),
+    netCashFlow: toCents(income - expenses),
+    investmentsNet: toCents(invested),
     alerts,
   };
 }

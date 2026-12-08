@@ -302,4 +302,21 @@ describe('spendingForPeriod (A9 → implementação em A10)', () => {
       expect(b).toEqual(a);
     });
   });
+
+  describe('validação de entrada (QA #142)', () => {
+    it('transação com date malformada ou inexistente lança erro claro', () => {
+      for (const date of ['2026-10-5', '2026-02-30', 'abc']) {
+        expect(() => spendingForPeriod([item('expense', -100, date)], OCT)).toThrow(RangeError);
+      }
+    });
+    it('total acima do limite seguro lança em vez de devolver valor errado', () => {
+      const max = Number.MAX_SAFE_INTEGER;
+      expect(() =>
+        spendingForPeriod(
+          [item('income', max, '2026-10-02'), item('income', 1, '2026-10-03')],
+          OCT,
+        ),
+      ).toThrow(RangeError);
+    });
+  });
 });
