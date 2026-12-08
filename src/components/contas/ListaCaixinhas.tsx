@@ -1,4 +1,5 @@
 import type { CaixinhaVM } from '../../contrato';
+import { EstadoVazio } from '../ui/EstadoVazio';
 
 export function ListaCaixinhas({ caixinhas }: { caixinhas: CaixinhaVM[] }) {
   return (
@@ -11,7 +12,11 @@ export function ListaCaixinhas({ caixinhas }: { caixinhas: CaixinhaVM[] }) {
       </p>
 
       {caixinhas.length === 0 ? (
-        <p className="mt-3 text-texto-suave">Nenhuma caixinha cadastrada.</p>
+        <EstadoVazio
+          className="mt-4"
+          titulo="Nenhuma caixinha cadastrada."
+          descricao="As caixinhas aparecem aqui quando o banco enviar os investimentos."
+        />
       ) : (
         <ul className="mt-2 list-none p-0">
           {caixinhas.map((caixinha) => (

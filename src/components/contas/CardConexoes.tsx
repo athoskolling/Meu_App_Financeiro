@@ -1,3 +1,4 @@
+import { EstadoVazio } from '../ui/EstadoVazio';
 import type { ConexaoBancoVM } from '../../contrato';
 
 interface CardConexoesProps {
@@ -18,9 +19,11 @@ export function CardConexoes({ resumoConexoes, conexoes, notaConexoes }: CardCon
       <p className="mt-1 text-[14px] text-texto-suave">{resumoConexoes}</p>
 
       {conexoes.length === 0 ? (
-        <p className="mt-3 border-t border-borda pt-3 text-[14px] text-texto-suave">
-          Nenhuma conexão configurada.
-        </p>
+        <EstadoVazio
+          className="mt-3"
+          titulo="Nenhuma conexão configurada."
+          descricao="Quando você conectar um banco, ele aparece aqui."
+        />
       ) : (
         <ul className="mt-3 list-none p-0">
           {conexoes.map((conexao) => (

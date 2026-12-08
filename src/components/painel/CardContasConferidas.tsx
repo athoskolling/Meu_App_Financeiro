@@ -1,5 +1,6 @@
 import Link from 'next/link';
 import type { ContaConferidaVM, PendenciaPainelVM } from '../../contrato';
+import { EstadoVazio } from '../ui/EstadoVazio';
 import { SeloConferencia } from '../ui/SeloConferencia';
 
 interface CardContasConferidasProps {
@@ -19,9 +20,11 @@ export function CardContasConferidas({ contasConferidas, pendencias }: CardConta
       </p>
 
       {contasConferidas.length === 0 ? (
-        <p className="mt-4 border-t border-borda pt-4 text-[14px] text-texto-suave">
-          Nenhuma conta cadastrada.
-        </p>
+        <EstadoVazio
+          titulo="Nenhuma conta cadastrada."
+          descricao="Cadastre uma conta para conferir o saldo com o banco."
+          acao={{ href: '/contas', rotulo: 'Ver contas' }}
+        />
       ) : (
         <ul className="mt-4 list-none p-0">
           {contasConferidas.map((conta) => (
