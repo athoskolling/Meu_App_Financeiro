@@ -69,6 +69,7 @@ export async function proxy(request: NextRequest): Promise<NextResponse> {
 }
 
 export const config = {
-  // Fora do proxy: só os estáticos do Next e o favicon. Caminho com extensão NÃO escapa da guarda.
-  matcher: ['/((?!_next/static|_next/image|favicon\\.ico).*)'],
+  // Fora do proxy: só os estáticos do Next e o favicon, pelo caminho exato ou segmento inteiro
+  // (`/favicon.icoX` e `/_next/staticX` NÃO escapam). Caminho com extensão também não escapa.
+  matcher: ['/((?!(?:_next/static|_next/image|favicon\\.ico)(?:/|$)).*)'],
 };
