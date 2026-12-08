@@ -85,8 +85,27 @@ describe('limites das branches (ADR-0025 e ADR-0031)', () => {
   it('o código da branch precisa ser o código de uma issue da própria parte', () => {
     expect(verificarLimites('parte-a/B3', ['src/domain/a.ts']).ok).toBe(false);
     expect(verificarLimites('parte-b/A3', ['src/components/a.tsx']).ok).toBe(false);
-    expect(verificarLimites('parte-a/A3-schema', ['src/domain/a.ts']).ok).toBe(false);
+    expect(verificarLimites('parte-a/A3-', ['src/domain/a.ts']).ok).toBe(false);
+    expect(verificarLimites('parte-a/A3-Modelo', ['src/domain/a.ts']).ok).toBe(false);
+    expect(verificarLimites('parte-a/A-gemini', ['src/domain/a.ts']).ok).toBe(false);
     expect(verificarLimites('parte-a/T2.6', ['src/domain/a.ts']).ok).toBe(false);
+  });
+
+  it('aceita o sufixo do modelo (ADR-0036) e continua aceitando o padrão antigo', () => {
+    expect(verificarLimites('parte-a/A3', ['src/domain/a.ts']).ok).toBe(true);
+    expect(verificarLimites('parte-a/A3-gemini-4-neon-xhigh', ['src/domain/a.ts']).ok).toBe(true);
+    expect(verificarLimites('parte-b/B7-opencode-big-pickle', ['src/components/a.tsx']).ok).toBe(
+      true,
+    );
+    expect(verificarLimites('parte-b/B7', ['src/components/a.tsx']).ok).toBe(true);
+    // o sufixo não afrouxa a área da parte
+    expect(verificarLimites('parte-a/A3-gemini-4-neon-xhigh', ['src/components/a.tsx']).ok).toBe(
+      false,
+    );
+    expect(verificarLimites('integracao/V1', ['README.md']).ok).toBe(true);
+    expect(verificarLimites('integracao/V1-gemini-4-neon', ['README.md']).ok).toBe(true);
+    expect(verificarLimites('integracao/V1-gemini', ['src/contrato/fonte.ts']).ok).toBe(false);
+    expect(verificarLimites('integracao/V1-', ['README.md']).ok).toBe(false);
   });
 
   it('integracao/V{n} mexe em qualquer arquivo, menos no contrato', () => {

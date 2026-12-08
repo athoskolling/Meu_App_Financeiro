@@ -1,10 +1,12 @@
-import { mkdirSync, mkdtempSync, rmSync } from 'node:fs';
+import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
 import {
+  fontes,
   formatarClaude,
   formatarGemini,
+  formatarOpencode,
   pastasDoClaude,
   resumoDeEntrada,
 } from '../../tools/ponte/acompanhar';
@@ -110,5 +112,58 @@ describe('resumoDeEntrada', () => {
     expect(resumoDeEntrada({ command: 'ls', description: 'Lista' })).toBe('Lista');
     expect(resumoDeEntrada({ prompt: 'a'.repeat(300) })).toHaveLength(120);
     expect(resumoDeEntrada(null)).toBe('');
+  });
+});
+
+describe('acompanhar: opencode (JSONL do opencode run --format json)', () => {
+  it('mostra texto, ferramenta, erro e fim de passo com custo e tokens', () => {
+    expect(
+      formatarOpencode({
+        type: 'text',
+        sessionID: 's1',
+        part: { type: 'text', text: 'Vou rodar os testes.' },
+      }),
+    ).toEqual(['💬 Vou rodar os testes.']);
+    expect(
+      formatarOpencode({
+        type: 'tool_use',
+        part: { tool: 'shell', state: { status: 'completed', input: { command: 'pnpm lint' } } },
+      }),
+    ).toEqual(['▶ shell: pnpm lint']);
+    expect(
+      formatarOpencode({
+        type: 'tool_use',
+        part: { tool: 'shell', state: { status: 'error', error: 'Permission denied: shell' } },
+      }),
+    ).toEqual(['✖ shell: Permission denied: shell']);
+    expect(
+      formatarOpencode({
+        type: 'step_finish',
+        part: { cost: 0.02, tokens: { input: 100, output: 20, reasoning: 0 } },
+      }),
+    ).toEqual(['■ passo terminou (120 tokens, custo 0.02)']);
+    expect(formatarOpencode({ type: 'step_start' })).toEqual([]);
+  });
+
+  it('separa as tarefas do opencode das da Gemini pela pasta da ponte', () => {
+    const dir = mkdtempSync(join(tmpdir(), 'acompanhar-ponte-'));
+    try {
+      for (const [id, tarefa] of [
+        ['B7-x-1', { executor: 'opencode' }],
+        ['B11-1', {}],
+      ] as const) {
+        mkdirSync(join(dir, 'tarefas', id), { recursive: true });
+        writeFileSync(join(dir, 'tarefas', id, 'tarefa.json'), JSON.stringify(tarefa));
+        writeFileSync(join(dir, 'tarefas', id, 'saida.jsonl'), '');
+      }
+      const por = (so?: string) =>
+        fontes(so, '/repo', dir, join(dir, 'nada')).map((f) => `${f.equipe}:${f.rotulo}`);
+      expect(por().sort()).toEqual(['gemini:ponte B11-1', 'opencode:ponte B7-x-1']);
+      expect(por('opencode')).toEqual(['opencode:ponte B7-x-1']);
+      expect(por('gemini')).toEqual(['gemini:ponte B11-1']);
+      expect(por('claude')).toEqual([]);
+    } finally {
+      rmSync(dir, { recursive: true, force: true });
+    }
   });
 });

@@ -1,11 +1,12 @@
-// Ponte Claude → Gemini (ADR-0034): servidor MCP por stdio, sem dependências.
+// Ponte Claude → Gemini (ADR-0034) e → opencode / modelos aprovados (ADR-0036): servidor MCP por
+// stdio, sem dependências.
 // O cto do Claude delega uma issue; a ponte roda o gemini-cto sem tela (`agy --print`) numa
 // worktree só dela, e o Gemini devolve a tarefa feita, testada pelo QA e revisada pelo
 // gemini-revisor, num JSON com esquema fixo. Depois o revisor do Claude revisa de novo.
 // Tudo o que a ponte guarda fica fora do repositório (PONTE_DIR).
 
 import { execFileSync, spawn } from 'node:child_process';
-import { existsSync, mkdirSync, readFileSync, readdirSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync, readFileSync, readdirSync, rmSync, writeFileSync } from 'node:fs';
 import { homedir } from 'node:os';
 import { dirname, join, resolve } from 'node:path';
 import { createInterface } from 'node:readline';
@@ -20,6 +21,123 @@ export function permissoesAgy(pasta: string): { permissions: { allow: string[] }
   };
 }
 
+/** Um modelo aprovado pelo dono (ADR-0036). A lista fica em `tools/ponte/modelos.json`. */
+export interface Modelo {
+  id: string;
+  executor: 'agy' | 'opencode';
+  modelo: string;
+  papel: 'trabalho' | 'revisao';
+}
+
+const ARQUIVO_MODELOS = join(dirname(fileURLToPath(import.meta.url)), 'modelos.json');
+
+/** Confere o formato da lista de modelos; qualquer desvio é erro (a ponte não adivinha). */
+export function validarModelos(bruto: unknown): Modelo[] {
+  const erro = (m: string): never => {
+    throw new Error(`modelos.json inválido: ${m}`);
+  };
+  if (typeof bruto !== 'object' || bruto === null || Array.isArray(bruto))
+    erro('esperava um objeto');
+  const o = bruto as Record<string, unknown>;
+  if (Object.keys(o).join() !== 'modelos' || !Array.isArray(o.modelos)) {
+    return erro('esperava só a chave "modelos", com uma lista');
+  }
+  const vistos = new Set<string>();
+  return (o.modelos as unknown[]).map((e, i) => {
+    if (typeof e !== 'object' || e === null) return erro(`item ${i} não é objeto`);
+    const m = e as Record<string, unknown>;
+    if (Object.keys(m).sort().join() !== 'executor,id,modelo,papel') {
+      return erro(`item ${i} precisa ter exatamente id, executor, modelo e papel`);
+    }
+    if (typeof m.id !== 'string' || !/^[a-z0-9][a-z0-9._-]*$/.test(m.id)) erro(`item ${i}: id`);
+    if (vistos.has(m.id as string)) erro(`id repetido: ${String(m.id)}`);
+    vistos.add(m.id as string);
+    if (m.executor !== 'agy' && m.executor !== 'opencode') erro(`item ${i}: executor`);
+    if (typeof m.modelo !== 'string' || !/^[A-Za-z0-9][A-Za-z0-9._/:-]*$/.test(m.modelo)) {
+      erro(`item ${i}: modelo`);
+    }
+    if (m.papel !== 'trabalho' && m.papel !== 'revisao') erro(`item ${i}: papel`);
+    return m as unknown as Modelo;
+  });
+}
+
+export function lerModelos(caminho: string = ARQUIVO_MODELOS): Modelo[] {
+  return validarModelos(JSON.parse(readFileSync(caminho, 'utf8')));
+}
+
+/** `parte-b/B7-gemini-4-neon-xhigh`: modelo em minúsculas, `/` e `.` viram `-` (ADR-0036). */
+export function slugDoModelo(modelo: string): string {
+  return modelo
+    .toLowerCase()
+    .replace(/[/.]/g, '-')
+    .replace(/[^a-z0-9-]/g, '-');
+}
+
+const PREFIXOS: Record<string, string> = { A: 'parte-a', B: 'parte-b', V: 'integracao' };
+
+export function nomeDaBranch(codigo: string, modelo: string): string {
+  const prefixo = PREFIXOS[codigo.charAt(0)];
+  if (!prefixo) throw new ErroDaFerramenta('codigo precisa começar com A, B ou V');
+  return `${prefixo}/${codigo}-${slugDoModelo(modelo)}`;
+}
+
+/**
+ * Permissões do opencode (ADR-0036): negado por padrão, lista explícita. A ferramenta de terminal
+ * é `shell` no v2.4.6; a lista se repete em `bash` por compatibilidade. A ordem importa: a
+ * última regra que casa vence, então o `"*": "deny"` vem primeiro.
+ */
+export function permissoesOpencode(pasta: string, branch: string | undefined, leitura = false) {
+  const comandos = leitura
+    ? ['git status*', 'git diff*', 'git log*']
+    : [
+        'git status*',
+        'git diff*',
+        'git log*',
+        'git add*',
+        'git commit*',
+        `git push origin ${branch ?? ''}*`,
+        'git switch*',
+        'git fetch*',
+        'git merge origin/main*',
+        'pnpm install --frozen-lockfile*',
+        'pnpm typecheck*',
+        'pnpm lint*',
+        'pnpm test*',
+        'pnpm format:check*',
+        'pnpm build*',
+        'node tools/ci/limites.ts*',
+        'gh issue view*',
+        'gh issue comment*',
+      ];
+  const shell: Record<string, string> = { '*': 'deny' };
+  for (const c of comandos) shell[c] = 'allow';
+  return {
+    $schema: 'https://opencode.ai/config.json',
+    permission: {
+      '*': 'deny',
+      read: 'allow',
+      edit: leitura ? 'deny' : { '*': 'deny', [`${pasta}/**`]: 'allow' },
+      shell,
+      bash: { ...shell },
+    },
+  };
+}
+
+/** Argumentos do `opencode run`: sempre `--standalone` (o serviço em segundo plano ignora a
+ * configuração) e nunca `--auto` (aprovaria tudo). */
+export function argsOpencode(modelo: string, prompt: string, sessao?: string): string[] {
+  return [
+    'run',
+    '--standalone',
+    '--format',
+    'json',
+    '-m',
+    modelo,
+    ...(sessao ? ['--session', sessao] : []),
+    prompt,
+  ];
+}
+
 export interface Dependencias {
   dir: string;
   repo: string;
@@ -27,6 +145,10 @@ export interface Dependencias {
   agente: string;
   modelo: string;
   modo?: string;
+  /** Executável do opencode (padrão `opencode`). */
+  opencode?: string;
+  /** Lista fechada de modelos aprovados (ADR-0036); sem ela, nenhum modelo vale. */
+  modelos?: Modelo[];
   /** Pasta pronta para o Gemini trabalhar; sem ela, a ponte cria e mantém uma worktree. */
   worktreeFixa?: string;
   git: (args: string[], cwd: string) => string;
@@ -46,6 +168,14 @@ interface Tarefa {
   pedido: string;
   criadaEm: string;
   pid: number;
+  // Só nas tarefas da ADR-0036 (as `gemini_*` antigas não têm estes campos):
+  executor?: 'agy' | 'opencode';
+  modelo?: string;
+  modeloId?: string;
+  branch?: string;
+  worktree?: string;
+  tipo?: 'trabalho' | 'revisao';
+  comparacao?: 'comparar' | 'rapido';
 }
 
 type Situacao = 'em_andamento' | 'concluida' | 'falhou' | 'interrompida' | 'cancelada';
@@ -97,7 +227,20 @@ export const ESQUEMA_RESPOSTA = {
   ],
 } as const;
 
+export const ESQUEMA_REVISAO = {
+  type: 'object',
+  properties: {
+    veredito: { type: 'string', enum: ['APROVADO', 'ALTERACOES'] },
+    resumo: { type: 'string' },
+    achados: { type: 'array', items: { type: 'string' } },
+  },
+  required: ['veredito', 'resumo', 'achados'],
+} as const;
+
 const CODIGO = /^[ABVX]\d+$/;
+const CODIGO_PONTE = /^[ABV]\d+$/;
+const MAX_SIMULTANEAS = 3;
+const DIAS_DA_WORKTREE = 7;
 
 export const FERRAMENTAS = [
   {
@@ -162,9 +305,174 @@ export const FERRAMENTAS = [
       additionalProperties: false,
     },
   },
+  {
+    name: 'ponte_delegar',
+    description:
+      'Delega uma issue a um ou mais modelos aprovados (tools/ponte/modelos.json), cada um na própria worktree e ' +
+      'branch ({prefixo}/{codigo}-{modelo}). O modo é obrigatório: "rapido" (1 modelo) ou "comparar" (2 ou 3). ' +
+      'Pergunte ao dono antes. Até 3 tarefas ao mesmo tempo. Não abre PR nem faz merge.',
+    inputSchema: {
+      type: 'object',
+      properties: {
+        issue: { type: 'integer', minimum: 1 },
+        codigo: { type: 'string', pattern: CODIGO_PONTE.source, description: 'Ex.: B7, A3, V1' },
+        pedido: { type: 'string', minLength: 1 },
+        modo: { type: 'string', enum: ['comparar', 'rapido'] },
+        modelos: {
+          type: 'array',
+          items: { type: 'string' },
+          minItems: 1,
+          maxItems: 3,
+          description: 'Ids da lista aprovada, todos com papel "trabalho"',
+        },
+      },
+      required: ['issue', 'codigo', 'pedido', 'modo', 'modelos'],
+      additionalProperties: false,
+    },
+  },
+  {
+    name: 'ponte_estado',
+    description:
+      'Sem id: lista as tarefas da ponte. Com id: situação e, se terminou, a resposta do modelo (JSON).',
+    inputSchema: {
+      type: 'object',
+      properties: { id: { type: 'string' } },
+      additionalProperties: false,
+    },
+  },
+  {
+    name: 'ponte_responder',
+    description:
+      'Nova rodada na mesma conversa (sessão do opencode ou conversa do agy), na mesma worktree e branch: ' +
+      'use para mandar as ALTERAÇÕES do revisor.',
+    inputSchema: {
+      type: 'object',
+      properties: { id: { type: 'string' }, mensagem: { type: 'string', minLength: 1 } },
+      required: ['id', 'mensagem'],
+      additionalProperties: false,
+    },
+  },
+  {
+    name: 'ponte_cancelar',
+    description: 'Interrompe uma tarefa em andamento.',
+    inputSchema: {
+      type: 'object',
+      properties: { id: { type: 'string' } },
+      required: ['id'],
+      additionalProperties: false,
+    },
+  },
+  {
+    name: 'ponte_revisar',
+    description:
+      'Parecer de um modelo aprovado com papel "revisao" sobre uma branch. Só lê e devolve um JSON ' +
+      '(veredito, resumo, achados); não edita nem faz push. Nunca o mesmo modelo que fez a branch.',
+    inputSchema: {
+      type: 'object',
+      properties: {
+        codigo: { type: 'string', pattern: CODIGO_PONTE.source },
+        branch: { type: 'string', description: 'Ex.: parte-b/B7-gemini-4-neon-xhigh' },
+        modelo: { type: 'string', description: 'Id da lista aprovada, papel "revisao"' },
+      },
+      required: ['codigo', 'branch', 'modelo'],
+      additionalProperties: false,
+    },
+  },
+  {
+    name: 'ponte_escolher',
+    description:
+      'Fecha a comparação de um código: remove as worktrees dele e registra a vencedora. Não mexe no ' +
+      'remoto nem em PR (fechar as perdedoras e o merge são do cto).',
+    inputSchema: {
+      type: 'object',
+      properties: {
+        codigo: { type: 'string', pattern: CODIGO_PONTE.source },
+        vencedora: { type: 'string', description: 'Id do modelo, id da tarefa ou nome da branch' },
+      },
+      required: ['codigo', 'vencedora'],
+      additionalProperties: false,
+    },
+  },
 ] as const;
 
 class ErroDaFerramenta extends Error {}
+
+/** Eventos do `opencode run --format json` (JSONL): texto, sessão, custo e tokens. */
+export function lerEventosOpencode(texto: string) {
+  const r = {
+    sessao: undefined as string | undefined,
+    textos: [] as string[],
+    custo: 0,
+    tokens: 0,
+  };
+  for (const linha of texto.split('\n')) {
+    if (!linha.trim()) continue;
+    let o: Record<string, unknown>;
+    try {
+      o = JSON.parse(linha) as Record<string, unknown>;
+    } catch {
+      continue; // linha incompleta ou texto solto
+    }
+    const parte = (typeof o.part === 'object' && o.part !== null ? o.part : o) as Record<
+      string,
+      unknown
+    >;
+    const sessao = o.sessionID ?? parte.sessionID;
+    if (typeof sessao === 'string') r.sessao = sessao;
+    if (o.type === 'text' && typeof parte.text === 'string') r.textos.push(parte.text);
+    if (o.type === 'step_finish') {
+      const custo = parte.cost ?? o.cost;
+      if (typeof custo === 'number') r.custo += custo;
+      const t = (parte.tokens ?? o.tokens) as Record<string, unknown> | undefined;
+      if (t && typeof t === 'object') {
+        const n = (k: string) => (typeof t[k] === 'number' ? t[k] : 0);
+        r.tokens +=
+          typeof t.total === 'number' ? t.total : n('input') + n('output') + n('reasoning');
+      }
+    }
+  }
+  return r;
+}
+
+/** O modelo devolve o JSON do esquema no texto: tenta o último texto, o texto todo, cerca ``` e {…}. */
+export function extrairJson(textos: string[]): Record<string, unknown> | null {
+  const candidatos = [textos[textos.length - 1] ?? '', textos.join('\n')];
+  for (const c of candidatos) {
+    const limpo = c.trim();
+    const tentativas = [limpo];
+    const cerca = /```(?:json)?\s*([\s\S]*?)```/.exec(limpo);
+    if (cerca?.[1]) tentativas.push(cerca[1].trim());
+    const i = limpo.indexOf('{');
+    const j = limpo.lastIndexOf('}');
+    if (i >= 0 && j > i) tentativas.push(limpo.slice(i, j + 1));
+    for (const t of tentativas) {
+      try {
+        const o = JSON.parse(t) as unknown;
+        if (typeof o === 'object' && o !== null && !Array.isArray(o)) {
+          return o as Record<string, unknown>;
+        }
+      } catch {
+        /* próxima tentativa */
+      }
+    }
+  }
+  return null;
+}
+
+/** O opencode não tem `--json-schema`: a ponte confere o JSON do esquema na leitura. */
+export function respostaValida(tipo: 'trabalho' | 'revisao', o: Record<string, unknown>): boolean {
+  if (tipo === 'revisao') {
+    return (
+      (o.veredito === 'APROVADO' || o.veredito === 'ALTERACOES') &&
+      typeof o.resumo === 'string' &&
+      Array.isArray(o.achados)
+    );
+  }
+  return (
+    ESQUEMA_RESPOSTA.required.every((k) => o[k] !== undefined) &&
+    ['pronto', 'bloqueado', 'falhou'].includes(String(o.situacao))
+  );
+}
 
 function pedidoInicial(t: Tarefa, pasta: string): string {
   return `Você é o gemini-cto do projeto Meu Financeiro, chamado pela ponte do Claude (ADR-0034). Quem pede é o cto da equipe Claude.
@@ -190,7 +498,39 @@ function pedidoDeRodada(t: Tarefa): string {
 
 ${t.pedido}
 
-Corrija na mesma branch, rode de novo o gemini-qa e o gemini-revisor, comente na issue e faça push. Mesmas regras da primeira rodada: sem PR, sem merge, pare com "bloqueado" se sair da área da issue. No fim, responda só com o JSON do esquema.`;
+Corrija na mesma branch, rode de novo o gemini-qa e o gemini-revisor, comente na issue e faça push. Mesmas regras da primeira rodada: sem PR, sem merge, pare com "bloqueado" se sair da área da issue. No fim, responda só com o JSON do esquema.${
+    t.executor === 'opencode' ? `\n\nEsquema:\n${JSON.stringify(ESQUEMA_RESPOSTA)}` : ''
+  }`;
+}
+
+function pedidoParaModelo(t: Tarefa, pasta: string): string {
+  const agy = t.executor === 'agy';
+  return `Você é o executor ${t.modelo} do projeto Meu Financeiro, chamado pela ponte do Claude (ADR-0036). Quem pede é o cto da equipe Claude.
+
+Tarefa: issue #${t.issue} (${t.codigo}).
+
+Pedido do cto do Claude:
+${t.pedido}
+
+Como trabalhar:
+1. Leia CLAUDE.md, docs/ESTADO.md e a issue inteira, com os comentários (gh issue view ${t.issue} --comments).
+2. Você está numa worktree só sua (${pasta}), já na branch ${t.branch}, criada de origin/main (ADR-0031). Não troque de branch. Se faltar node_modules, rode pnpm install --frozen-lockfile.
+3. ${agy ? 'Rode a cadeia da equipe Gemini: dev → gemini-qa → gemini-revisor.' : 'Faça a tarefa e rode você mesmo pnpm typecheck, pnpm lint, pnpm test, pnpm format:check e node tools/ci/limites.ts.'} Commits pequenos, e push com git push origin ${t.branch}.
+4. Não abra PR e não faça merge. Comente o relatório na issue (gh issue comment ${t.issue}).
+5. Você só pode rodar os comandos liberados pela ponte. Se algo for negado, não tente contornar: conte em pendencias.
+6. Pare e responda com situacao "bloqueado" se precisar mudar contrato, regra financeira, dependência ou algo fora da área da issue, ou se falhar 2 vezes no mesmo ponto. Ponha as dúvidas em perguntas_para_o_claude.
+${agy ? '' : '7. Em revisao_gemini, ponha a sua autorrevisão (ou "nao_rodou").\n'}
+No fim, responda só com um JSON que siga este esquema:
+${JSON.stringify(ESQUEMA_RESPOSTA)}`;
+}
+
+function pedidoDeRevisao(t: Tarefa, diff: string): string {
+  return `Você é revisor do projeto Meu Financeiro, chamado pela ponte do Claude (ADR-0036). Revise a branch ${t.branch} (${t.codigo}).
+
+A worktree em que você está já é essa branch. O diff contra origin/main está em ${diff}. Só leia: não edite arquivo, não faça commit nem push. Confira o CLAUDE.md, a issue do ${t.codigo} e a área da parte (tools/ci/limites.ts).
+
+No fim, responda só com um JSON que siga este esquema:
+${JSON.stringify(ESQUEMA_REVISAO)}`;
 }
 
 function carimbo(d: Date): string {
@@ -218,14 +558,18 @@ export function criarPonte(dep: Dependencias) {
       .sort((a, b) => a.criadaEm.localeCompare(b.criadaEm));
   }
 
-  /** Resultado final do agy: o evento `result` do stream (ou o JSON único do formato `json`). */
-  function saida(id: string): Record<string, unknown> | null {
-    let texto: string;
+  function lerSaida(id: string, nome: string): string | null {
     try {
-      texto = readFileSync(arquivo(id, 'saida.jsonl'), 'utf8');
+      return readFileSync(arquivo(id, nome), 'utf8');
     } catch {
       return null;
     }
+  }
+
+  /** Resultado final do agy: o evento `result` do stream (ou o JSON único do formato `json`). */
+  function saida(id: string): Record<string, unknown> | null {
+    const texto = lerSaida(id, 'saida.jsonl');
+    if (texto === null) return null;
     const linhas = texto.split('\n').filter((l) => l.trim());
     for (let i = linhas.length - 1; i >= 0; i--) {
       try {
@@ -241,14 +585,52 @@ export function criarPonte(dep: Dependencias) {
     return null;
   }
 
+  interface Leitura {
+    resposta?: unknown;
+    conversa?: string;
+    duracao?: number;
+    status?: string;
+    texto?: string;
+    custo?: number;
+    tokens?: number;
+  }
+
+  /** O que a tarefa devolveu, qualquer que seja o executor. */
+  function leitura(t: Tarefa): Leitura {
+    if (t.executor === 'opencode') {
+      const ev = lerEventosOpencode(lerSaida(t.id, 'saida.jsonl') ?? '');
+      const json = extrairJson(ev.textos);
+      return {
+        resposta: json && respostaValida(t.tipo ?? 'trabalho', json) ? json : undefined,
+        conversa: ev.sessao,
+        texto: ev.textos.join('\n') || undefined,
+        custo: ev.custo,
+        tokens: ev.tokens,
+      };
+    }
+    const s = saida(t.id);
+    const so = s?.structured_output;
+    const ok =
+      t.tipo !== 'revisao' ||
+      (typeof so === 'object' &&
+        so !== null &&
+        respostaValida('revisao', so as Record<string, unknown>));
+    return {
+      resposta: ok ? so : undefined,
+      conversa: typeof s?.conversation_id === 'string' ? s.conversation_id : undefined,
+      duracao: typeof s?.duration_seconds === 'number' ? s.duration_seconds : undefined,
+      status: typeof s?.status === 'string' ? s.status : undefined,
+      texto: typeof s?.response === 'string' ? s.response : undefined,
+    };
+  }
+
   function situacao(t: Tarefa): Situacao {
     if (existsSync(arquivo(t.id, 'cancelada'))) return 'cancelada';
     if (existsSync(arquivo(t.id, 'codigo'))) {
       const codigo = readFileSync(arquivo(t.id, 'codigo'), 'utf8').trim();
-      const s = saida(t.id);
-      return codigo === '0' && s?.status === 'SUCCESS' && s.structured_output
-        ? 'concluida'
-        : 'falhou';
+      const l = leitura(t);
+      if (t.executor === 'opencode') return codigo === '0' && l.resposta ? 'concluida' : 'falhou';
+      return codigo === '0' && l.status === 'SUCCESS' && l.resposta ? 'concluida' : 'falhou';
     }
     return dep.vivo(t.pid) ? 'em_andamento' : 'interrompida';
   }
@@ -257,6 +639,55 @@ export function criarPonte(dep: Dependencias) {
     const ativa = todas().find((t) => situacao(t) === 'em_andamento');
     if (ativa)
       throw new ErroDaFerramenta(`já há uma tarefa em andamento: ${ativa.id}. Uma por vez.`);
+  }
+
+  function exigirVagas(n: number): void {
+    const rodando = todas().filter((t) => situacao(t) === 'em_andamento').length;
+    if (rodando + n > MAX_SIMULTANEAS) {
+      throw new ErroDaFerramenta(
+        `limite de ${MAX_SIMULTANEAS} tarefas ao mesmo tempo: há ${rodando} em andamento e você pediu ${n}`,
+      );
+    }
+  }
+
+  const raizWorktrees = join(dep.dir, 'worktrees');
+
+  function removerWorktree(pasta: string): void {
+    if (!pasta.startsWith(`${raizWorktrees}/`)) return; // só mexe no que a ponte criou
+    try {
+      dep.git(['worktree', 'remove', '--force', pasta], dep.repo);
+    } catch {
+      rmSync(pasta, { recursive: true, force: true });
+      try {
+        dep.git(['worktree', 'prune'], dep.repo);
+      } catch {
+        /* sem prune, o git limpa depois */
+      }
+    }
+    for (const t of todas()) {
+      if (t.worktree === pasta) writeFileSync(arquivo(t.id, 'worktree-removida'), '');
+    }
+  }
+
+  /** Remove, sem perguntar, as worktrees paradas há mais de 7 dias (ADR-0036). */
+  function limparAntigas(): string[] {
+    const limite = dep.agora().getTime() - DIAS_DA_WORKTREE * 86_400_000;
+    const pastas = new Map<string, { ultima: number; ativa: boolean }>();
+    for (const t of todas()) {
+      if (!t.worktree || existsSync(arquivo(t.id, 'worktree-removida'))) continue;
+      const p = pastas.get(t.worktree) ?? { ultima: 0, ativa: false };
+      p.ultima = Math.max(p.ultima, Date.parse(t.criadaEm));
+      p.ativa ||= situacao(t) === 'em_andamento';
+      pastas.set(t.worktree, p);
+    }
+    const removidas: string[] = [];
+    for (const [pasta, p] of pastas) {
+      if (!p.ativa && p.ultima < limite) {
+        removerWorktree(pasta);
+        removidas.push(pasta);
+      }
+    }
+    return removidas;
   }
 
   function prepararPasta(): void {
@@ -278,27 +709,55 @@ export function criarPonte(dep: Dependencias) {
 
   function rodar(t: Omit<Tarefa, 'pid'>, prompt: string): Tarefa {
     mkdirSync(join(pastaTarefas, t.id), { recursive: true });
-    const esquema = arquivo(t.id, 'esquema.json');
-    writeFileSync(esquema, JSON.stringify(ESQUEMA_RESPOSTA, null, 2));
-    const args = [
-      '--print',
-      prompt,
-      '--agent',
-      dep.agente,
-      '--model',
-      dep.modelo,
-      '--output-format',
-      'stream-json', // cada passo vira uma linha: é o que `pnpm acompanhar` mostra ao vivo
-      '--json-schema',
-      esquema,
-      // Sem tela, o agy nega sozinho o que precisaria de aprovação, e o sandbox dele isola a
-      // worktree: o git não alcança o .git do repositório e o gh fica sem login. Liberamos só
-      // leitura e terminal, e só nesta sessão (nada é gravado nas configurações do agy).
-      '--settings',
-      JSON.stringify(permissoesAgy(pastaTrabalho)),
-      ...(t.conversa ? ['--conversation', t.conversa] : []),
-      ...(dep.modo ? ['--mode', dep.modo] : []),
-    ];
+    const pasta = t.worktree ?? pastaTrabalho;
+    let comando = dep.agy;
+    let args: string[];
+    let env: Record<string, string> = {};
+    if (t.executor === 'opencode') {
+      // A ponte recusa a tarefa se não conseguir gerar o arquivo de permissões (ADR-0036).
+      const cfg = arquivo(t.id, 'opencode.json');
+      try {
+        writeFileSync(
+          cfg,
+          JSON.stringify(permissoesOpencode(pasta, t.branch, t.tipo === 'revisao'), null, 2),
+        );
+      } catch {
+        throw new ErroDaFerramenta(
+          'não consegui gerar o arquivo de permissões do opencode; a tarefa foi recusada',
+        );
+      }
+      comando = dep.opencode ?? 'opencode';
+      args = argsOpencode(t.modelo ?? '', prompt, t.conversa);
+      env = { OPENCODE_CONFIG: cfg };
+    } else {
+      const esquema = arquivo(t.id, 'esquema.json');
+      writeFileSync(
+        esquema,
+        JSON.stringify(t.tipo === 'revisao' ? ESQUEMA_REVISAO : ESQUEMA_RESPOSTA, null, 2),
+      );
+      const permissoes =
+        t.tipo === 'revisao'
+          ? { permissions: { allow: ['read_file', `read_file(${join(pasta, '.git')})`] } }
+          : permissoesAgy(pasta);
+      args = [
+        '--print',
+        prompt,
+        ...(t.tipo === 'revisao' ? [] : ['--agent', dep.agente]),
+        '--model',
+        t.modelo ?? dep.modelo,
+        '--output-format',
+        'stream-json', // cada passo vira uma linha: é o que `pnpm acompanhar` mostra ao vivo
+        '--json-schema',
+        esquema,
+        // Sem tela, o agy nega sozinho o que precisaria de aprovação, e o sandbox dele isola a
+        // worktree: o git não alcança o .git do repositório e o gh fica sem login. Liberamos só
+        // leitura e terminal, e só nesta sessão (nada é gravado nas configurações do agy).
+        '--settings',
+        JSON.stringify(permissoes),
+        ...(t.conversa ? ['--conversation', t.conversa] : []),
+        ...(dep.modo ? ['--mode', dep.modo] : []),
+      ];
+    }
     // O sh guarda a saída e o código de saída em arquivos: a tarefa sobrevive ao fim da ponte.
     const pid = dep.iniciar(
       'sh',
@@ -306,11 +765,12 @@ export function criarPonte(dep: Dependencias) {
         '-c',
         '"$@" > "$PONTE_SAIDA" 2> "$PONTE_ERROS"; echo $? > "$PONTE_CODIGO"',
         'ponte',
-        dep.agy,
+        comando,
         ...args,
       ],
-      pastaTrabalho,
+      pasta,
       {
+        ...env,
         PONTE_SAIDA: arquivo(t.id, 'saida.jsonl'),
         PONTE_ERROS: arquivo(t.id, 'erros.log'),
         PONTE_CODIGO: arquivo(t.id, 'codigo'),
@@ -329,35 +789,128 @@ export function criarPonte(dep: Dependencias) {
       rodada: t.rodada,
       situacao: situacao(t),
       criadaEm: t.criadaEm,
+      ...(t.executor
+        ? {
+            executor: t.executor,
+            tipo: t.tipo ?? 'trabalho',
+            modelo: t.modeloId ?? t.modelo,
+            branch: t.branch,
+          }
+        : {}),
     };
   }
 
   function detalhe(t: Tarefa) {
-    const s = saida(t.id);
-    const base = { ...resumo(t), conversa: s?.conversation_id ?? t.conversa ?? null };
+    const l = leitura(t);
+    const base = { ...resumo(t), conversa: l.conversa ?? t.conversa ?? null };
     const sit = base.situacao;
+    const extra = t.executor
+      ? { worktree: t.worktree, custo: l.custo ?? null, tokens: l.tokens ?? null }
+      : {};
     if (sit === 'concluida') {
       return {
         ...base,
-        duracao_segundos: s?.duration_seconds ?? null,
-        resposta: s?.structured_output,
+        ...extra,
+        duracao_segundos: l.duracao ?? null,
+        resposta: l.resposta,
       };
     }
     if (sit === 'falhou' || sit === 'interrompida') {
-      let erros = '';
-      try {
-        erros = readFileSync(arquivo(t.id, 'erros.log'), 'utf8').split('\n').slice(-20).join('\n');
-      } catch {
-        /* sem log */
-      }
       return {
         ...base,
-        status_agy: s?.status ?? null,
-        resposta_texto: s?.response ?? null,
-        fim_do_log: erros,
+        ...extra,
+        status_agy: l.status ?? null,
+        resposta_texto: l.texto ?? null,
+        fim_do_log: (lerSaida(t.id, 'erros.log') ?? '').split('\n').slice(-20).join('\n'),
       };
     }
     return base;
+  }
+
+  function achar(id: unknown, papel: Modelo['papel']): Modelo {
+    if (typeof id !== 'string') throw new ErroDaFerramenta('modelos precisa ser uma lista de ids');
+    const m = (dep.modelos ?? []).find((x) => x.id === id);
+    if (!m) {
+      throw new ErroDaFerramenta(
+        `modelo "${id}" não está na lista aprovada (tools/ponte/modelos.json); só o dono acrescenta modelos`,
+      );
+    }
+    if (m.papel !== papel) {
+      throw new ErroDaFerramenta(
+        `modelo "${id}" tem papel "${m.papel}", e aqui precisa de "${papel}"`,
+      );
+    }
+    return m;
+  }
+
+  function responder(a: Record<string, unknown>) {
+    if (typeof a.id !== 'string' || typeof a.mensagem !== 'string' || !a.mensagem.trim()) {
+      throw new ErroDaFerramenta('id e mensagem são obrigatórios');
+    }
+    const anterior = ler(a.id);
+    if (anterior.tipo === 'revisao') {
+      throw new ErroDaFerramenta('parecer não tem rodada: peça outro com ponte_revisar');
+    }
+    if (anterior.worktree && existsSync(arquivo(anterior.id, 'worktree-removida'))) {
+      throw new ErroDaFerramenta(`a worktree da tarefa ${anterior.id} já foi removida`);
+    }
+    const sit = situacao(anterior);
+    if (sit === 'em_andamento')
+      throw new ErroDaFerramenta(`a tarefa ${anterior.id} ainda está em andamento`);
+    const conversa = leitura(anterior).conversa ?? anterior.conversa;
+    if (typeof conversa !== 'string') {
+      throw new ErroDaFerramenta(
+        `a tarefa ${anterior.id} não tem conversa do Gemini para continuar`,
+      );
+    }
+    if (anterior.executor) exigirVagas(1);
+    else exigirNenhumaEmAndamento();
+    const raiz = anterior.pai ?? anterior.id;
+    const rodada = anterior.rodada + 1;
+    const t = {
+      id: `${raiz}-r${rodada}`,
+      issue: anterior.issue,
+      codigo: anterior.codigo,
+      rodada,
+      pai: raiz,
+      conversa,
+      pedido: a.mensagem,
+      criadaEm: dep.agora().toISOString(),
+      ...(anterior.executor
+        ? {
+            executor: anterior.executor,
+            modelo: anterior.modelo,
+            modeloId: anterior.modeloId,
+            branch: anterior.branch,
+            worktree: anterior.worktree,
+            tipo: anterior.tipo,
+            comparacao: anterior.comparacao,
+          }
+        : {}),
+    };
+    if (existsSync(arquivo(t.id, 'tarefa.json'))) {
+      throw new ErroDaFerramenta(
+        `a rodada ${rodada} já existe (${t.id}); responda à rodada mais recente`,
+      );
+    }
+    const criada = rodar(t, pedidoDeRodada({ ...t, pid: 0 }));
+    return { ...resumo(criada), aviso: 'Rodando em segundo plano. Consulte com gemini_estado.' };
+  }
+
+  function estado(a: Record<string, unknown>) {
+    if (a.id === undefined) return { tarefas: todas().map(resumo) };
+    if (typeof a.id !== 'string') throw new ErroDaFerramenta('id inválido');
+    return detalhe(ler(a.id));
+  }
+
+  function cancelar(a: Record<string, unknown>) {
+    if (typeof a.id !== 'string') throw new ErroDaFerramenta('id é obrigatório');
+    const t = ler(a.id);
+    if (situacao(t) !== 'em_andamento')
+      throw new ErroDaFerramenta(`a tarefa ${t.id} não está em andamento`);
+    dep.matar(t.pid);
+    writeFileSync(arquivo(t.id, 'cancelada'), dep.agora().toISOString());
+    return resumo(t);
   }
 
   const ferramentas: Record<string, (a: Record<string, unknown>) => unknown> = {
@@ -387,56 +940,196 @@ export function criarPonte(dep: Dependencias) {
       return { ...resumo(criada), aviso: 'Rodando em segundo plano. Consulte com gemini_estado.' };
     },
 
-    gemini_estado(a) {
-      if (a.id === undefined) return { tarefas: todas().map(resumo) };
-      if (typeof a.id !== 'string') throw new ErroDaFerramenta('id inválido');
-      return detalhe(ler(a.id));
-    },
+    gemini_estado: estado,
+    gemini_responder: responder,
+    gemini_cancelar: cancelar,
+    ponte_estado: estado,
+    ponte_responder: responder,
+    ponte_cancelar: cancelar,
 
-    gemini_responder(a) {
-      if (typeof a.id !== 'string' || typeof a.mensagem !== 'string' || !a.mensagem.trim()) {
-        throw new ErroDaFerramenta('id e mensagem são obrigatórios');
+    ponte_delegar(a) {
+      const { issue, codigo, pedido, modo, modelos } = a;
+      if (typeof issue !== 'number' || !Number.isInteger(issue) || issue < 1) {
+        throw new ErroDaFerramenta('issue precisa ser um número inteiro positivo');
       }
-      const anterior = ler(a.id);
-      const sit = situacao(anterior);
-      if (sit === 'em_andamento')
-        throw new ErroDaFerramenta(`a tarefa ${anterior.id} ainda está em andamento`);
-      const conversa = saida(anterior.id)?.conversation_id ?? anterior.conversa;
-      if (typeof conversa !== 'string') {
+      if (typeof codigo !== 'string' || !CODIGO_PONTE.test(codigo)) {
+        throw new ErroDaFerramenta('codigo precisa ser como B11, A15 ou V1');
+      }
+      if (typeof pedido !== 'string' || !pedido.trim()) throw new ErroDaFerramenta('pedido vazio');
+      if (modo !== 'comparar' && modo !== 'rapido') {
         throw new ErroDaFerramenta(
-          `a tarefa ${anterior.id} não tem conversa do Gemini para continuar`,
+          'informe o modo: "rapido" (1 modelo) ou "comparar" (2 ou 3 modelos). Sem modo a ponte não delega: pergunte ao dono.',
         );
       }
-      exigirNenhumaEmAndamento();
-      const raiz = anterior.pai ?? anterior.id;
-      const rodada = anterior.rodada + 1;
-      const t = {
-        id: `${raiz}-r${rodada}`,
-        issue: anterior.issue,
-        codigo: anterior.codigo,
-        rodada,
-        pai: raiz,
-        conversa,
-        pedido: a.mensagem,
-        criadaEm: dep.agora().toISOString(),
+      if (!Array.isArray(modelos) || new Set(modelos).size !== modelos.length) {
+        throw new ErroDaFerramenta('modelos precisa ser uma lista de ids, sem repetir');
+      }
+      if (modo === 'rapido' && modelos.length !== 1) {
+        throw new ErroDaFerramenta('o modo rapido usa exatamente 1 modelo');
+      }
+      if (modo === 'comparar' && (modelos.length < 2 || modelos.length > 3)) {
+        throw new ErroDaFerramenta('o modo comparar usa 2 ou 3 modelos');
+      }
+      const modoOk: 'comparar' | 'rapido' = modo;
+      const escolhidos = modelos.map((id) => achar(id, 'trabalho'));
+      const branches = escolhidos.map((m) => nomeDaBranch(codigo, m.modelo));
+      if (new Set(branches).size !== branches.length) {
+        throw new ErroDaFerramenta('dois modelos dariam o mesmo nome de branch');
+      }
+      const removidas = limparAntigas();
+      exigirVagas(escolhidos.length);
+
+      const agora = dep.agora();
+      const criadas: number[] = [];
+      const pastas = branches.map((b) => join(raizWorktrees, b.replace('/', '-')));
+      try {
+        mkdirSync(raizWorktrees, { recursive: true });
+        if (pastas.some((p) => existsSync(p))) {
+          throw new ErroDaFerramenta(
+            'já existe worktree desta issue e deste modelo; feche a anterior com ponte_escolher',
+          );
+        }
+        dep.git(['fetch', 'origin', 'main'], dep.repo);
+        pastas.forEach((pasta, i) => {
+          dep.git(['worktree', 'add', '-b', branches[i]!, pasta, 'origin/main'], dep.repo);
+          criadas.push(i);
+        });
+      } catch (e) {
+        for (const i of criadas) {
+          try {
+            dep.git(['worktree', 'remove', '--force', pastas[i]!], dep.repo);
+            dep.git(['branch', '-D', branches[i]!], dep.repo);
+          } catch {
+            /* melhor esforço */
+          }
+        }
+        throw e;
+      }
+
+      const iniciadas: Tarefa[] = [];
+      try {
+        escolhidos.forEach((m, i) => {
+          const t = {
+            id: `${codigo}-${slugDoModelo(m.modelo)}-${carimbo(agora)}`,
+            issue,
+            codigo,
+            rodada: 1,
+            pedido,
+            criadaEm: agora.toISOString(),
+            executor: m.executor,
+            modelo: m.modelo,
+            modeloId: m.id,
+            branch: branches[i]!,
+            worktree: pastas[i]!,
+            tipo: 'trabalho' as const,
+            comparacao: modoOk,
+          };
+          iniciadas.push(rodar(t, pedidoParaModelo({ ...t, pid: 0 }, pastas[i]!)));
+        });
+      } catch (e) {
+        for (const t of iniciadas) {
+          dep.matar(t.pid);
+          writeFileSync(arquivo(t.id, 'cancelada'), agora.toISOString());
+        }
+        throw e;
+      }
+      return {
+        modo: modoOk,
+        tarefas: iniciadas.map(resumo),
+        worktrees_antigas_removidas: removidas,
+        aviso: 'Rodando em segundo plano. Consulte com ponte_estado.',
       };
-      if (existsSync(arquivo(t.id, 'tarefa.json'))) {
-        throw new ErroDaFerramenta(
-          `a rodada ${rodada} já existe (${t.id}); responda à rodada mais recente`,
-        );
-      }
-      const criada = rodar(t, pedidoDeRodada({ ...t, pid: 0 }));
-      return { ...resumo(criada), aviso: 'Rodando em segundo plano. Consulte com gemini_estado.' };
     },
 
-    gemini_cancelar(a) {
-      if (typeof a.id !== 'string') throw new ErroDaFerramenta('id é obrigatório');
-      const t = ler(a.id);
-      if (situacao(t) !== 'em_andamento')
-        throw new ErroDaFerramenta(`a tarefa ${t.id} não está em andamento`);
-      dep.matar(t.pid);
-      writeFileSync(arquivo(t.id, 'cancelada'), dep.agora().toISOString());
-      return resumo(t);
+    ponte_revisar(a) {
+      const { codigo, branch, modelo } = a;
+      if (typeof codigo !== 'string' || !CODIGO_PONTE.test(codigo)) {
+        throw new ErroDaFerramenta('codigo precisa ser como B11, A15 ou V1');
+      }
+      const prefixo = PREFIXOS[codigo.charAt(0)];
+      if (
+        typeof branch !== 'string' ||
+        !branch.startsWith(`${prefixo}/${codigo}`) ||
+        !/^[a-z0-9-]+\/[A-Za-z0-9][A-Za-z0-9-]*$/.test(branch)
+      ) {
+        throw new ErroDaFerramenta(`branch precisa ser como ${prefixo}/${codigo}-{modelo}`);
+      }
+      const m = achar(modelo, 'revisao');
+      // Um modelo nunca revisa a própria branch: vale pelo registro da ponte e pelo nome.
+      const autora = todas().some(
+        (t) =>
+          t.branch === branch &&
+          (t.tipo ?? 'trabalho') === 'trabalho' &&
+          (t.modeloId === m.id || t.modelo === m.modelo),
+      );
+      if (autora || branch.endsWith(`-${slugDoModelo(m.modelo)}`)) {
+        throw new ErroDaFerramenta(
+          `o modelo "${m.id}" fez esta branch e não pode revisá-la; escolha outro revisor`,
+        );
+      }
+      limparAntigas();
+      exigirVagas(1);
+      const agora = dep.agora();
+      const slug = slugDoModelo(m.modelo);
+      const id = `R-${codigo}-${slug}-${carimbo(agora)}`;
+      const pasta = join(raizWorktrees, `rev-${codigo}-${slug}-${carimbo(agora)}`);
+      mkdirSync(raizWorktrees, { recursive: true });
+      dep.git(['fetch', 'origin', 'main', branch], dep.repo);
+      dep.git(['worktree', 'add', '--detach', pasta, `origin/${branch}`], dep.repo);
+      mkdirSync(join(pastaTarefas, id), { recursive: true });
+      const diff = arquivo(id, 'diff.patch');
+      writeFileSync(diff, dep.git(['diff', `origin/main...origin/${branch}`], dep.repo));
+      const t = {
+        id,
+        issue: 0,
+        codigo,
+        rodada: 1,
+        pedido: `Revisar ${branch}`,
+        criadaEm: agora.toISOString(),
+        executor: m.executor,
+        modelo: m.modelo,
+        modeloId: m.id,
+        branch,
+        worktree: pasta,
+        tipo: 'revisao' as const,
+      };
+      const criada = rodar(t, pedidoDeRevisao({ ...t, pid: 0 }, diff));
+      return { ...resumo(criada), aviso: 'Rodando em segundo plano. Consulte com ponte_estado.' };
+    },
+
+    ponte_escolher(a) {
+      const { codigo, vencedora } = a;
+      if (typeof codigo !== 'string' || !CODIGO_PONTE.test(codigo)) {
+        throw new ErroDaFerramenta('codigo precisa ser como B11, A15 ou V1');
+      }
+      if (typeof vencedora !== 'string' || !vencedora) {
+        throw new ErroDaFerramenta('informe a vencedora');
+      }
+      const doCodigo = todas().filter((t) => t.executor && t.codigo === codigo);
+      if (doCodigo.length === 0) {
+        throw new ErroDaFerramenta(`nenhuma tarefa da ponte para ${codigo}`);
+      }
+      const ativa = doCodigo.find((t) => situacao(t) === 'em_andamento');
+      if (ativa) throw new ErroDaFerramenta(`a tarefa ${ativa.id} ainda está em andamento`);
+      const trabalho = doCodigo.filter((t) => t.tipo !== 'revisao');
+      const branches = [...new Set(trabalho.map((t) => t.branch))];
+      const v = trabalho.find(
+        (t) => t.id === vencedora || t.modeloId === vencedora || t.branch === vencedora,
+      );
+      if (!v) {
+        throw new ErroDaFerramenta(
+          `"${vencedora}" não é uma das branches de ${codigo}: ${branches.join(', ')}`,
+        );
+      }
+      const pastas = [...new Set(doCodigo.map((t) => t.worktree).filter((p): p is string => !!p))];
+      for (const p of pastas) removerWorktree(p);
+      return {
+        vencedora: v.branch,
+        perdedoras: branches.filter((b) => b !== v.branch),
+        worktrees_removidas: pastas,
+        aviso:
+          'Só as worktrees locais foram removidas. Remoto e PRs ficam como estão: fechar os PRs das perdedoras e o merge são do cto.',
+      };
     },
   };
 
@@ -465,10 +1158,12 @@ export function criarPonte(dep: Dependencias) {
         return responder({
           protocolVersion: VERSOES.includes(pedida) ? pedida : VERSOES[0],
           capabilities: { tools: {} },
-          serverInfo: { name: 'ponte-gemini', version: '0.1.0' },
+          serverInfo: { name: 'ponte-gemini', version: '0.2.0' },
           instructions:
-            'Ponte Claude → Gemini (ADR-0034). Só o cto do Claude usa. Delegue com gemini_delegar, ' +
-            'acompanhe com gemini_estado e mande as ALTERAÇÕES da revisão do Claude com gemini_responder.',
+            'Ponte Claude → Gemini (ADR-0034) e modelos aprovados (ADR-0036). Só o cto do Claude usa. ' +
+            'Delegue com ponte_delegar (modo comparar ou rapido, escolhido pelo dono), acompanhe com ponte_estado, ' +
+            'mande as ALTERAÇÕES com ponte_responder, peça parecer com ponte_revisar e feche com ponte_escolher. ' +
+            'gemini_* continuam valendo.',
         });
       }
       case 'ping':
@@ -516,9 +1211,16 @@ function dependenciasReais(): Dependencias {
     agente: process.env.PONTE_AGENTE ?? 'gemini-cto',
     modelo: process.env.PONTE_MODELO ?? 'gemini-4-neon-xhigh',
     modo: process.env.PONTE_MODO || undefined,
+    opencode: process.env.PONTE_OPENCODE ?? 'opencode',
+    modelos: lerModelos(),
     worktreeFixa: process.env.PONTE_WORKTREE || undefined,
     git: (args, cwd) =>
-      execFileSync('git', args, { cwd, encoding: 'utf8', stdio: ['ignore', 'pipe', 'pipe'] }),
+      execFileSync('git', args, {
+        cwd,
+        encoding: 'utf8',
+        stdio: ['ignore', 'pipe', 'pipe'],
+        maxBuffer: 64 * 1024 * 1024,
+      }),
     iniciar: (comando, args, cwd, env) => {
       const filho = spawn(comando, args, {
         cwd,
