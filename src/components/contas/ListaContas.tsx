@@ -1,4 +1,5 @@
 import type { ContaResumoVM } from '../../contrato';
+import { EstadoVazio } from '../ui/EstadoVazio';
 import { SeloConferencia } from '../ui/SeloConferencia';
 
 export function ListaContas({ contas }: { contas: ContaResumoVM[] }) {
@@ -7,7 +8,11 @@ export function ListaContas({ contas }: { contas: ContaResumoVM[] }) {
       <h2 className="m-0 font-titulo text-[24px] font-semibold text-texto">Contas</h2>
 
       {contas.length === 0 ? (
-        <p className="mt-3 text-texto-suave">Nenhuma conta cadastrada.</p>
+        <EstadoVazio
+          className="mt-4"
+          titulo="Nenhuma conta cadastrada."
+          descricao="Quando uma conexão bancária for adicionada, as contas aparecem aqui."
+        />
       ) : (
         <ul className="mt-2 list-none p-0">
           {contas.map((conta) => (
