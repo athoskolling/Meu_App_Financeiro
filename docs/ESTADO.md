@@ -12,8 +12,8 @@ A **base está pronta** (núcleo de domínio e as 6 telas com dados fictícios).
 | Etapa | Estado |
 | --- | --- |
 | G0 Fundação | **fechado** (tag `v0.0`, 15/10/2026) |
-| Núcleo de domínio (Money, NormalizedTransaction, identidade e dedup) | **pronto na `main`**, falta o dono assinar (Gate Base, #131) |
-| 6 telas com prévia (Entrar, Painel, Transações, Contas, Enviar print, Revisar print) | **prontas na `main`**, com a paleta nova (B14); falta a aprovação visual do dono (Gate Base) |
+| Núcleo de domínio (Money, NormalizedTransaction, identidade e dedup) | **Gate Base fechado** em 08/12/2026 (tag `v0.2`) |
+| 6 telas com prévia (Entrar, Painel, Transações, Contas, Enviar print, Revisar print) | **aprovadas pelo dono** (Gate Base, `v0.2`) |
 | Qualidade do código na `main` | typecheck, lint e 1204 testes verdes; **o `pnpm build` falha** por um aviso de segurança do Next.js (resolvido na issue A1) |
 | Reorganização (ADR-0031) | **feita e mesclada** (X1 fechada em 02/12/2026) |
 | Divisão por equipe (Emenda 1 da ADR-0031) | rótulos `equipe:claude`, `equipe:gemini` e `equipe:dono` em todas as issues abertas; coluna "Equipe" no `ROADMAP.md` e nos gates |

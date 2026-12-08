@@ -4,6 +4,7 @@ interface BarraFiltrosProps {
   filtroConta: string;
   filtroCategoria: string;
   filtroBusca: string;
+  mes?: string;
 }
 
 export function BarraFiltros({
@@ -12,14 +13,16 @@ export function BarraFiltros({
   filtroConta,
   filtroCategoria,
   filtroBusca,
+  mes,
 }: BarraFiltrosProps) {
   return (
     <form
-      key={`${filtroConta}\0${filtroCategoria}\0${filtroBusca}`}
+      key={`${mes ?? ''}\0${filtroConta}\0${filtroCategoria}\0${filtroBusca}`}
       method="get"
       action="/transacoes"
       className="mt-7 flex flex-wrap items-end gap-4"
     >
+      {mes ? <input type="hidden" name="mes" value={mes} /> : null}
       <div className="flex w-full flex-col gap-1 sm:w-auto">
         <label htmlFor="f-conta" className="text-[14px] text-texto-suave">
           Conta
