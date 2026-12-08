@@ -10,7 +10,7 @@ import {
   type ErroLogin,
 } from './infrastructure/auth/acesso';
 import { criarClienteAuth } from './infrastructure/auth/cliente';
-import { configAuth, type ConfigAuth } from './infrastructure/auth/config';
+import { configAuth, segredoDoCron, type ConfigAuth } from './infrastructure/auth/config';
 import { log } from './infrastructure/log';
 
 const SEM_CACHE = { 'cache-control': 'no-store' };
@@ -34,7 +34,8 @@ function negar(request: NextRequest, motivo: Motivo): NextResponse {
 export async function proxy(request: NextRequest): Promise<NextResponse> {
   const { pathname } = request.nextUrl;
   if (ehRotaPublica(pathname)) return NextResponse.next();
-  if (ehChamadaDeCron(pathname, request.headers.get('authorization'))) return NextResponse.next();
+  if (ehChamadaDeCron(pathname, request.headers.get('authorization'), segredoDoCron()))
+    return NextResponse.next();
 
   let config: ConfigAuth;
   try {
@@ -68,8 +69,6 @@ export async function proxy(request: NextRequest): Promise<NextResponse> {
 }
 
 export const config = {
-  // Fora do proxy: arquivos estáticos do Next e imagens/ícones públicos.
-  matcher: [
-    '/((?!_next/static|_next/image|favicon\\.ico|.*\\.(?:svg|png|jpg|jpeg|gif|webp|ico)$).*)',
-  ],
+  // Fora do proxy: só os estáticos do Next e o favicon. Caminho com extensão NÃO escapa da guarda.
+  matcher: ['/((?!_next/static|_next/image|favicon\\.ico).*)'],
 };

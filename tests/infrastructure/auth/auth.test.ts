@@ -80,14 +80,36 @@ describe('proxy: sem sessão', () => {
     expect(auth.getClaims).not.toHaveBeenCalled();
   });
 
-  it('cron só passa com cabeçalho Bearer (a rota confere o segredo)', async () => {
+  describe('cron', () => {
+    const SEGREDO = 'c'.repeat(32);
+    const cron = (authorization?: string) =>
+      proxy(
+        req('/api/cron/sincronizar', authorization ? { headers: { authorization } } : undefined),
+      );
+    beforeEach(() => {
+      claims();
+      vi.stubEnv('CRON_SECRET', SEGREDO);
+    });
+
+    it('token certo passa', async () => {
+      expect((await cron(`Bearer ${SEGREDO}`)).status).toBe(200);
+    });
+    it('sem cabeçalho, Bearer vazio ou token errado são recusados', async () => {
+      expect((await cron()).status).toBe(401);
+      expect((await cron('Bearer ')).status).toBe(401);
+      expect((await cron(`Bearer ${'d'.repeat(32)}`)).status).toBe(401);
+      expect((await cron('Bearer curto')).status).toBe(401);
+    });
+    it('sem CRON_SECRET configurado, nada passa', async () => {
+      vi.stubEnv('CRON_SECRET', '');
+      expect((await cron(`Bearer ${SEGREDO}`)).status).toBe(401);
+      expect((await cron('Bearer ')).status).toBe(401);
+    });
+  });
+
+  it('caminho com extensão de imagem não escapa da guarda', async () => {
     claims();
-    const ok = await proxy(
-      req('/api/cron/sincronizar', { headers: { authorization: 'Bearer x' } }),
-    );
-    expect(ok.status).toBe(200);
-    const sem = await proxy(req('/api/cron/sincronizar'));
-    expect(sem.status).toBe(401);
+    expect((await proxy(req('/api/x/1.png'))).status).toBe(401);
   });
 });
 

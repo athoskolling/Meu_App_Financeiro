@@ -181,16 +181,13 @@ describe('QA A4: redirecionamento aberto', () => {
 });
 
 describe('QA A4: rotas que passam sem sessão', () => {
-  it('cron com Bearer qualquer passa só em /api/cron/sincronizar (a rota confere o segredo)', () => {
-    expect(ehChamadaDeCron(ROTAS.cronSincronizar, 'Bearer qualquer')).toBe(true);
-    // Achado (baixo): `Bearer ` sem token também passa o proxy; a rota do cron precisa conferir o segredo.
-    expect(ehChamadaDeCron(ROTAS.cronSincronizar, 'Bearer ')).toBe(true);
-  });
-
-  it('cron sem Bearer ou com outro esquema não passa', () => {
-    expect(ehChamadaDeCron(ROTAS.cronSincronizar, null)).toBe(false);
-    expect(ehChamadaDeCron(ROTAS.cronSincronizar, 'bearer x')).toBe(false);
-    expect(ehChamadaDeCron(ROTAS.cronSincronizar, 'Basic x')).toBe(false);
+  it('cron: só passa em /api/cron/sincronizar com o segredo certo', () => {
+    const seg = 's'.repeat(32);
+    expect(ehChamadaDeCron(ROTAS.cronSincronizar, `Bearer ${seg}`, seg)).toBe(true);
+    expect(ehChamadaDeCron(ROTAS.cronSincronizar, 'Bearer ', seg)).toBe(false);
+    expect(ehChamadaDeCron(ROTAS.cronSincronizar, null, seg)).toBe(false);
+    expect(ehChamadaDeCron(ROTAS.cronSincronizar, 'bearer x', seg)).toBe(false);
+    expect(ehChamadaDeCron(ROTAS.cronSincronizar, 'Basic x', seg)).toBe(false);
   });
 
   it('Bearer em outra rota não libera nada', async () => {
@@ -218,13 +215,12 @@ describe('QA A4: rotas que passam sem sessão', () => {
     }
   });
 
-  it('matcher do proxy cobre páginas e API (achado: exclui caminhos com extensão de imagem)', () => {
+  it('matcher do proxy cobre páginas e API, inclusive caminhos com extensão', () => {
     const [matcher] = proxyConfig.matcher;
     const re = new RegExp('^' + matcher + '$');
     expect(re.test('/api/exportar')).toBe(true);
     expect(re.test('/transacoes')).toBe(true);
-    // Caminho com .png/.jpg no fim escapa do proxy inteiro: hoje não há rota dinâmica que o use.
-    expect(re.test('/contas/123.png')).toBe(false);
+    expect(re.test('/contas/123.png')).toBe(true);
   });
 });
 

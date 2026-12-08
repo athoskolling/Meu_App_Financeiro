@@ -27,3 +27,14 @@ export function configAuth(source: Record<string, string | undefined> = process.
     ownerEmail: e.OWNER_EMAIL,
   };
 }
+
+/** `CRON_SECRET` do ambiente, ou `undefined` se ausente ou inválido (quem usa recusa tudo, fail-closed). */
+export function segredoDoCron(
+  source: Record<string, string | undefined> = process.env,
+): string | undefined {
+  try {
+    return loadEnv(source).CRON_SECRET;
+  } catch {
+    return undefined;
+  }
+}

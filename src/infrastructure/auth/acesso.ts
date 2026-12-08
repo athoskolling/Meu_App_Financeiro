@@ -1,3 +1,4 @@
+import { timingSafeEqual } from 'node:crypto';
 import { ROTAS } from '../../contrato';
 
 /** Página de login (rota de tela, não de API). */
@@ -23,9 +24,21 @@ export function ehRotaPublica(pathname: string): boolean {
   return pathname === PAGINA_ENTRAR || ROTAS_DE_AUTH.includes(pathname);
 }
 
-/** O cron não tem sessão: autentica por `Authorization: Bearer CRON_SECRET`, conferido na própria rota. */
-export function ehChamadaDeCron(pathname: string, authorization: string | null): boolean {
-  return pathname === ROTAS.cronSincronizar && (authorization?.startsWith('Bearer ') ?? false);
+/**
+ * O cron não tem sessão: autentica por `Authorization: Bearer CRON_SECRET`, conferido aqui em tempo
+ * constante. Sem segredo configurado, token vazio ou tamanho diferente: recusa (fail-closed).
+ */
+export function ehChamadaDeCron(
+  pathname: string,
+  authorization: string | null,
+  segredo: string | undefined,
+): boolean {
+  if (pathname !== ROTAS.cronSincronizar || !segredo) return false;
+  if (!authorization?.startsWith('Bearer ')) return false;
+  const token = Buffer.from(authorization.slice('Bearer '.length));
+  const esperado = Buffer.from(segredo);
+  if (token.length === 0 || token.length !== esperado.length) return false;
+  return timingSafeEqual(token, esperado);
 }
 
 export function ehApi(pathname: string): boolean {
