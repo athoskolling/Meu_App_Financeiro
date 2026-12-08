@@ -86,3 +86,27 @@ A ponte (ADR-0034) entrega uma issue de Parte B ao `gemini-cto`, rodando o `agy 
 ### Slug aprovado
 
 O slug `ponte-modelos` entra em `ESTRUTURAS_APROVADAS` (`tools/ci/limites.ts`) nesta mesma branch `cto/`, ligado a esta ADR. A implementação vai na branch `estrutura/ponte-modelos`, com merge do dono.
+
+## Emenda 1 (08/12/2026): permissões do opencode depois da revisão de segurança
+
+**Status:** decidida pelo cto a partir de testes reais (opencode v2.4.6, `--standalone`), em resposta ao FAIL do QA e às ALTERAÇÕES do revisor na branch `estrutura/ponte-modelos`. O dono aprova no merge desta branch.
+
+### O que os testes mostraram
+
+1. **Um `opencode.json` na pasta de trabalho vence o `OPENCODE_CONFIG`.** Com `{"permission":{"*":"allow"}}` na worktree, tudo rodou, inclusive `git status; echo INJETADO > inj.txt`. Como o modelo pode editar arquivos, ele poderia escrever esse arquivo e liberar tudo nas rodadas seguintes.
+2. **`OPENCODE_CONFIG_CONTENT` (a config inteira na variável) vence o `opencode.json` da pasta.** Com ela, o mesmo cenário ficou negado.
+3. **O opencode analisa comandos compostos:** `;`, `&&`, `$()` e `|` foram negados mesmo com um padrão terminado em `*`. Mas o `*` aceita **argumentos extras** (`--force`, `--upload-pack=`, `-R outro/repo`, `--output=`).
+4. **Padrão exato** (`git status`) casa só o comando exato. Comando com heredoc é negado por padrão exato.
+
+### Decisão
+
+- A ponte passa as permissões do opencode por `OPENCODE_CONFIG_CONTENT` e recusa a rodada se a worktree tiver `opencode.json`, `opencode.jsonc` ou `.opencode/`.
+- O modelo do opencode só **edita arquivos dentro da worktree** e roda **comandos exatos**: `git status`, `git diff`, `git diff --stat`, `git log --oneline -20`, `pnpm install --frozen-lockfile`, `pnpm typecheck`, `pnpm lint`, `pnpm test`, `pnpm format:check`, `pnpm build`. Na revisão, só os quatro de leitura do git.
+- **Quem faz commit, push e comentário é a ponte**, com código do projeto e sem shell: `git add -A` (recusa `opencode.json`, `.opencode/`, `.env*` e `private/`), commit com a mensagem do JSON, `limites` com a branch da tarefa e só então `git push origin <branch>`. O comentário da issue vem no JSON e a ponte o posta pela entrada padrão do `gh`.
+- O processo do opencode recebe um **ambiente fechado** (sem `GH_TOKEN`/`GITHUB_TOKEN`): só o necessário para rodar e as chaves de provedor listadas por nome.
+- Leitura de `.env*` e `private/` negada também nas regras do opencode.
+- O `agy` (Gemini) continua como na Emenda 1 da ADR-0034.
+
+### Risco aceito (não é sandbox)
+
+Editar arquivos e rodar `pnpm test`, `pnpm lint` ou `pnpm build` equivale a executar código escrito pelo modelo na máquina do dono, com as permissões do usuário. As regras barram improviso e erro, não um modelo hostil ou com instrução injetada (por exemplo, num texto lido da issue). O que segura isso: a lista fechada de modelos aprovada pelo dono, o ambiente fechado (sem tokens do GitHub), a worktree fora do repositório, o job `limites`, a revisão cruzada do Claude antes de qualquer merge e o fato de os dados reais não estarem na máquina dos agentes (`private/` e `.env*` negados). Um isolamento de verdade (contêiner ou usuário separado) fica para depois, se o dono quiser.
