@@ -81,7 +81,7 @@ export function verificarLimites(branch: string, arquivos: readonly string[]): R
     const id = parte[2] ?? '';
     const regra = `parte-${parte[1]}/${letra}{n}`;
     // ADR-0036: o código pode ter o sufixo do modelo (A3-gemini-4-neon); sem sufixo continua valendo.
-    if (!new RegExp(`^${letra}\\d+(-[a-z0-9-]+)?$`).test(id)) {
+    if (!new RegExp(`^${letra}\\d+(-[a-z0-9]+)*$`).test(id)) {
       return {
         ok: false,
         regra,
@@ -97,7 +97,7 @@ export function verificarLimites(branch: string, arquivos: readonly string[]): R
   const integracao = /^integracao\/(.+)$/.exec(branch);
   if (integracao) {
     const regra = 'integracao/V{n}';
-    if (!/^V\d+(-[a-z0-9-]+)?$/.test(integracao[1] ?? '')) {
+    if (!/^V\d+(-[a-z0-9]+)*$/.test(integracao[1] ?? '')) {
       return {
         ok: false,
         regra,

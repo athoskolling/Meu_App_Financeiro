@@ -1,10 +1,14 @@
 /* eslint-disable @typescript-eslint/no-unsafe-member-access, @typescript-eslint/no-unsafe-call */
-import { existsSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import {
+  ambienteFechadoOpencode,
   argsOpencode,
+  arquivoProibido,
+  COMANDOS_LEITURA,
+  COMANDOS_TRABALHO,
   criarPonte,
   type Dependencias,
   extrairJson,
@@ -12,6 +16,7 @@ import {
   lerModelos,
   type Modelo,
   nomeDaBranch,
+  sanearMensagem,
   permissoesOpencode,
   slugDoModelo,
   validarModelos,
@@ -43,9 +48,40 @@ interface Chamada {
   env: Record<string, string>;
 }
 
-function falsa(extra: Partial<Dependencias> = {}) {
+interface Opcoes {
+  /** Saída do git por comando exato (args juntos por espaço). */
+  saidasGit?: Record<string, string>;
+  /** Comandos (prefixo dos args juntos) que o git falso recusa. */
+  falhasGit?: string[];
+  /** Comandos de rodarSync (comando) que falham. */
+  falhasSync?: string[];
+}
+
+const AMBIENTE = {
+  PATH: '/usr/bin',
+  HOME: '/home/dono',
+  LANG: 'pt_BR.UTF-8',
+  LC_ALL: 'C',
+  TERM: 'xterm',
+  XDG_STATE_HOME: '/s',
+  OPENROUTER_API_KEY: 'chave-or',
+  NVIDIA_API_KEY: 'chave-nv',
+  GH_TOKEN: 'segredo-gh',
+  GITHUB_TOKEN: 'segredo-gh2',
+  SUPABASE_KEY: 'segredo-db',
+  OPENCODE_CONFIG: '/fora/config.json',
+};
+
+function falsa(extra: Partial<Dependencias> = {}, op: Opcoes = {}) {
   const chamadas: Chamada[] = [];
   const git: { args: string[]; cwd: string }[] = [];
+  const sync: {
+    comando: string;
+    args: string[];
+    cwd: string;
+    env: Record<string, string>;
+    entrada?: string;
+  }[] = [];
   const vivos = new Set<number>();
   let pid = 100;
   let agora = new Date('2026-12-08T12:00:00Z');
@@ -57,8 +93,21 @@ function falsa(extra: Partial<Dependencias> = {}) {
     modelo: 'gemini-4-neon-xhigh',
     opencode: 'opencode',
     modelos: MODELOS,
+    ambiente: AMBIENTE,
     git: (args, cwd) => {
       git.push({ args, cwd });
+      const chave = args.join(' ');
+      if ((op.falhasGit ?? []).some((f) => chave.startsWith(f)))
+        throw new Error(`git ${chave} falhou`);
+      if (args[0] === 'worktree' && args[1] === 'add') {
+        const pasta = args.find((x) => x.startsWith(`${dir}/worktrees/`));
+        if (pasta) mkdirSync(pasta, { recursive: true });
+      }
+      return op.saidasGit?.[chave] ?? '';
+    },
+    rodarSync: (comando, args, cwd, env, entrada) => {
+      sync.push({ comando, args, cwd, env, entrada });
+      if ((op.falhasSync ?? []).includes(comando)) throw new Error(`${comando} falhou`);
       return '';
     },
     iniciar: (comando, args, cwd, env) => {
@@ -75,6 +124,7 @@ function falsa(extra: Partial<Dependencias> = {}) {
     ponte: criarPonte(dep),
     chamadas,
     git,
+    sync,
     vivos,
     avancar: (ms: number) => {
       agora = new Date(agora.getTime() + ms);
@@ -115,6 +165,12 @@ const RESPOSTA = {
   perguntas_para_o_claude: [],
 };
 
+const RESPOSTA_OC = {
+  ...RESPOSTA,
+  mensagem_commit: 'B7: tela de importação',
+  comentario_issue: '## Relatório\n\nTudo certo.',
+};
+
 const jsonl = (...eventos: object[]) => eventos.map((e) => JSON.stringify(e)).join('\n') + '\n';
 
 /** Simula o fim de uma tarefa: grava saída e código como o sh da ponte gravaria. */
@@ -130,7 +186,7 @@ const SAIDA_OPENCODE = jsonl(
   {
     type: 'text',
     sessionID: 'ses_1',
-    part: { text: '```json\n' + JSON.stringify(RESPOSTA) + '\n```' },
+    part: { text: '```json\n' + JSON.stringify(RESPOSTA_OC) + '\n```' },
   },
   {
     type: 'step_finish',
@@ -326,17 +382,16 @@ describe('opencode: argumentos e permissões', () => {
     ]);
   });
 
-  it('OPENCODE_CONFIG aponta para um arquivo na pasta da tarefa que começa negando tudo', () => {
+  it('a config vai inline em OPENCODE_CONFIG_CONTENT (sem arquivo, sem OPENCODE_CONFIG) e começa negando tudo', () => {
     const f = falsa();
     const id = delegar(f, 'rapido', ['pickle']).json().tarefas[0].id as string;
-    const cfg = f.chamadas[0]!.env.OPENCODE_CONFIG!;
-    expect(cfg).toBe(join(dir, 'tarefas', id, 'opencode.json'));
-    expect(existsSync(cfg)).toBe(true);
-    const texto = readFileSync(cfg, 'utf8');
+    const env = f.chamadas[0]!.env;
+    expect(env.OPENCODE_CONFIG).toBeUndefined();
+    expect(existsSync(join(dir, 'tarefas', id, 'opencode.json'))).toBe(false);
+    const texto = env.OPENCODE_CONFIG_CONTENT!;
     const o = JSON.parse(texto) as { permission: Record<string, any> }; // eslint-disable-line @typescript-eslint/no-explicit-any
     expect(Object.keys(o.permission)[0]).toBe('*');
     expect(o.permission['*']).toBe('deny');
-    expect(o.permission.read).toBe('allow');
     expect(o.permission.edit).toBe('allow'); // caminho absoluto em edit não casa no v2.4.6
     expect(o.permission.external_directory).toBe('deny');
     for (const ferramenta of ['shell', 'bash']) {
@@ -344,44 +399,136 @@ describe('opencode: argumentos e permissões', () => {
       expect(Object.keys(regras)[0]).toBe('*');
       expect(regras['*']).toBe('deny');
       expect(Object.keys(regras).slice(1)).toEqual([
-        'git status*',
-        'git diff*',
-        'git log*',
-        'git add*',
-        'git commit*',
-        'git push origin parte-b/B7-opencode-big-pickle*',
-        'git switch*',
-        'git fetch*',
-        'git merge origin/main*',
-        'pnpm install --frozen-lockfile*',
-        'pnpm typecheck*',
-        'pnpm lint*',
-        'pnpm test*',
-        'pnpm format:check*',
-        'pnpm build*',
-        'node tools/ci/limites.ts*',
-        'gh issue view*',
-        'gh issue comment*',
+        'git status',
+        'git diff',
+        'git diff --stat',
+        'git log --oneline -20',
+        'pnpm install --frozen-lockfile',
+        'pnpm typecheck',
+        'pnpm lint',
+        'pnpm test',
+        'pnpm format:check',
+        'pnpm build',
       ]);
+      // nada de curinga, de git de escrita nem de gh
+      for (const k of Object.keys(regras).slice(1)) expect(k).not.toContain('*');
+      expect(Object.keys(regras).join('|')).not.toMatch(
+        /git (add|commit|push|fetch|merge|switch)|gh /,
+      );
     }
-    expect(texto).not.toContain('git push*');
+    expect(COMANDOS_TRABALHO).toContain('pnpm test');
     expect(texto).not.toMatch(/key|token|secret/i);
   });
 
-  it('recusa a delegação se não conseguir gerar o arquivo de permissões', () => {
+  it('read libera tudo, menos .env* e private/', () => {
     const f = falsa();
-    // a pasta da tarefa vira um arquivo, então o opencode.json não pode ser gravado
-    writeFileSync(join(dir, 'tarefas'), 'x');
+    delegar(f, 'rapido', ['pickle']);
+    const o = JSON.parse(f.chamadas[0]!.env.OPENCODE_CONFIG_CONTENT!) as {
+      permission: { read: Record<string, string> };
+    };
+    expect(o.permission.read).toEqual({
+      '*': 'allow',
+      '*.env': 'deny',
+      '*.env.*': 'deny',
+      '.env*': 'deny',
+      'private/**': 'deny',
+    });
+  });
+
+  it('recusa a rodada se a worktree tiver opencode.json, opencode.jsonc ou .opencode/', () => {
+    for (const nome of ['opencode.json', 'opencode.jsonc', '.opencode']) {
+      const f = falsa();
+      const id = delegar(f, 'rapido', ['pickle']).json().tarefas[0].id as string;
+      terminar(f, 0, SAIDA_OPENCODE);
+      f.vivos.clear();
+      const pasta = f.chamadas[0]!.cwd;
+      if (nome === '.opencode') mkdirSync(join(pasta, nome));
+      else writeFileSync(join(pasta, nome), '{"permission":{"*":"allow"}}');
+      const r = chamar(f, 'ponte_responder', { id, mensagem: 'ajuste' });
+      expect(r.erro).toBe(true);
+      expect(r.texto).toContain(nome);
+      expect(f.chamadas).toHaveLength(1);
+      rmSync(join(dir, 'worktrees'), { recursive: true, force: true });
+      rmSync(join(dir, 'tarefas'), { recursive: true, force: true });
+    }
+  });
+
+  it('a delegação inicial também recusa worktree com config do opencode', () => {
+    // a branch do modelo nasce de origin/main; se a main trouxer opencode.json, a pasta já o tem
+    const f = falsa({
+      git: (args) => {
+        if (args[1] === 'add') {
+          const pasta = args.find((x) => x.startsWith(`${dir}/worktrees/`))!;
+          mkdirSync(pasta, { recursive: true });
+          writeFileSync(join(pasta, 'opencode.json'), '{}');
+        }
+        return '';
+      },
+    });
     const r = delegar(f, 'rapido', ['pickle']);
     expect(r.erro).toBe(true);
     expect(f.chamadas).toHaveLength(0);
   });
 
-  it('o revisor só lê: sem edição e só git de leitura', () => {
-    const o = permissoesOpencode(undefined, true).permission;
+  it('recusa tarefa do opencode sem branch (nada de ?? "")', () => {
+    const f = falsa();
+    const id = delegar(f, 'rapido', ['pickle']).json().tarefas[0].id as string;
+    // adultera o registro: sem branch
+    const caminho = join(dir, 'tarefas', id, 'tarefa.json');
+    const t = JSON.parse(readFileSync(caminho, 'utf8')) as Record<string, unknown>;
+    delete t.branch;
+    writeFileSync(caminho, JSON.stringify(t));
+    terminar(f, 0, SAIDA_OPENCODE);
+    f.vivos.clear();
+    const r = chamar(f, 'ponte_responder', { id, mensagem: 'ajuste' });
+    expect(r.erro).toBe(true);
+    expect(r.texto).toContain('sem branch');
+    expect(f.chamadas).toHaveLength(1);
+  });
+
+  it('o revisor só lê: sem edição e só git de leitura, comandos exatos', () => {
+    const o = permissoesOpencode(true).permission;
     expect(o.edit).toBe('deny');
     expect(o.external_directory).toBe('deny');
-    expect(Object.keys(o.shell)).toEqual(['*', 'git status*', 'git diff*', 'git log*']);
+    expect(Object.keys(o.shell)).toEqual([
+      '*',
+      'git status',
+      'git diff',
+      'git diff --stat',
+      'git log --oneline -20',
+    ]);
+    expect(COMANDOS_LEITURA).toHaveLength(4);
+  });
+});
+
+describe('opencode: ambiente fechado', () => {
+  it('o opencode só recebe PATH, HOME, LANG, LC_*, TERM, XDG_* e as chaves de provedor listadas', () => {
+    const f = falsa();
+    delegar(f, 'rapido', ['pickle']);
+    const env = f.chamadas[0]!.env;
+    expect(Object.keys(env).sort()).toEqual(
+      [
+        'HOME',
+        'LANG',
+        'LC_ALL',
+        'NVIDIA_API_KEY',
+        'OPENCODE_CONFIG_CONTENT',
+        'OPENROUTER_API_KEY',
+        'PATH',
+        'PONTE_CODIGO',
+        'PONTE_ERROS',
+        'PONTE_SAIDA',
+        'TERM',
+        'XDG_STATE_HOME',
+      ].sort(),
+    );
+    for (const k of ['GH_TOKEN', 'GITHUB_TOKEN', 'SUPABASE_KEY', 'OPENCODE_CONFIG']) {
+      expect(env[k]).toBeUndefined();
+    }
+    expect(ambienteFechadoOpencode({ PATH: 'p', GH_TOKEN: 'x' }, { A: 'b' })).toEqual({
+      PATH: 'p',
+      A: 'b',
+    });
   });
 });
 
@@ -389,7 +536,7 @@ describe('opencode: leitura da saída', () => {
   it('lê sessão, custo, tokens e o JSON final (com cerca de código)', () => {
     const ev = lerEventosOpencode(SAIDA_OPENCODE);
     expect(ev).toMatchObject({ sessao: 'ses_1', custo: 0.5, tokens: 15 });
-    expect(extrairJson(ev.textos)).toEqual(RESPOSTA);
+    expect(extrairJson(ev.textos)).toEqual(RESPOSTA_OC);
     expect(extrairJson(['sem json'])).toBeNull();
     expect(extrairJson(['antes {"a": 1} depois'])).toEqual({ a: 1 });
   });
@@ -401,7 +548,7 @@ describe('opencode: leitura da saída', () => {
     expect(chamar(f, 'ponte_estado', { id }).json()).toMatchObject({
       situacao: 'concluida',
       conversa: 'ses_1',
-      resposta: RESPOSTA,
+      resposta: RESPOSTA_OC,
       custo: 0.5,
       tokens: 15,
       modelo: 'pickle',
@@ -441,7 +588,8 @@ describe('opencode: leitura da saída', () => {
     ]);
     expect(args).not.toContain('--auto');
     expect(c.cwd).toBe(f.chamadas[0]!.cwd);
-    expect(c.env.OPENCODE_CONFIG).toContain(`${id}-r2`);
+    expect(c.env.OPENCODE_CONFIG_CONTENT).toBeDefined();
+    expect(c.env.PONTE_SAIDA).toContain(`${id}-r2`);
   });
 });
 
@@ -461,7 +609,8 @@ describe('agy por ponte_delegar', () => {
         },
       }),
     );
-    expect(c.env.OPENCODE_CONFIG).toBeUndefined();
+    expect(c.env.OPENCODE_CONFIG_CONTENT).toBeUndefined();
+    expect(c.env.GH_TOKEN).toBe('segredo-gh'); // o agy segue como antes (Emenda 1)
   });
 });
 
@@ -539,7 +688,7 @@ describe('ponte_revisar', () => {
     expect(chamar(f, 'ponte_responder', { id, mensagem: 'x' }).texto).toContain('parecer');
   });
 
-  it('revisor opencode: permissões só de leitura', () => {
+  it('revisor opencode: permissões só de leitura, comandos exatos', () => {
     const f = falsa({
       modelos: [
         ...MODELOS,
@@ -548,31 +697,93 @@ describe('ponte_revisar', () => {
     });
     const r = rev(f, 'rev-oc', 'parte-b/B7-gemini-4-neon-xhigh');
     expect(r.erro).toBe(false);
-    const cfg = JSON.parse(readFileSync(f.chamadas[0]!.env.OPENCODE_CONFIG!, 'utf8')) as {
+    const cfg = JSON.parse(f.chamadas[0]!.env.OPENCODE_CONFIG_CONTENT!) as {
       permission: { edit: string; external_directory: string; shell: Record<string, string> };
     };
     expect(cfg.permission.edit).toBe('deny');
     expect(cfg.permission.external_directory).toBe('deny');
-    expect(Object.keys(cfg.permission.shell)).not.toContain('git commit*');
+    expect(Object.keys(cfg.permission.shell)).toEqual([
+      '*',
+      'git status',
+      'git diff',
+      'git diff --stat',
+      'git log --oneline -20',
+    ]);
+  });
+
+  it('o diff vai para dentro da worktree do revisor, fora de qualquer commit', () => {
+    const f = falsa(
+      {},
+      { saidasGit: { 'diff origin/main...origin/parte-b/B7-gemini-4-neon-xhigh': 'DIFF-AQUI' } },
+    );
+    const r = rev(f, 'rev-pickle', 'parte-b/B7-gemini-4-neon-xhigh');
+    expect(r.erro).toBe(false);
+    const pasta = f.chamadas[0]!.cwd;
+    const diff = join(pasta, '.ponte-revisao', 'diff.patch');
+    expect(readFileSync(diff, 'utf8')).toBe('DIFF-AQUI');
+    expect(f.chamadas[0]!.args.join(' ')).toContain(diff);
+  });
+
+  it('B7 não casa B70, e a branch precisa de "-" depois do código', () => {
+    const f = falsa();
+    expect(rev(f, 'rev-gem', 'parte-b/B70-gemini-4-neon-xhigh').erro).toBe(true);
+    expect(rev(f, 'rev-gem', 'parte-b/B7').erro).toBe(true);
+    expect(rev(f, 'rev-gem', 'parte-b/B7-opencode-big-pickle').erro).toBe(false);
   });
 });
 
 describe('ponte_escolher e limpeza', () => {
-  it('remove as worktrees da comparação, sem mexer no remoto', () => {
+  it('remove as worktrees (sem --force) e a branch local da perdedora, sem mexer no remoto', () => {
     const f = falsa();
     delegar(f, 'comparar', ['pickle', 'mimo']);
     f.vivos.clear();
     const antes = f.git.length;
     const r = chamar(f, 'ponte_escolher', { codigo: 'B7', vencedora: 'pickle' });
     expect(r.erro).toBe(false);
+    const perdedora = 'parte-b/B7-opencode-mimo-v2-6-flash-free';
     expect(r.json()).toMatchObject({
       vencedora: 'parte-b/B7-opencode-big-pickle',
-      perdedoras: ['parte-b/B7-opencode-mimo-v2-6-flash-free'],
+      perdedoras: [perdedora],
+      branches_locais_apagadas: [perdedora],
+      worktrees_puladas: [],
     });
     const novos = f.git.slice(antes).map((g) => g.args);
-    expect(novos).toHaveLength(2);
-    for (const a of novos) expect(a.slice(0, 3)).toEqual(['worktree', 'remove', '--force']);
-    expect(f.git.some((g) => ['push', 'branch'].includes(g.args[0]!))).toBe(false);
+    expect(novos.filter((a) => a[1] === 'remove')).toHaveLength(2);
+    expect(novos.some((a) => a.includes('--force'))).toBe(false);
+    expect(novos).toContainEqual(['branch', '-D', perdedora]);
+    expect(novos).not.toContainEqual(['branch', '-D', 'parte-b/B7-opencode-big-pickle']);
+    expect(f.git.some((g) => g.args[0] === 'push')).toBe(false);
+  });
+
+  it('pula a worktree com mudança sem commit, diz isso, e mantém a branch dela', () => {
+    const f = falsa({}, { saidasGit: { 'status --porcelain': ' M src/x.ts' } });
+    delegar(f, 'comparar', ['pickle', 'mimo']);
+    f.vivos.clear();
+    const r = chamar(f, 'ponte_escolher', { codigo: 'B7', vencedora: 'pickle' }).json();
+    expect(r.worktrees_removidas).toEqual([]);
+    expect(r.worktrees_puladas).toHaveLength(2);
+    expect(r.worktrees_puladas[0].motivo).toContain('sem commit');
+    expect(r.branches_locais_apagadas).toEqual([]);
+    expect(f.git.some((g) => g.args[1] === 'remove' || g.args[0] === 'branch')).toBe(false);
+    expect(f.git.some((g) => g.args.includes('--force'))).toBe(false);
+  });
+
+  it('não apaga a branch local da perdedora se ela não está no remoto', () => {
+    const perdedora = 'parte-b/B7-opencode-mimo-v2-6-flash-free';
+    const f = falsa(
+      {},
+      {
+        saidasGit: {
+          [`rev-parse --verify refs/heads/${perdedora}`]: 'aaa',
+          [`rev-parse --verify refs/remotes/origin/${perdedora}`]: 'bbb',
+        },
+      },
+    );
+    delegar(f, 'comparar', ['pickle', 'mimo']);
+    f.vivos.clear();
+    const r = chamar(f, 'ponte_escolher', { codigo: 'B7', vencedora: 'pickle' }).json();
+    expect(r.branches_locais_apagadas).toEqual([]);
+    expect(r.branches_locais_mantidas[0].motivo).toContain('não está no remoto');
   });
 
   it('recusa vencedora desconhecida, tarefa em andamento e código sem tarefas', () => {
@@ -606,6 +817,50 @@ describe('ponte_escolher e limpeza', () => {
     ]);
     expect(f.git.filter((g) => g.args[1] === 'remove')).toHaveLength(1);
   });
+
+  it('a limpeza de 7 dias pula worktree com mudança sem commit e nunca usa --force', () => {
+    const f = falsa({}, { saidasGit: { 'status --porcelain': '?? novo.ts' } });
+    delegar(f, 'rapido', ['pickle']);
+    f.vivos.clear();
+    f.avancar(8 * 86_400_000);
+    const r = chamar(f, 'ponte_delegar', {
+      ...BASE,
+      codigo: 'B8',
+      modo: 'rapido',
+      modelos: ['mimo'],
+    }).json();
+    expect(r.worktrees_antigas_removidas).toEqual([]);
+    expect(r.worktrees_antigas_puladas).toEqual([
+      {
+        pasta: join(dir, 'worktrees', 'parte-b-B7-opencode-big-pickle'),
+        motivo: 'tem mudanças sem commit',
+      },
+    ]);
+    expect(f.git.some((g) => g.args[1] === 'remove')).toBe(false);
+  });
+
+  it('só remove caminho dentro de PONTE_DIR/worktrees (resolve + relative, sem ..)', () => {
+    const f = falsa();
+    mkdirSync(join(dir, 'tarefas', 'X1-velha'), { recursive: true });
+    writeFileSync(
+      join(dir, 'tarefas', 'X1-velha', 'tarefa.json'),
+      JSON.stringify({
+        id: 'X1-velha',
+        issue: 1,
+        codigo: 'B1',
+        rodada: 1,
+        pedido: 'x',
+        criadaEm: '2020-01-01T00:00:00Z',
+        pid: 999999,
+        executor: 'opencode',
+        worktree: `${dir}/worktrees/../../fora`,
+      }),
+    );
+    const r = delegar(f, 'rapido', ['pickle']).json();
+    expect(r.worktrees_antigas_removidas).toEqual([]);
+    expect(r.worktrees_antigas_puladas[0].motivo).toContain('fora de PONTE_DIR/worktrees');
+    expect(f.git.some((g) => g.args[1] === 'remove')).toBe(false);
+  });
 });
 
 describe('gemini_* continuam como antes, por cima da mesma base', () => {
@@ -614,7 +869,7 @@ describe('gemini_* continuam como antes, por cima da mesma base', () => {
     const r = chamar(f, 'gemini_delegar', { issue: 204, codigo: 'B11', pedido: 'Faça.' });
     expect(r.json()).toMatchObject({ id: 'B11-20261208-120000', situacao: 'em_andamento' });
     expect(f.chamadas[0]!.cwd).toBe(join(dir, 'worktree'));
-    expect(f.chamadas[0]!.env.OPENCODE_CONFIG).toBeUndefined();
+    expect(f.chamadas[0]!.env.OPENCODE_CONFIG_CONTENT).toBeUndefined();
     expect(chamar(f, 'gemini_delegar', { issue: 1, codigo: 'B3', pedido: 'x' }).texto).toContain(
       'Uma por vez',
     );
@@ -667,14 +922,20 @@ describe('opencode: saídas reais do v2.4.6 (fixtures)', () => {
 });
 
 describe('regra de escrita no pedido (sessão sem tela)', () => {
-  const REGRA = [
+  const REGRA_AGY = [
     'Não escreva fora da worktree',
     "--body-file - <<'FIM'",
     'gh pr create --body-file -',
     'apaga no fim',
   ];
-  const tem = (texto: string) => {
-    for (const trecho of REGRA) expect(texto).toContain(trecho);
+  const REGRA_OPENCODE = [
+    'Não escreva fora da worktree',
+    'não faça add, commit nem push',
+    'comentario_issue',
+    '.ponte-tmp/',
+  ];
+  const tem = (texto: string, trechos: string[]) => {
+    for (const trecho of trechos) expect(texto).toContain(trecho);
   };
   const pedidoDe = (f: F, i: number) => {
     const a = f.chamadas[i]!.args;
@@ -682,11 +943,14 @@ describe('regra de escrita no pedido (sessão sem tela)', () => {
     return j >= 0 ? a[j + 1]! : a[a.length - 1]!;
   };
 
-  it('está nos pedidos de opencode e agy, e nas rodadas seguintes', () => {
+  it('agy mantém a regra de antes; opencode tem a sua, sem gh pr create', () => {
     const f = falsa();
     const id = delegar(f, 'comparar', ['gem', 'pickle']).json().tarefas[0].id as string;
-    tem(pedidoDe(f, 0));
-    tem(pedidoDe(f, 1));
+    tem(pedidoDe(f, 0), REGRA_AGY);
+    tem(pedidoDe(f, 1), REGRA_OPENCODE);
+    expect(pedidoDe(f, 1)).not.toContain('gh pr create');
+    expect(pedidoDe(f, 1)).not.toContain('git push origin');
+    expect(pedidoDe(f, 1)).toContain('mensagem_commit');
     terminar(f, 1, SAIDA_OPENCODE);
     terminar(
       f,
@@ -698,12 +962,166 @@ describe('regra de escrita no pedido (sessão sem tela)', () => {
     );
     f.vivos.clear();
     chamar(f, 'ponte_responder', { id, mensagem: 'ajuste' });
-    tem(pedidoDe(f, 2));
+    tem(pedidoDe(f, 2), REGRA_AGY);
+    const id2 = f.ponte
+      ? (chamar(f, 'ponte_estado').json().tarefas as { id: string; modelo: string }[]).find(
+          (t) => t.modelo === 'pickle',
+        )!.id
+      : '';
+    chamar(f, 'ponte_responder', { id: id2, mensagem: 'ajuste do opencode' });
+    tem(pedidoDe(f, 3), REGRA_OPENCODE);
+    expect(pedidoDe(f, 3)).not.toContain('gh pr create');
   });
 
   it('está no pedido antigo das gemini_*', () => {
     const f = falsa();
     chamar(f, 'gemini_delegar', { issue: 1, codigo: 'B1', pedido: 'x' });
-    tem(pedidoDe(f, 0));
+    tem(pedidoDe(f, 0), REGRA_AGY);
+  });
+});
+
+/** Saída do opencode com uma resposta pronta, na forma real (eventos JSONL). */
+const saidaOc = (resposta: object) =>
+  jsonl(
+    { type: 'step_start', sessionID: 'ses_9', part: {} },
+    { type: 'text', sessionID: 'ses_9', part: { text: JSON.stringify(resposta) } },
+    { type: 'step_finish', sessionID: 'ses_9', part: { cost: 0, tokens: { input: 1, output: 1 } } },
+  );
+
+describe('finalização pela ponte (add, commit, limites, push e comentário)', () => {
+  const BRANCH = 'parte-b/B7-opencode-big-pickle';
+  const HOOKS = ['-c', 'core.hooksPath=/dev/null'];
+  const ARQUIVOS = { 'diff --cached --name-only -z': 'src/a.ts\0tests/a.test.ts\0' };
+
+  function pronta(op: Opcoes = {}, resposta: object = RESPOSTA_OC) {
+    rmSync(join(dir, 'worktrees'), { recursive: true, force: true }); // várias por teste
+    rmSync(join(dir, 'tarefas'), { recursive: true, force: true });
+    const f = falsa({}, { saidasGit: ARQUIVOS, ...op });
+    const id = delegar(f, 'rapido', ['pickle']).json().tarefas[0].id as string;
+    terminar(f, 0, saidaOc(resposta));
+    const depois = f.git.length;
+    return { f, id, depois, estado: () => chamar(f, 'ponte_estado', { id }).json() };
+  }
+
+  it('faz add, commit, limites e push exato, e posta o comentário por stdin', () => {
+    const { f, depois, estado } = pronta();
+    const e = estado();
+    expect(e.finalizacao).toEqual({
+      ok: true,
+      etapas: ['add (2 arquivos)', 'commit', 'limites', 'push', 'comentario'],
+    });
+    const pasta = join(dir, 'worktrees', 'parte-b-B7-opencode-big-pickle');
+    const novos = f.git.slice(depois);
+    expect(novos.every((g) => g.cwd === pasta)).toBe(true);
+    expect(novos.map((g) => g.args)).toEqual([
+      ['add', '-A', '--', '.', ':(exclude).ponte-tmp', ':(exclude).ponte-revisao'],
+      ['diff', '--cached', '--name-only', '-z'],
+      [...HOOKS, 'commit', '-m', 'B7: tela de importação'],
+      [...HOOKS, 'push', 'origin', BRANCH],
+    ]);
+    const [limites, gh] = f.sync;
+    expect(limites).toMatchObject({
+      comando: 'node',
+      args: ['/repo/tools/ci/limites.ts'], // o limites da ponte, não o da worktree
+      cwd: pasta,
+      env: { HEAD_REF: BRANCH, BASE_SHA: 'origin/main' },
+    });
+    expect(gh).toMatchObject({
+      comando: 'gh',
+      args: ['issue', 'comment', '204', '--body-file', '-'],
+    });
+    expect(gh!.entrada).toContain('## Relatório');
+    expect(gh!.entrada).toContain(BRANCH);
+  });
+
+  it('roda uma vez só, mesmo com várias consultas', () => {
+    const { f, estado } = pronta();
+    estado();
+    const n = f.git.length;
+    estado();
+    expect(f.git.length).toBe(n);
+    expect(f.sync).toHaveLength(2);
+  });
+
+  it('recusa opencode.json, .opencode, .env* e private/ no commit, e desfaz o add', () => {
+    for (const proibido of [
+      'opencode.json',
+      'x/opencode.jsonc',
+      '.opencode/a.json',
+      '.env',
+      'apps/.env.local',
+      'private/dump.csv',
+    ]) {
+      const { f, depois, estado } = pronta({
+        saidasGit: { 'diff --cached --name-only -z': `src/a.ts\0${proibido}\0` },
+      });
+      const e = estado();
+      expect(e.finalizacao.ok).toBe(false);
+      expect(e.finalizacao.erro).toContain(proibido);
+      const args = f.git.slice(depois).map((g) => g.args);
+      expect(args).toContainEqual(['reset', '-q']);
+      expect(args.some((a) => a.includes('commit') || a.includes('push'))).toBe(false);
+      expect(f.sync).toHaveLength(0);
+    }
+    expect(arquivoProibido('.env.example')).toBe(false); // o modelo de variáveis do repo é versionado
+    expect(arquivoProibido('src/app/page.tsx')).toBe(false);
+  });
+
+  it('se o limites reprovar, não dá push nem comenta', () => {
+    const { f, depois, estado } = pronta({ falhasSync: ['node'] });
+    const e = estado();
+    expect(e.finalizacao).toMatchObject({ ok: false, etapas: ['add (2 arquivos)', 'commit'] });
+    expect(f.git.slice(depois).some((g) => g.args.includes('push'))).toBe(false);
+    expect(f.sync.map((x) => x.comando)).toEqual(['node']);
+  });
+
+  it('falha no comentário não desfaz o push, e fica registrada', () => {
+    const { estado } = pronta({ falhasSync: ['gh'] });
+    const e = estado();
+    expect(e.finalizacao).toMatchObject({ ok: true, erro_comentario: 'gh falhou' });
+  });
+
+  it('só finaliza quando o modelo diz "pronto"', () => {
+    const { f, depois, estado } = pronta({}, { ...RESPOSTA_OC, situacao: 'bloqueado' });
+    const e = estado();
+    expect(e.finalizacao.ok).toBe(false);
+    expect(e.finalizacao.erro).toContain('bloqueado');
+    expect(f.git.slice(depois)).toHaveLength(0);
+    expect(f.sync).toHaveLength(0);
+  });
+
+  it('pronto sem nada a commitar é erro', () => {
+    const { estado } = pronta({ saidasGit: { 'diff --cached --name-only -z': '' } });
+    expect(estado().finalizacao.erro).toContain('nada para commitar');
+  });
+
+  it('ponte_responder e ponte_escolher também finalizam antes de seguir', () => {
+    const { f, id } = pronta();
+    f.vivos.clear();
+    chamar(f, 'ponte_responder', { id, mensagem: 'ajuste' });
+    expect(f.git.some((g) => g.args.includes('push'))).toBe(true);
+    const g = pronta();
+    g.f.vivos.clear();
+    chamar(g.f, 'ponte_escolher', { codigo: 'B7', vencedora: 'pickle' });
+    expect(g.f.git.some((x) => x.args.includes('push'))).toBe(true);
+  });
+
+  it('sanea a mensagem de commit (uma linha, sem controles, limitada)', () => {
+    expect(sanearMensagem('linha 1\nlinha 2\u0000\t$(rm -rf /)', 'padrão')).toBe(
+      'linha 1 linha 2 $(rm -rf /)',
+    );
+    expect(sanearMensagem('x'.repeat(500), 'p')).toHaveLength(200);
+    expect(sanearMensagem('   ', 'padrão')).toBe('padrão');
+    expect(sanearMensagem(42, 'padrão')).toBe('padrão');
+    const { f, depois, estado } = pronta({}, { ...RESPOSTA_OC, mensagem_commit: 'a\nb\u0007c' });
+    estado();
+    expect(f.git.slice(depois).find((g) => g.args.includes('commit'))!.args).toContain('a b c');
+  });
+
+  it('a resposta do opencode sem mensagem_commit e comentario_issue não vale', () => {
+    const f = falsa();
+    const id = delegar(f, 'rapido', ['pickle']).json().tarefas[0].id as string;
+    terminar(f, 0, saidaOc(RESPOSTA));
+    expect(chamar(f, 'ponte_estado', { id }).json().situacao).toBe('falhou');
   });
 });

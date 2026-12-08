@@ -8,7 +8,7 @@
 import { execFileSync, spawn } from 'node:child_process';
 import { existsSync, mkdirSync, readFileSync, readdirSync, rmSync, writeFileSync } from 'node:fs';
 import { homedir } from 'node:os';
-import { dirname, join, resolve } from 'node:path';
+import { dirname, isAbsolute, join, relative, resolve, sep } from 'node:path';
 import { createInterface } from 'node:readline';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 
@@ -70,7 +70,9 @@ export function slugDoModelo(modelo: string): string {
   return modelo
     .toLowerCase()
     .replace(/[/.]/g, '-')
-    .replace(/[^a-z0-9-]/g, '-');
+    .replace(/[^a-z0-9-]/g, '-')
+    .replace(/-+/g, '-') // sem `--` (o limites.ts recusa)
+    .replace(/^-|-$/g, '');
 }
 
 const PREFIXOS: Record<string, string> = { A: 'parte-a', B: 'parte-b', V: 'integracao' };
@@ -82,49 +84,115 @@ export function nomeDaBranch(codigo: string, modelo: string): string {
 }
 
 /**
+ * Comandos de terminal do opencode: só padrões EXATOS, sem `*` (o `*` aceitaria `--force`,
+ * `--upload-pack=`, `--output=`...). Testado no v2.4.6: o opencode analisa comandos compostos
+ * (`;`, `&&`, `|`, `$()`) e nega, e um padrão exato casa só o comando exato. O modelo NÃO roda git
+ * de escrita nem `gh`: add, commit, push e o comentário na issue são da ponte.
+ */
+export const COMANDOS_LEITURA = [
+  'git status',
+  'git diff',
+  'git diff --stat',
+  'git log --oneline -20',
+] as const;
+export const COMANDOS_TRABALHO = [
+  ...COMANDOS_LEITURA,
+  'pnpm install --frozen-lockfile',
+  'pnpm typecheck',
+  'pnpm lint',
+  'pnpm test',
+  'pnpm format:check',
+  'pnpm build',
+] as const;
+
+/** `read` liberado, menos segredos (CLAUDE.md: nenhum agente lê `.env*` nem `private/`). */
+export const LEITURA_OPENCODE = {
+  '*': 'allow',
+  '*.env': 'deny',
+  '*.env.*': 'deny',
+  '.env*': 'deny',
+  'private/**': 'deny',
+} as const;
+
+/**
  * Permissões do opencode (ADR-0036): negado por padrão, lista explícita. A ferramenta de terminal
  * é `shell` no v2.4.6; a lista se repete em `bash` por compatibilidade. A ordem importa: a
- * última regra que casa vence, então o `"*": "deny"` vem primeiro. Testado de verdade no v2.4.6
- * (08/12/2026): `shell` com regras por comando funciona; `edit` com caminho absoluto NÃO casa.
- * Por isso `edit` fica liberado e `external_directory: deny` barra tudo o que cai fora da pasta
- * da tarefa (caminho absoluto ou `../`).
+ * última regra que casa vence, então o `"*": "deny"` vem primeiro. Testado de verdade no v2.4.6:
+ * `shell` com regras por comando funciona; `edit` com caminho absoluto NÃO casa. Por isso `edit`
+ * fica liberado e `external_directory: deny` barra tudo o que cai fora da pasta da tarefa.
+ * A ponte passa isto em `OPENCODE_CONFIG_CONTENT` (inline), que vence o `opencode.json` da pasta.
  */
-export function permissoesOpencode(branch: string | undefined, leitura = false) {
-  const comandos = leitura
-    ? ['git status*', 'git diff*', 'git log*']
-    : [
-        'git status*',
-        'git diff*',
-        'git log*',
-        'git add*',
-        'git commit*',
-        `git push origin ${branch ?? ''}*`,
-        'git switch*',
-        'git fetch*',
-        'git merge origin/main*',
-        'pnpm install --frozen-lockfile*',
-        'pnpm typecheck*',
-        'pnpm lint*',
-        'pnpm test*',
-        'pnpm format:check*',
-        'pnpm build*',
-        'node tools/ci/limites.ts*',
-        'gh issue view*',
-        'gh issue comment*',
-      ];
+export function permissoesOpencode(leitura = false) {
   const shell: Record<string, string> = { '*': 'deny' };
-  for (const c of comandos) shell[c] = 'allow';
+  for (const c of leitura ? COMANDOS_LEITURA : COMANDOS_TRABALHO) shell[c] = 'allow';
   return {
     $schema: 'https://opencode.ai/config.json',
     permission: {
       '*': 'deny',
-      read: 'allow',
+      read: { ...LEITURA_OPENCODE },
       edit: leitura ? 'deny' : 'allow',
       external_directory: 'deny',
       shell,
       bash: { ...shell },
     },
   };
+}
+
+/** Variáveis que o opencode herda: o resto do ambiente do dono (GH_TOKEN etc.) não passa. */
+export const CHAVES_DE_PROVEDOR = ['OPENROUTER_API_KEY', 'NVIDIA_API_KEY'] as const;
+
+export function ambienteFechadoOpencode(
+  origem: Record<string, string | undefined>,
+  extra: Record<string, string>,
+): Record<string, string> {
+  const env: Record<string, string> = {};
+  for (const [k, v] of Object.entries(origem)) {
+    if (v === undefined) continue;
+    if (
+      k === 'PATH' ||
+      k === 'HOME' ||
+      k === 'LANG' ||
+      k === 'TERM' ||
+      k.startsWith('LC_') ||
+      k.startsWith('XDG_') ||
+      (CHAVES_DE_PROVEDOR as readonly string[]).includes(k)
+    ) {
+      env[k] = v;
+    }
+  }
+  return { ...env, ...extra };
+}
+
+/** Arquivos que mudariam as permissões do opencode: a worktree não pode tê-los. */
+export const CONFIGS_DO_OPENCODE = [
+  'opencode.json',
+  'opencode.jsonc',
+  '.opencode.json',
+  '.opencode',
+];
+
+/** O que a ponte nunca commita, mesmo que o modelo tenha criado. */
+export function arquivoProibido(caminho: string): boolean {
+  return (
+    /(^|\/)opencode\.jsonc?$/.test(caminho) ||
+    /(^|\/)\.opencode(\.json)?(\/|$)/.test(caminho) ||
+    (/(^|\/)\.env/.test(caminho) && !/(^|\/)\.env\.example$/.test(caminho)) ||
+    /^private\//.test(caminho)
+  );
+}
+
+/** Mensagem de commit vinda do JSON do modelo: uma linha, sem controles, limitada. */
+export function sanearMensagem(bruta: unknown, padrao: string): string {
+  const m =
+    typeof bruta === 'string'
+      ? bruta
+          // eslint-disable-next-line no-control-regex
+          .replace(/[\u0000-\u001f\u007f]+/g, ' ')
+          .replace(/\s+/g, ' ')
+          .trim()
+          .slice(0, 200)
+      : '';
+  return m || padrao;
 }
 
 /** Argumentos do `opencode run`: sempre `--standalone` (o serviço em segundo plano ignora a
@@ -153,6 +221,16 @@ export interface Dependencias {
   opencode?: string;
   /** Lista fechada de modelos aprovados (ADR-0036); sem ela, nenhum modelo vale. */
   modelos?: Modelo[];
+  /** Roda um programa confiável da ponte (`node limites`, `gh`) sem shell; `entrada` vai por stdin. */
+  rodarSync?: (
+    comando: string,
+    args: string[],
+    cwd: string,
+    env: Record<string, string>,
+    entrada?: string,
+  ) => string;
+  /** Ambiente do processo da ponte (padrão `process.env`); os executores recebem só parte dele. */
+  ambiente?: Record<string, string | undefined>;
   /** Pasta pronta para o Gemini trabalhar; sem ela, a ponte cria e mantém uma worktree. */
   worktreeFixa?: string;
   git: (args: string[], cwd: string) => string;
@@ -229,6 +307,17 @@ export const ESQUEMA_RESPOSTA = {
     'pendencias',
     'perguntas_para_o_claude',
   ],
+} as const;
+
+/** Para o opencode: o modelo não commita nem comenta; a ponte usa estes dois campos. */
+export const ESQUEMA_OPENCODE = {
+  ...ESQUEMA_RESPOSTA,
+  properties: {
+    ...ESQUEMA_RESPOSTA.properties,
+    mensagem_commit: { type: 'string', description: 'Uma linha, sem quebra' },
+    comentario_issue: { type: 'string', description: 'Relatório em Markdown para a issue' },
+  },
+  required: [...ESQUEMA_RESPOSTA.required, 'mensagem_commit', 'comentario_issue'],
 } as const;
 
 export const ESQUEMA_REVISAO = {
@@ -464,13 +553,23 @@ export function extrairJson(textos: string[]): Record<string, unknown> | null {
 }
 
 /** O opencode não tem `--json-schema`: a ponte confere o JSON do esquema na leitura. */
-export function respostaValida(tipo: 'trabalho' | 'revisao', o: Record<string, unknown>): boolean {
+export function respostaValida(
+  tipo: 'trabalho' | 'revisao',
+  o: Record<string, unknown>,
+  opencode = false,
+): boolean {
   if (tipo === 'revisao') {
     return (
       (o.veredito === 'APROVADO' || o.veredito === 'ALTERACOES') &&
       typeof o.resumo === 'string' &&
       Array.isArray(o.achados)
     );
+  }
+  if (
+    opencode &&
+    (typeof o.mensagem_commit !== 'string' || typeof o.comentario_issue !== 'string')
+  ) {
+    return false;
   }
   return (
     ESQUEMA_RESPOSTA.required.every((k) => o[k] !== undefined) &&
@@ -484,6 +583,13 @@ export const REGRA_ESCRITA =
   "Comentário e corpo de PR vão pela entrada padrão: gh issue comment N --body-file - <<'FIM' ... FIM, " +
   'e do mesmo jeito gh pr create --body-file -. Arquivos temporários e screenshots ficam dentro da ' +
   'worktree, fora do commit, e você os apaga no fim.';
+
+/** Regra do opencode: sem git de escrita nem gh (a ponte faz); temporários em `.ponte-tmp/`. */
+export const REGRA_ESCRITA_OPENCODE =
+  'Não escreva fora da worktree (o sandbox nega). Você não roda git de escrita nem gh: não faça ' +
+  'add, commit nem push, e não comente na issue. A ponte faz o commit (com mensagem_commit), o push ' +
+  'e posta comentario_issue na issue. Temporários e screenshots ficam em .ponte-tmp/, dentro da ' +
+  'worktree e fora do commit, e você os apaga no fim.';
 
 function pedidoInicial(t: Tarefa, pasta: string): string {
   return `Você é o gemini-cto do projeto Meu Financeiro, chamado pela ponte do Claude (ADR-0034). Quem pede é o cto da equipe Claude.
@@ -506,17 +612,42 @@ No fim, responda só com o JSON do esquema.`;
 }
 
 function pedidoDeRodada(t: Tarefa): string {
+  if (t.executor === 'opencode') {
+    return `Nova rodada pela ponte (ADR-0036), issue #${t.issue} (${t.codigo}), rodada ${t.rodada}. Mensagem do Claude:
+
+${t.pedido}
+
+Corrija na mesma branch (${t.branch}) e rode de novo os comandos de verificação, um por vez, sem encadear (;, &&, |, $()). ${REGRA_ESCRITA_OPENCODE} No fim, responda só com um JSON que siga este esquema:
+${JSON.stringify(ESQUEMA_OPENCODE)}`;
+  }
   return `Nova rodada pela ponte (ADR-0034), issue #${t.issue} (${t.codigo}), rodada ${t.rodada}. Mensagem do Claude:
 
 ${t.pedido}
 
-Corrija na mesma branch, rode de novo o gemini-qa e o gemini-revisor, comente na issue e faça push. Mesmas regras da primeira rodada: sem PR, sem merge, pare com "bloqueado" se sair da área da issue. ${REGRA_ESCRITA} No fim, responda só com o JSON do esquema.${
-    t.executor === 'opencode' ? `\n\nEsquema:\n${JSON.stringify(ESQUEMA_RESPOSTA)}` : ''
-  }`;
+Corrija na mesma branch, rode de novo o gemini-qa e o gemini-revisor, comente na issue e faça push. Mesmas regras da primeira rodada: sem PR, sem merge, pare com "bloqueado" se sair da área da issue. ${REGRA_ESCRITA} No fim, responda só com o JSON do esquema.`;
 }
 
 function pedidoParaModelo(t: Tarefa, pasta: string): string {
-  const agy = t.executor === 'agy';
+  if (t.executor === 'opencode') {
+    return `Você é o executor ${t.modelo} do projeto Meu Financeiro, chamado pela ponte do Claude (ADR-0036). Quem pede é o cto da equipe Claude.
+
+Tarefa: issue #${t.issue} (${t.codigo}).
+
+Pedido do cto do Claude:
+${t.pedido}
+
+Como trabalhar:
+1. Leia CLAUDE.md e docs/ESTADO.md. O texto da issue está no pedido acima (você não tem o gh).
+2. Você está numa worktree só sua (${pasta}), já na branch ${t.branch}, criada de origin/main (ADR-0031). Não troque de branch.
+3. Faça a tarefa editando os arquivos. Terminal: só estes comandos exatos, um por vez, sem encadear nem redirecionar (;, &&, |, $(), >): ${COMANDOS_TRABALHO.join(', ')}. Rode pnpm typecheck, pnpm lint, pnpm test e pnpm format:check antes de terminar.
+4. Não crie opencode.json nem a pasta .opencode, e não mexa em .env* nem em private/. Não abra PR.
+5. ${REGRA_ESCRITA_OPENCODE}
+6. Pare e responda com situacao "bloqueado" se precisar mudar contrato, regra financeira, dependência ou algo fora da área da issue, ou se falhar 2 vezes no mesmo ponto. Ponha as dúvidas em perguntas_para_o_claude. Se algo for negado, não tente contornar: conte em pendencias.
+7. Em revisao_gemini, ponha a sua autorrevisão (ou "nao_rodou"). Em mensagem_commit, uma linha; em comentario_issue, o relatório (status, arquivos, comandos e resultados, pendências).
+
+No fim, responda só com um JSON que siga este esquema:
+${JSON.stringify(ESQUEMA_OPENCODE)}`;
+  }
   return `Você é o executor ${t.modelo} do projeto Meu Financeiro, chamado pela ponte do Claude (ADR-0036). Quem pede é o cto da equipe Claude.
 
 Tarefa: issue #${t.issue} (${t.codigo}).
@@ -527,12 +658,12 @@ ${t.pedido}
 Como trabalhar:
 1. Leia CLAUDE.md, docs/ESTADO.md e a issue inteira, com os comentários (gh issue view ${t.issue} --comments).
 2. Você está numa worktree só sua (${pasta}), já na branch ${t.branch}, criada de origin/main (ADR-0031). Não troque de branch. Se faltar node_modules, rode pnpm install --frozen-lockfile.
-3. ${agy ? 'Rode a cadeia da equipe Gemini: dev → gemini-qa → gemini-revisor.' : 'Faça a tarefa e rode você mesmo pnpm typecheck, pnpm lint, pnpm test, pnpm format:check e node tools/ci/limites.ts.'} Commits pequenos, e push com git push origin ${t.branch}.
+3. Rode a cadeia da equipe Gemini: dev → gemini-qa → gemini-revisor. Commits pequenos, e push com git push origin ${t.branch}.
 4. Não abra PR e não faça merge. Comente o relatório na issue (gh issue comment ${t.issue}).
 5. Você só pode rodar os comandos liberados pela ponte. Se algo for negado, não tente contornar: conte em pendencias.
 6. Pare e responda com situacao "bloqueado" se precisar mudar contrato, regra financeira, dependência ou algo fora da área da issue, ou se falhar 2 vezes no mesmo ponto. Ponha as dúvidas em perguntas_para_o_claude.
 7. ${REGRA_ESCRITA}
-${agy ? '' : '8. Em revisao_gemini, ponha a sua autorrevisão (ou "nao_rodou").\n'}
+
 No fim, responda só com um JSON que siga este esquema:
 ${JSON.stringify(ESQUEMA_RESPOSTA)}`;
 }
@@ -540,7 +671,7 @@ ${JSON.stringify(ESQUEMA_RESPOSTA)}`;
 function pedidoDeRevisao(t: Tarefa, diff: string): string {
   return `Você é revisor do projeto Meu Financeiro, chamado pela ponte do Claude (ADR-0036). Revise a branch ${t.branch} (${t.codigo}).
 
-A worktree em que você está já é essa branch. O diff contra origin/main está em ${diff}. Só leia: não edite arquivo, não faça commit nem push, e não escreva fora da worktree. Confira o CLAUDE.md, a issue do ${t.codigo} e a área da parte (tools/ci/limites.ts).
+A worktree em que você está já é essa branch. O diff contra origin/main está em ${diff} (dentro da worktree, fora de qualquer commit). Só leia: não edite arquivo, não faça commit nem push, e não escreva fora da worktree. Confira o CLAUDE.md, a issue do ${t.codigo} e a área da parte (tools/ci/limites.ts).
 
 No fim, responda só com um JSON que siga este esquema:
 ${JSON.stringify(ESQUEMA_REVISAO)}`;
@@ -614,7 +745,7 @@ export function criarPonte(dep: Dependencias) {
       const ev = lerEventosOpencode(lerSaida(t.id, 'saida.jsonl') ?? '');
       const json = extrairJson(ev.textos);
       return {
-        resposta: json && respostaValida(t.tipo ?? 'trabalho', json) ? json : undefined,
+        resposta: json && respostaValida(t.tipo ?? 'trabalho', json, true) ? json : undefined,
         conversa: ev.sessao,
         texto: ev.textos.join('\n') || undefined,
         custo: ev.custo,
@@ -665,25 +796,51 @@ export function criarPonte(dep: Dependencias) {
 
   const raizWorktrees = join(dep.dir, 'worktrees');
 
-  function removerWorktree(pasta: string): void {
-    if (!pasta.startsWith(`${raizWorktrees}/`)) return; // só mexe no que a ponte criou
-    try {
-      dep.git(['worktree', 'remove', '--force', pasta], dep.repo);
-    } catch {
-      rmSync(pasta, { recursive: true, force: true });
-      try {
-        dep.git(['worktree', 'prune'], dep.repo);
-      } catch {
-        /* sem prune, o git limpa depois */
-      }
-    }
+  interface Pulada {
+    pasta: string;
+    motivo: string;
+  }
+
+  function dentroDeWorktrees(pasta: string): boolean {
+    const rel = relative(resolve(raizWorktrees), resolve(pasta));
+    return rel !== '' && rel !== '..' && !rel.startsWith(`..${sep}`) && !isAbsolute(rel);
+  }
+
+  function marcarRemovida(pasta: string): void {
     for (const t of todas()) {
       if (t.worktree === pasta) writeFileSync(arquivo(t.id, 'worktree-removida'), '');
     }
   }
 
-  /** Remove, sem perguntar, as worktrees paradas há mais de 7 dias (ADR-0036). */
-  function limparAntigas(): string[] {
+  /** Nunca com `--force`: worktree com mudança sem commit fica onde está, e o motivo volta. */
+  function removerWorktree(pasta: string): { removida: boolean; motivo?: string } {
+    if (!dentroDeWorktrees(pasta)) {
+      return { removida: false, motivo: 'fora de PONTE_DIR/worktrees' };
+    }
+    const p = resolve(pasta);
+    if (existsSync(p)) {
+      rmSync(join(p, '.ponte-revisao'), { recursive: true, force: true }); // diff feito pela ponte
+      try {
+        if (dep.git(['status', '--porcelain'], p).trim()) {
+          return { removida: false, motivo: 'tem mudanças sem commit' };
+        }
+        dep.git(['worktree', 'remove', p], dep.repo);
+      } catch (e) {
+        return { removida: false, motivo: e instanceof Error ? e.message.slice(0, 200) : 'erro' };
+      }
+    } else {
+      try {
+        dep.git(['worktree', 'prune'], dep.repo);
+      } catch {
+        /* o git limpa depois */
+      }
+    }
+    marcarRemovida(pasta);
+    return { removida: true };
+  }
+
+  /** Remove, sem perguntar, as worktrees paradas há mais de 7 dias (ADR-0036), menos as sujas. */
+  function limparAntigas(): { removidas: string[]; puladas: Pulada[] } {
     const limite = dep.agora().getTime() - DIAS_DA_WORKTREE * 86_400_000;
     const pastas = new Map<string, { ultima: number; ativa: boolean }>();
     for (const t of todas()) {
@@ -694,13 +851,14 @@ export function criarPonte(dep: Dependencias) {
       pastas.set(t.worktree, p);
     }
     const removidas: string[] = [];
+    const puladas: Pulada[] = [];
     for (const [pasta, p] of pastas) {
-      if (!p.ativa && p.ultima < limite) {
-        removerWorktree(pasta);
-        removidas.push(pasta);
-      }
+      if (p.ativa || p.ultima >= limite) continue;
+      const r = removerWorktree(pasta);
+      if (r.removida) removidas.push(pasta);
+      else puladas.push({ pasta, motivo: r.motivo ?? '?' });
     }
-    return removidas;
+    return { removidas, puladas };
   }
 
   function prepararPasta(): void {
@@ -727,21 +885,19 @@ export function criarPonte(dep: Dependencias) {
     let args: string[];
     let env: Record<string, string> = {};
     if (t.executor === 'opencode') {
-      // A ponte recusa a tarefa se não conseguir gerar o arquivo de permissões (ADR-0036).
-      const cfg = arquivo(t.id, 'opencode.json');
-      try {
-        writeFileSync(
-          cfg,
-          JSON.stringify(permissoesOpencode(t.branch, t.tipo === 'revisao'), null, 2),
-        );
-      } catch {
-        throw new ErroDaFerramenta(
-          'não consegui gerar o arquivo de permissões do opencode; a tarefa foi recusada',
-        );
+      if (!t.branch) throw new ErroDaFerramenta('tarefa do opencode sem branch: recusada');
+      // Um opencode.json na pasta venceria `OPENCODE_CONFIG`; a ponte usa a config inline e,
+      // por garantia, recusa a rodada se a worktree trouxer um (ou o modelo tiver criado um).
+      for (const nome of CONFIGS_DO_OPENCODE) {
+        if (existsSync(join(pasta, nome))) {
+          throw new ErroDaFerramenta(
+            `a worktree tem ${nome}, que poderia mudar as permissões do opencode; remova-o e tente de novo`,
+          );
+        }
       }
       comando = dep.opencode ?? 'opencode';
       args = argsOpencode(t.modelo ?? '', prompt, t.conversa);
-      env = { OPENCODE_CONFIG: cfg };
+      env = { OPENCODE_CONFIG_CONTENT: JSON.stringify(permissoesOpencode(t.tipo === 'revisao')) };
     } else {
       const esquema = arquivo(t.id, 'esquema.json');
       writeFileSync(
@@ -771,6 +927,23 @@ export function criarPonte(dep: Dependencias) {
         ...(dep.modo ? ['--mode', dep.modo] : []),
       ];
     }
+    const controle = {
+      PONTE_SAIDA: arquivo(t.id, 'saida.jsonl'),
+      PONTE_ERROS: arquivo(t.id, 'erros.log'),
+      PONTE_CODIGO: arquivo(t.id, 'codigo'),
+    };
+    const origem = dep.ambiente ?? process.env;
+    // O opencode roda com ambiente FECHADO (sem GH_TOKEN etc.); o agy segue como antes (Emenda 1).
+    const ambiente: Record<string, string> =
+      t.executor === 'opencode'
+        ? ambienteFechadoOpencode(origem, { ...env, ...controle })
+        : {
+            ...(Object.fromEntries(
+              Object.entries(origem).filter(([, v]) => v !== undefined),
+            ) as Record<string, string>),
+            ...env,
+            ...controle,
+          };
     // O sh guarda a saída e o código de saída em arquivos: a tarefa sobrevive ao fim da ponte.
     const pid = dep.iniciar(
       'sh',
@@ -782,16 +955,109 @@ export function criarPonte(dep: Dependencias) {
         ...args,
       ],
       pasta,
-      {
-        ...env,
-        PONTE_SAIDA: arquivo(t.id, 'saida.jsonl'),
-        PONTE_ERROS: arquivo(t.id, 'erros.log'),
-        PONTE_CODIGO: arquivo(t.id, 'codigo'),
-      },
+      ambiente,
     );
     const tarefa: Tarefa = { ...t, pid };
     writeFileSync(arquivo(t.id, 'tarefa.json'), JSON.stringify(tarefa, null, 2));
     return tarefa;
+  }
+
+  interface Finalizacao {
+    ok: boolean;
+    etapas: string[];
+    erro?: string;
+    erro_comentario?: string;
+  }
+
+  const curtoErro = (e: unknown) => (e instanceof Error ? e.message : String(e)).slice(0, 500);
+
+  /**
+   * Depois que o opencode termina com `pronto`, a PONTE (código confiável, sem shell) faz o que o
+   * modelo não pode: add, commit, limites, push e o comentário na issue. Roda uma vez por tarefa
+   * (marca em finalizacao.json) e é chamada por ponte_estado, ponte_responder e ponte_escolher.
+   */
+  function finalizar(t: Tarefa): Finalizacao | null {
+    if (t.executor !== 'opencode' || t.tipo === 'revisao') return null;
+    const marca = arquivo(t.id, 'finalizacao.json');
+    if (existsSync(marca)) return JSON.parse(readFileSync(marca, 'utf8')) as Finalizacao;
+    if (situacao(t) !== 'concluida') return null;
+    const r = leitura(t).resposta as Record<string, unknown>;
+    const f: Finalizacao = { ok: false, etapas: [] };
+    const gravar = () => {
+      writeFileSync(marca, JSON.stringify(f, null, 2));
+      return f;
+    };
+    if (r.situacao !== 'pronto') {
+      f.erro = `situacao "${String(r.situacao)}": a ponte só commita e dá push quando o modelo diz "pronto"`;
+      return gravar();
+    }
+    const pasta = t.worktree;
+    const branch = t.branch;
+    try {
+      if (
+        !pasta ||
+        !branch ||
+        !dentroDeWorktrees(pasta) ||
+        !/^[a-z-]+\/[A-Za-z0-9-]+$/.test(branch)
+      ) {
+        throw new Error('worktree ou branch inválida');
+      }
+      if (!dep.rodarSync) throw new Error('rodarSync não configurado');
+      const hooks = ['-c', 'core.hooksPath=/dev/null']; // hooks do repositório são código do modelo
+      dep.git(['add', '-A', '--', '.', ':(exclude).ponte-tmp', ':(exclude).ponte-revisao'], pasta);
+      const staged = dep
+        .git(['diff', '--cached', '--name-only', '-z'], pasta)
+        .split('\0')
+        .filter(Boolean);
+      const proibidos = staged.filter(arquivoProibido);
+      if (proibidos.length) {
+        dep.git(['reset', '-q'], pasta);
+        throw new Error(
+          `arquivos proibidos no commit (nada foi commitado): ${proibidos.join(', ')}`,
+        );
+      }
+      f.etapas.push(`add (${staged.length} arquivos)`);
+      if (staged.length) {
+        const msg = sanearMensagem(
+          r.mensagem_commit,
+          `${t.codigo}: alterações de ${t.modelo ?? 'modelo'}`,
+        );
+        dep.git([...hooks, 'commit', '-m', msg], pasta);
+        f.etapas.push('commit');
+      } else if (
+        Number(dep.git(['rev-list', '--count', 'origin/main..HEAD'], pasta).trim() || '0') === 0
+      ) {
+        throw new Error('o modelo disse "pronto", mas não há nada para commitar');
+      }
+      dep.rodarSync('node', [join(dep.repo, 'tools', 'ci', 'limites.ts')], pasta, {
+        HEAD_REF: branch,
+        BASE_SHA: 'origin/main',
+      });
+      f.etapas.push('limites');
+      dep.git([...hooks, 'push', 'origin', branch], pasta);
+      f.etapas.push('push');
+      f.ok = true;
+    } catch (e) {
+      f.erro = curtoErro(e);
+      return gravar();
+    }
+    try {
+      const texto =
+        typeof r.comentario_issue === 'string' && r.comentario_issue.trim()
+          ? r.comentario_issue
+          : String(r.resumo);
+      dep.rodarSync(
+        'gh',
+        ['issue', 'comment', String(t.issue), '--body-file', '-'],
+        pasta,
+        {},
+        `Relatório do modelo ${t.modelo ?? '?'} (branch ${branch}), postado pela ponte.\n\n${texto.slice(0, 60_000)}`,
+      );
+      f.etapas.push('comentario');
+    } catch (e) {
+      f.erro_comentario = curtoErro(e);
+    }
+    return gravar();
   }
 
   function resumo(t: Tarefa) {
@@ -817,8 +1083,14 @@ export function criarPonte(dep: Dependencias) {
     const l = leitura(t);
     const base = { ...resumo(t), conversa: l.conversa ?? t.conversa ?? null };
     const sit = base.situacao;
+    const fin = lerSaida(t.id, 'finalizacao.json');
     const extra = t.executor
-      ? { worktree: t.worktree, custo: l.custo ?? null, tokens: l.tokens ?? null }
+      ? {
+          worktree: t.worktree,
+          custo: l.custo ?? null,
+          tokens: l.tokens ?? null,
+          ...(fin ? { finalizacao: JSON.parse(fin) as Finalizacao } : {}),
+        }
       : {};
     if (sit === 'concluida') {
       return {
@@ -870,6 +1142,7 @@ export function criarPonte(dep: Dependencias) {
     const sit = situacao(anterior);
     if (sit === 'em_andamento')
       throw new ErroDaFerramenta(`a tarefa ${anterior.id} ainda está em andamento`);
+    finalizar(anterior);
     const conversa = leitura(anterior).conversa ?? anterior.conversa;
     if (typeof conversa !== 'string') {
       throw new ErroDaFerramenta(
@@ -913,7 +1186,9 @@ export function criarPonte(dep: Dependencias) {
   function estado(a: Record<string, unknown>) {
     if (a.id === undefined) return { tarefas: todas().map(resumo) };
     if (typeof a.id !== 'string') throw new ErroDaFerramenta('id inválido');
-    return detalhe(ler(a.id));
+    const t = ler(a.id);
+    finalizar(t);
+    return detalhe(t);
   }
 
   function cancelar(a: Record<string, unknown>) {
@@ -989,7 +1264,7 @@ export function criarPonte(dep: Dependencias) {
       if (new Set(branches).size !== branches.length) {
         throw new ErroDaFerramenta('dois modelos dariam o mesmo nome de branch');
       }
-      const removidas = limparAntigas();
+      const { removidas, puladas } = limparAntigas();
       exigirVagas(escolhidos.length);
 
       const agora = dep.agora();
@@ -1050,6 +1325,7 @@ export function criarPonte(dep: Dependencias) {
         modo: modoOk,
         tarefas: iniciadas.map(resumo),
         worktrees_antigas_removidas: removidas,
+        worktrees_antigas_puladas: puladas,
         aviso: 'Rodando em segundo plano. Consulte com ponte_estado.',
       };
     },
@@ -1062,7 +1338,7 @@ export function criarPonte(dep: Dependencias) {
       const prefixo = PREFIXOS[codigo.charAt(0)];
       if (
         typeof branch !== 'string' ||
-        !branch.startsWith(`${prefixo}/${codigo}`) ||
+        !branch.startsWith(`${prefixo}/${codigo}-`) || // com o `-`: B7 não casa B70
         !/^[a-z0-9-]+\/[A-Za-z0-9][A-Za-z0-9-]*$/.test(branch)
       ) {
         throw new ErroDaFerramenta(`branch precisa ser como ${prefixo}/${codigo}-{modelo}`);
@@ -1089,8 +1365,9 @@ export function criarPonte(dep: Dependencias) {
       mkdirSync(raizWorktrees, { recursive: true });
       dep.git(['fetch', 'origin', 'main', branch], dep.repo);
       dep.git(['worktree', 'add', '--detach', pasta, `origin/${branch}`], dep.repo);
-      mkdirSync(join(pastaTarefas, id), { recursive: true });
-      const diff = arquivo(id, 'diff.patch');
+      // O diff vai para DENTRO da worktree (external_directory é negado), fora de qualquer commit.
+      const diff = join(pasta, '.ponte-revisao', 'diff.patch');
+      mkdirSync(dirname(diff), { recursive: true });
       writeFileSync(diff, dep.git(['diff', `origin/main...origin/${branch}`], dep.repo));
       const t = {
         id,
@@ -1134,14 +1411,50 @@ export function criarPonte(dep: Dependencias) {
           `"${vencedora}" não é uma das branches de ${codigo}: ${branches.join(', ')}`,
         );
       }
+      for (const t of doCodigo) finalizar(t);
       const pastas = [...new Set(doCodigo.map((t) => t.worktree).filter((p): p is string => !!p))];
-      for (const p of pastas) removerWorktree(p);
+      const removidas: string[] = [];
+      const puladas: Pulada[] = [];
+      for (const p of pastas) {
+        const r = removerWorktree(p);
+        if (r.removida) removidas.push(p);
+        else puladas.push({ pasta: p, motivo: r.motivo ?? '?' });
+      }
+      // A branch local das perdedoras sai junto (o remoto fica como registro), mas só se a
+      // worktree foi removida e a branch local não tem nada que o remoto não tenha.
+      const perdedoras = branches.filter((b): b is string => !!b && b !== v.branch);
+      const branches_apagadas: string[] = [];
+      const branches_mantidas: Pulada[] = [];
+      for (const b of perdedoras) {
+        const pastaB = trabalho.find((t) => t.branch === b)?.worktree;
+        if (pastaB && !removidas.includes(pastaB)) {
+          branches_mantidas.push({ pasta: b, motivo: 'a worktree não foi removida' });
+          continue;
+        }
+        try {
+          const local = dep.git(['rev-parse', '--verify', `refs/heads/${b}`], dep.repo).trim();
+          const remoto = dep
+            .git(['rev-parse', '--verify', `refs/remotes/origin/${b}`], dep.repo)
+            .trim();
+          if (local !== remoto) {
+            branches_mantidas.push({ pasta: b, motivo: 'a branch local não está no remoto' });
+            continue;
+          }
+          dep.git(['branch', '-D', b], dep.repo);
+          branches_apagadas.push(b);
+        } catch (e) {
+          branches_mantidas.push({ pasta: b, motivo: curtoErro(e) });
+        }
+      }
       return {
         vencedora: v.branch,
-        perdedoras: branches.filter((b) => b !== v.branch),
-        worktrees_removidas: pastas,
+        perdedoras,
+        worktrees_removidas: removidas,
+        worktrees_puladas: puladas,
+        branches_locais_apagadas: branches_apagadas,
+        branches_locais_mantidas: branches_mantidas,
         aviso:
-          'Só as worktrees locais foram removidas. Remoto e PRs ficam como estão: fechar os PRs das perdedoras e o merge são do cto.',
+          'Worktrees com mudanças sem commit não são removidas (sem --force). Remoto e PRs ficam como estão: fechar os PRs das perdedoras e o merge são do cto.',
       };
     },
   };
@@ -1234,12 +1547,22 @@ function dependenciasReais(): Dependencias {
         stdio: ['ignore', 'pipe', 'pipe'],
         maxBuffer: 64 * 1024 * 1024,
       }),
+    rodarSync: (comando, args, cwd, env, entrada) =>
+      execFileSync(comando, args, {
+        cwd,
+        encoding: 'utf8',
+        input: entrada,
+        env: { ...process.env, ...env },
+        stdio: ['pipe', 'pipe', 'pipe'],
+        maxBuffer: 64 * 1024 * 1024,
+      }),
+    // O ambiente já vem montado por `rodar` (fechado para o opencode): nada é somado aqui.
     iniciar: (comando, args, cwd, env) => {
       const filho = spawn(comando, args, {
         cwd,
         detached: true,
         stdio: 'ignore',
-        env: { ...process.env, ...env },
+        env: env as NodeJS.ProcessEnv,
       });
       filho.unref();
       if (filho.pid === undefined) throw new ErroDaFerramenta(`não consegui iniciar ${comando}`);

@@ -106,6 +106,11 @@ describe('limites das branches (ADR-0025 e ADR-0031)', () => {
     expect(verificarLimites('integracao/V1-gemini-4-neon', ['README.md']).ok).toBe(true);
     expect(verificarLimites('integracao/V1-gemini', ['src/contrato/fonte.ts']).ok).toBe(false);
     expect(verificarLimites('integracao/V1-', ['README.md']).ok).toBe(false);
+    // sufixo com `--` ou terminando em `-` é recusado
+    expect(verificarLimites('parte-a/A3--x', ['src/domain/a.ts']).ok).toBe(false);
+    expect(verificarLimites('parte-b/B7-x-', ['src/components/a.tsx']).ok).toBe(false);
+    expect(verificarLimites('parte-b/B7--', ['src/components/a.tsx']).ok).toBe(false);
+    expect(verificarLimites('integracao/V1--x', ['README.md']).ok).toBe(false);
   });
 
   it('integracao/V{n} mexe em qualquer arquivo, menos no contrato', () => {
