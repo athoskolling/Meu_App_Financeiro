@@ -220,10 +220,19 @@ const SAIDA_OPENCODE = jsonl(
 );
 
 describe('modelos.json', () => {
-  it('o arquivo real é versionado, tem o formato certo e começa vazio', () => {
+  it('o arquivo real é versionado, tem o formato certo e só modelos dos executores conhecidos', () => {
     const bruto = JSON.parse(readFileSync('tools/ponte/modelos.json', 'utf8')) as unknown;
-    expect(bruto).toEqual({ modelos: [] });
-    expect(lerModelos()).toEqual([]);
+    const modelos = validarModelos(bruto);
+    expect(lerModelos()).toEqual(modelos);
+    // Lista aprovada pelo dono em 08/12/2026 (docs/equipes/MODELOS.md): cada modelo com papel
+    // de trabalho e de revisão; nada de modelo pago do OpenRouter (sem `:free`).
+    for (const m of modelos) {
+      if (m.executor === 'agy') expect(m.modelo).toMatch(/^gemini-4-(neon|hydrogen|carbon)-/);
+      else expect(m.modelo).toMatch(/^(nvidia\/|opencode\/|openrouter\/.+:free$)/);
+    }
+    const trabalho = new Set(modelos.filter((m) => m.papel === 'trabalho').map((m) => m.modelo));
+    const revisao = new Set(modelos.filter((m) => m.papel === 'revisao').map((m) => m.modelo));
+    expect(revisao).toEqual(trabalho);
   });
 
   it('valida o formato { id, executor, modelo, papel }', () => {
