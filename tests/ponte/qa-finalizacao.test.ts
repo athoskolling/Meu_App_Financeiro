@@ -1,7 +1,7 @@
 /* eslint-disable @typescript-eslint/no-unsafe-member-access, @typescript-eslint/no-unsafe-assignment */
 import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
-import { join } from 'node:path';
+import { basename, join } from 'node:path';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { criarPonte, type Dependencias, type Modelo } from '../../tools/ponte/servidor';
 
@@ -38,6 +38,10 @@ interface Opcoes {
   falhasGit?: string[];
   /** Comandos de rodarSync (comando) que falham. */
   falhasSync?: string[];
+  /** Comandos de rodarSync que saem com este status (1 do check-ignore = nenhum ignorado). */
+  statusSync?: Record<string, number>;
+  /** Arquivos que o check-ignore da ponte diria que estão ignorados. */
+  ignorados?: string[];
 }
 
 const AMBIENTE = {
@@ -66,6 +70,7 @@ function falsa(extra: Partial<Dependencias> = {}, op: Opcoes = {}) {
     entrada?: string;
   }[] = [];
   const vivos = new Set<number>();
+  const ramos = new Map<string, string>();
   let pid = 100;
   let agora = new Date('2026-12-08T12:00:00Z');
   const dep: Dependencias = {
@@ -79,18 +84,33 @@ function falsa(extra: Partial<Dependencias> = {}, op: Opcoes = {}) {
     ambiente: AMBIENTE,
     git: (args, cwd) => {
       git.push({ args, cwd });
-      const chave = args.join(' ');
+      // chave: os args sem os `-c x=y` que a ponte põe na frente
+      const limpo = [...args];
+      while (limpo[0] === '-c') limpo.splice(0, 2);
+      const chave = limpo.join(' ');
       if ((op.falhasGit ?? []).some((f) => chave.startsWith(f)))
         throw new Error(`git ${chave} falhou`);
-      if (args[0] === 'worktree' && args[1] === 'add') {
-        const pasta = args.find((x) => x.startsWith(`${dir}/worktrees/`));
-        if (pasta) mkdirSync(pasta, { recursive: true });
+      if (limpo[0] === 'worktree' && limpo[1] === 'add') {
+        const pasta = limpo.find((x) => x.startsWith(`${dir}/worktrees/`));
+        if (pasta) {
+          mkdirSync(pasta, { recursive: true });
+          // o .git de uma worktree de verdade: um arquivo apontando para o gitdir da cópia da ponte
+          writeFileSync(join(pasta, '.git'), `gitdir: /repo/.git/worktrees/${basename(pasta)}\n`);
+          if (limpo.includes('-b')) ramos.set(pasta, limpo[limpo.indexOf('-b') + 1]!);
+        }
       }
-      return op.saidasGit?.[chave] ?? '';
+      if (op.saidasGit?.[chave] !== undefined) return op.saidasGit[chave];
+      if (chave === 'symbolic-ref --short HEAD') return ramos.get(cwd) ?? '';
+      if (chave === 'remote get-url origin') return 'git@github.com:dono/repo.git';
+      return '';
     },
     rodarSync: (comando, args, cwd, env, entrada) => {
       sync.push({ comando, args, cwd, env, entrada });
       if ((op.falhasSync ?? []).includes(comando)) throw new Error(`${comando} falhou`);
+      const status = op.statusSync?.[comando];
+      if (status !== undefined)
+        throw Object.assign(new Error(`${comando} saiu com ${status}`), { status });
+      if (comando === 'git' && op.ignorados) return op.ignorados.join('\0') + '\0';
       return '';
     },
     iniciar: (comando, args, cwd, env) => {
@@ -210,7 +230,7 @@ describe('QA: finalização pela ponte sob entrada hostil', () => {
       });
       const e = r.estado().finalizacao;
       expect(e.ok, proibido).toBe(false);
-      expect(r.f.git.slice(r.depois).some((g) => g.args[0] === 'reset')).toBe(true);
+      expect(r.f.git.slice(r.depois).some((g) => g.args.includes('reset'))).toBe(true);
       expect(r.f.git.slice(r.depois).some((g) => g.args.includes('commit'))).toBe(false);
     }
   });

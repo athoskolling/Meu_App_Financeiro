@@ -6,9 +6,17 @@
 // Tudo o que a ponte guarda fica fora do repositório (PONTE_DIR).
 
 import { execFileSync, spawn } from 'node:child_process';
-import { existsSync, mkdirSync, readFileSync, readdirSync, rmSync, writeFileSync } from 'node:fs';
+import {
+  existsSync,
+  lstatSync,
+  mkdirSync,
+  readFileSync,
+  readdirSync,
+  rmSync,
+  writeFileSync,
+} from 'node:fs';
 import { homedir } from 'node:os';
-import { dirname, isAbsolute, join, relative, resolve, sep } from 'node:path';
+import { basename, dirname, isAbsolute, join, relative, resolve, sep } from 'node:path';
 import { createInterface } from 'node:readline';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 
@@ -171,14 +179,29 @@ export const CONFIGS_DO_OPENCODE = [
   '.opencode',
 ];
 
-/** O que a ponte nunca commita, mesmo que o modelo tenha criado. */
+/**
+ * O que a ponte nunca commita, mesmo que o modelo tenha criado. `.gitignore` e `.gitattributes`
+ * (em qualquer pasta) também: o modelo poderia apagar a barreira que esconde dados financeiros.
+ */
 export function arquivoProibido(caminho: string): boolean {
+  const nome = caminho.split('/').pop() ?? '';
   return (
     /(^|\/)opencode\.jsonc?$/.test(caminho) ||
     /(^|\/)\.opencode(\.json)?(\/|$)/.test(caminho) ||
-    (/(^|\/)\.env/.test(caminho) && !/(^|\/)\.env\.example$/.test(caminho)) ||
-    /^private\//.test(caminho)
+    nome === '.gitignore' ||
+    nome === '.gitattributes' ||
+    ((nome.startsWith('.env') || nome.endsWith('.env')) && nome !== '.env.example') ||
+    /(^|\/)private\//.test(caminho)
   );
+}
+
+/** O ambiente sem as variáveis `GIT_*` do dono (elas poderiam apontar o git para outro lugar). */
+export function ambienteSemGit(origem: Record<string, string | undefined>): Record<string, string> {
+  const env: Record<string, string> = {};
+  for (const [k, v] of Object.entries(origem)) {
+    if (v !== undefined && !k.startsWith('GIT_')) env[k] = v;
+  }
+  return { ...env, GIT_TERMINAL_PROMPT: '0' };
 }
 
 /** Mensagem de commit vinda do JSON do modelo: uma linha, sem controles, limitada. */
@@ -806,6 +829,31 @@ export function criarPonte(dep: Dependencias) {
     return rel !== '' && rel !== '..' && !rel.startsWith(`..${sep}`) && !isAbsolute(rel);
   }
 
+  /** git da ponte dentro de uma pasta que o modelo controla: sem fsmonitor e sem hooks. */
+  const gitDaPonte = (args: string[], cwd: string) =>
+    dep.git(['-c', 'core.fsmonitor=false', '-c', 'core.hooksPath=/dev/null', ...args], cwd);
+
+  /** O `.git` da worktree é um arquivo de texto que o modelo poderia reescrever. */
+  function conferirGitdir(pasta: string): void {
+    const bruto = dep
+      .git(['rev-parse', '--path-format=absolute', '--git-common-dir'], dep.repo)
+      .trim();
+    const comum = bruto ? resolve(dep.repo, bruto) : join(dep.repo, '.git');
+    const esperado = `gitdir: ${join(comum, 'worktrees', basename(pasta))}`;
+    let ok = false;
+    try {
+      const caminho = join(pasta, '.git');
+      ok = lstatSync(caminho).isFile() && readFileSync(caminho, 'utf8').trim() === esperado;
+    } catch {
+      /* sem .git: adulterado */
+    }
+    if (!ok) {
+      throw new Error(
+        `o .git da worktree não é "${esperado}" (adulterado?): a ponte não roda git nela`,
+      );
+    }
+  }
+
   function marcarRemovida(pasta: string): void {
     for (const t of todas()) {
       if (t.worktree === pasta) writeFileSync(arquivo(t.id, 'worktree-removida'), '');
@@ -819,9 +867,13 @@ export function criarPonte(dep: Dependencias) {
     }
     const p = resolve(pasta);
     if (existsSync(p)) {
-      rmSync(join(p, '.ponte-revisao'), { recursive: true, force: true }); // diff feito pela ponte
+      // Pastas da própria ponte e do modelo (temporários): fora do commit, não contam como sujeira.
+      for (const d of ['.ponte-revisao', '.ponte-tmp']) {
+        rmSync(join(p, d), { recursive: true, force: true });
+      }
       try {
-        if (dep.git(['status', '--porcelain'], p).trim()) {
+        conferirGitdir(p);
+        if (gitDaPonte(['status', '--porcelain'], p).trim()) {
           return { removida: false, motivo: 'tem mudanças sem commit' };
         }
         dep.git(['worktree', 'remove', p], dep.repo);
@@ -963,33 +1015,53 @@ export function criarPonte(dep: Dependencias) {
   }
 
   interface Finalizacao {
+    /** `finalizando`: marca gravada antes do push (não repete); `push_falhou`: tenta de novo. */
+    estado: 'finalizando' | 'ok' | 'recusada' | 'push_falhou';
     ok: boolean;
     etapas: string[];
     erro?: string;
+    comentario?: 'postando' | 'postado' | 'falhou';
     erro_comentario?: string;
   }
 
   const curtoErro = (e: unknown) => (e instanceof Error ? e.message : String(e)).slice(0, 500);
 
+  /** `dono/repo` do remoto da CÓPIA DA PONTE (a worktree é do modelo e não vale). */
+  function repositorioGithub(): string {
+    const url = dep.git(['remote', 'get-url', 'origin'], dep.repo).trim();
+    const m = /github\.com[:/]([A-Za-z0-9_.-]+)\/([A-Za-z0-9_.-]+?)(?:\.git)?\/?$/.exec(url);
+    if (!m) throw new Error('não entendi o remoto origin da cópia da ponte');
+    return `${m[1]}/${m[2]}`;
+  }
+
   /**
    * Depois que o opencode termina com `pronto`, a PONTE (código confiável, sem shell) faz o que o
-   * modelo não pode: add, commit, limites, push e o comentário na issue. Roda uma vez por tarefa
-   * (marca em finalizacao.json) e é chamada por ponte_estado, ponte_responder e ponte_escolher.
+   * modelo não pode: add, commit, limites, push e o comentário na issue.
+   * - Antes de qualquer git: `.git` da worktree conferido, HEAD na branch da tarefa.
+   * - A marca `finalizando` vai para o disco ANTES do push; o comentário é tentado uma vez só;
+   *   falha de push (rede) fica em `push_falhou` e é tentada de novo na próxima consulta.
+   * Chamada por ponte_estado (com id), ponte_responder e ponte_escolher.
    */
   function finalizar(t: Tarefa): Finalizacao | null {
     if (t.executor !== 'opencode' || t.tipo === 'revisao') return null;
     const marca = arquivo(t.id, 'finalizacao.json');
-    if (existsSync(marca)) return JSON.parse(readFileSync(marca, 'utf8')) as Finalizacao;
-    if (situacao(t) !== 'concluida') return null;
-    const r = leitura(t).resposta as Record<string, unknown>;
-    const f: Finalizacao = { ok: false, etapas: [] };
-    const gravar = () => {
-      writeFileSync(marca, JSON.stringify(f, null, 2));
-      return f;
+    const salvar = (x: Finalizacao) => {
+      writeFileSync(marca, JSON.stringify(x, null, 2));
+      return x;
     };
-    if (r.situacao !== 'pronto') {
+    let f: Finalizacao;
+    if (existsSync(marca)) {
+      f = JSON.parse(readFileSync(marca, 'utf8')) as Finalizacao;
+      if (f.estado !== 'push_falhou') return f;
+    } else {
+      if (situacao(t) !== 'concluida') return null;
+      f = { estado: 'recusada', ok: false, etapas: [] };
+    }
+    const retentativa = f.estado === 'push_falhou';
+    const r = leitura(t).resposta as Record<string, unknown>;
+    if (!retentativa && r.situacao !== 'pronto') {
       f.erro = `situacao "${String(r.situacao)}": a ponte só commita e dá push quando o modelo diz "pronto"`;
-      return gravar();
+      return salvar(f);
     }
     const pasta = t.worktree;
     const branch = t.branch;
@@ -1003,44 +1075,95 @@ export function criarPonte(dep: Dependencias) {
         throw new Error('worktree ou branch inválida');
       }
       if (!dep.rodarSync) throw new Error('rodarSync não configurado');
-      const hooks = ['-c', 'core.hooksPath=/dev/null']; // hooks do repositório são código do modelo
-      dep.git(['add', '-A', '--', '.', ':(exclude).ponte-tmp', ':(exclude).ponte-revisao'], pasta);
-      const staged = dep
-        .git(['diff', '--cached', '--name-only', '-z'], pasta)
-        .split('\0')
-        .filter(Boolean);
-      const proibidos = staged.filter(arquivoProibido);
-      if (proibidos.length) {
-        dep.git(['reset', '-q'], pasta);
-        throw new Error(
-          `arquivos proibidos no commit (nada foi commitado): ${proibidos.join(', ')}`,
+      conferirGitdir(pasta);
+      const atual = gitDaPonte(['symbolic-ref', '--short', 'HEAD'], pasta).trim();
+      if (atual !== branch) throw new Error(`a worktree está em "${atual}", e não em ${branch}`);
+      if (!retentativa) {
+        gitDaPonte(
+          ['add', '-A', '--', '.', ':(exclude).ponte-tmp', ':(exclude).ponte-revisao'],
+          pasta,
         );
-      }
-      f.etapas.push(`add (${staged.length} arquivos)`);
-      if (staged.length) {
-        const msg = sanearMensagem(
-          r.mensagem_commit,
-          `${t.codigo}: alterações de ${t.modelo ?? 'modelo'}`,
-        );
-        dep.git([...hooks, 'commit', '-m', msg], pasta);
-        f.etapas.push('commit');
-      } else if (
-        Number(dep.git(['rev-list', '--count', 'origin/main..HEAD'], pasta).trim() || '0') === 0
-      ) {
-        throw new Error('o modelo disse "pronto", mas não há nada para commitar');
+        const staged = gitDaPonte(['diff', '--cached', '--name-only', '-z'], pasta)
+          .split('\0')
+          .filter(Boolean);
+        const recusar = (motivo: string, lista: string[]): never => {
+          gitDaPonte(['reset', '-q'], pasta);
+          throw new Error(`${motivo} (nada foi commitado): ${lista.join(', ')}`);
+        };
+        const proibidos = staged.filter(arquivoProibido);
+        if (proibidos.length) recusar('arquivos proibidos no commit', proibidos);
+        // O .gitignore CONFIÁVEL é o da cópia da ponte, não o da worktree (que o modelo edita).
+        if (staged.length) {
+          let saida = '';
+          try {
+            saida = dep.rodarSync(
+              'git',
+              ['-C', dep.repo, 'check-ignore', '--no-index', '--stdin', '-z'],
+              dep.repo,
+              {},
+              staged.join('\0') + '\0',
+            );
+          } catch (e) {
+            // status 1 = nenhum ignorado; qualquer outro erro é recusa (falha fechada)
+            if ((e as { status?: number }).status !== 1) {
+              recusar('não consegui conferir o .gitignore da ponte', [curtoErro(e)]);
+            }
+          }
+          const ignorados = saida.split('\0').filter(Boolean);
+          if (ignorados.length) recusar('arquivos que o .gitignore da ponte ignora', ignorados);
+        }
+        f.etapas.push(`add (${staged.length} arquivos)`);
+        if (staged.length) {
+          const msg = sanearMensagem(
+            r.mensagem_commit,
+            `${t.codigo}: alterações de ${t.modelo ?? 'modelo'}`,
+          );
+          gitDaPonte(['commit', '-m', msg], pasta);
+          f.etapas.push('commit');
+        } else if (
+          Number(gitDaPonte(['rev-list', '--count', 'origin/main..HEAD'], pasta).trim() || '0') ===
+          0
+        ) {
+          throw new Error('o modelo disse "pronto", mas não há nada para commitar');
+        }
       }
       dep.rodarSync('node', [join(dep.repo, 'tools', 'ci', 'limites.ts')], pasta, {
         HEAD_REF: branch,
         BASE_SHA: 'origin/main',
       });
-      f.etapas.push('limites');
-      dep.git([...hooks, 'push', 'origin', branch], pasta);
-      f.etapas.push('push');
-      f.ok = true;
+      if (!f.etapas.includes('limites')) f.etapas.push('limites');
     } catch (e) {
+      f.estado = 'recusada';
+      f.ok = false;
       f.erro = curtoErro(e);
-      return gravar();
+      return salvar(f);
     }
+    // Marca ANTES do push: outra consulta, outra sessão ou uma queda não repetem o push.
+    f.estado = 'finalizando';
+    delete f.erro;
+    if (retentativa) salvar(f);
+    else {
+      try {
+        writeFileSync(marca, JSON.stringify(f, null, 2), { flag: 'wx' });
+      } catch {
+        return JSON.parse(readFileSync(marca, 'utf8')) as Finalizacao; // outra sessão já cuida
+      }
+    }
+    try {
+      gitDaPonte(['push', 'origin', `HEAD:refs/heads/${branch}`], pasta);
+    } catch (e) {
+      f.estado = 'push_falhou';
+      f.erro = curtoErro(e);
+      return salvar(f);
+    }
+    f.etapas.push('push');
+    f.ok = true;
+    if (f.comentario) {
+      f.estado = 'ok'; // o comentário já foi tentado: só uma vez
+      return salvar(f);
+    }
+    f.comentario = 'postando';
+    salvar(f);
     try {
       const texto =
         typeof r.comentario_issue === 'string' && r.comentario_issue.trim()
@@ -1048,16 +1171,20 @@ export function criarPonte(dep: Dependencias) {
           : String(r.resumo);
       dep.rodarSync(
         'gh',
-        ['issue', 'comment', String(t.issue), '--body-file', '-'],
-        pasta,
+        ['issue', 'comment', String(t.issue), '-R', repositorioGithub(), '--body-file', '-'],
+        dep.repo,
         {},
-        `Relatório do modelo ${t.modelo ?? '?'} (branch ${branch}), postado pela ponte.\n\n${texto.slice(0, 60_000)}`,
+        // `@` seguido de espaço invisível não notifica ninguém (o texto é do modelo)
+        `Relatório do modelo ${t.modelo ?? '?'} (branch ${branch}), postado pela ponte.\n\n${texto.slice(0, 60_000).replace(/@/g, '@\u200b')}`,
       );
+      f.comentario = 'postado';
       f.etapas.push('comentario');
     } catch (e) {
+      f.comentario = 'falhou';
       f.erro_comentario = curtoErro(e);
     }
-    return gravar();
+    f.estado = 'ok';
+    return salvar(f);
   }
 
   function resumo(t: Tarefa) {
@@ -1544,6 +1671,7 @@ function dependenciasReais(): Dependencias {
       execFileSync('git', args, {
         cwd,
         encoding: 'utf8',
+        env: ambienteSemGit(process.env) as NodeJS.ProcessEnv,
         stdio: ['ignore', 'pipe', 'pipe'],
         maxBuffer: 64 * 1024 * 1024,
       }),
@@ -1552,7 +1680,7 @@ function dependenciasReais(): Dependencias {
         cwd,
         encoding: 'utf8',
         input: entrada,
-        env: { ...process.env, ...env },
+        env: { ...ambienteSemGit(process.env), ...env } as NodeJS.ProcessEnv,
         stdio: ['pipe', 'pipe', 'pipe'],
         maxBuffer: 64 * 1024 * 1024,
       }),

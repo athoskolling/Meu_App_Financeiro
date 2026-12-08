@@ -1,10 +1,11 @@
-/* eslint-disable @typescript-eslint/no-unsafe-member-access, @typescript-eslint/no-unsafe-call */
+/* eslint-disable @typescript-eslint/no-unsafe-member-access, @typescript-eslint/no-unsafe-call, @typescript-eslint/no-unsafe-assignment */
 import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
-import { join } from 'node:path';
+import { basename, join } from 'node:path';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import {
   ambienteFechadoOpencode,
+  ambienteSemGit,
   argsOpencode,
   arquivoProibido,
   COMANDOS_LEITURA,
@@ -55,6 +56,12 @@ interface Opcoes {
   falhasGit?: string[];
   /** Comandos de rodarSync (comando) que falham. */
   falhasSync?: string[];
+  /** Comandos de rodarSync que saem com este status (1 do check-ignore = nenhum ignorado). */
+  statusSync?: Record<string, number>;
+  /** Arquivos que o check-ignore da ponte diria que estão ignorados. */
+  ignorados?: string[];
+  /** Chamado quando o git falso recebe um push (a marca já deve estar no disco). */
+  aoEmpurrar?: () => void;
 }
 
 const AMBIENTE = {
@@ -83,6 +90,7 @@ function falsa(extra: Partial<Dependencias> = {}, op: Opcoes = {}) {
     entrada?: string;
   }[] = [];
   const vivos = new Set<number>();
+  const ramos = new Map<string, string>();
   let pid = 100;
   let agora = new Date('2026-12-08T12:00:00Z');
   const dep: Dependencias = {
@@ -96,18 +104,34 @@ function falsa(extra: Partial<Dependencias> = {}, op: Opcoes = {}) {
     ambiente: AMBIENTE,
     git: (args, cwd) => {
       git.push({ args, cwd });
-      const chave = args.join(' ');
+      // chave: os args sem os `-c x=y` que a ponte põe na frente
+      const limpo = [...args];
+      while (limpo[0] === '-c') limpo.splice(0, 2);
+      const chave = limpo.join(' ');
+      if (chave.startsWith('push')) op.aoEmpurrar?.();
       if ((op.falhasGit ?? []).some((f) => chave.startsWith(f)))
         throw new Error(`git ${chave} falhou`);
-      if (args[0] === 'worktree' && args[1] === 'add') {
-        const pasta = args.find((x) => x.startsWith(`${dir}/worktrees/`));
-        if (pasta) mkdirSync(pasta, { recursive: true });
+      if (limpo[0] === 'worktree' && limpo[1] === 'add') {
+        const pasta = limpo.find((x) => x.startsWith(`${dir}/worktrees/`));
+        if (pasta) {
+          mkdirSync(pasta, { recursive: true });
+          // o .git de uma worktree de verdade: um arquivo apontando para o gitdir da cópia da ponte
+          writeFileSync(join(pasta, '.git'), `gitdir: /repo/.git/worktrees/${basename(pasta)}\n`);
+          if (limpo.includes('-b')) ramos.set(pasta, limpo[limpo.indexOf('-b') + 1]!);
+        }
       }
-      return op.saidasGit?.[chave] ?? '';
+      if (op.saidasGit?.[chave] !== undefined) return op.saidasGit[chave];
+      if (chave === 'symbolic-ref --short HEAD') return ramos.get(cwd) ?? '';
+      if (chave === 'remote get-url origin') return 'git@github.com:dono/repo.git';
+      return '';
     },
     rodarSync: (comando, args, cwd, env, entrada) => {
       sync.push({ comando, args, cwd, env, entrada });
       if ((op.falhasSync ?? []).includes(comando)) throw new Error(`${comando} falhou`);
+      const status = op.statusSync?.[comando];
+      if (status !== undefined)
+        throw Object.assign(new Error(`${comando} saiu com ${status}`), { status });
+      if (comando === 'git' && op.ignorados) return op.ignorados.join('\0') + '\0';
       return '';
     },
     iniciar: (comando, args, cwd, env) => {
@@ -990,8 +1014,9 @@ const saidaOc = (resposta: object) =>
 
 describe('finalização pela ponte (add, commit, limites, push e comentário)', () => {
   const BRANCH = 'parte-b/B7-opencode-big-pickle';
-  const HOOKS = ['-c', 'core.hooksPath=/dev/null'];
+  const SEG = ['-c', 'core.fsmonitor=false', '-c', 'core.hooksPath=/dev/null'];
   const ARQUIVOS = { 'diff --cached --name-only -z': 'src/a.ts\0tests/a.test.ts\0' };
+  const PASTA = () => join(dir, 'worktrees', 'parte-b-B7-opencode-big-pickle');
 
   function pronta(op: Opcoes = {}, resposta: object = RESPOSTA_OC) {
     rmSync(join(dir, 'worktrees'), { recursive: true, force: true }); // várias por teste
@@ -1002,33 +1027,49 @@ describe('finalização pela ponte (add, commit, limites, push e comentário)', 
     const depois = f.git.length;
     return { f, id, depois, estado: () => chamar(f, 'ponte_estado', { id }).json() };
   }
+  const limpo = (args: string[]) => args.filter((_, i) => i >= 4 || args[0] !== '-c').join(' ');
+  const marcaDe = (id: string) =>
+    JSON.parse(readFileSync(join(dir, 'tarefas', id, 'finalizacao.json'), 'utf8')) as Record<
+      string,
+      any // eslint-disable-line @typescript-eslint/no-explicit-any
+    >;
 
-  it('faz add, commit, limites e push exato, e posta o comentário por stdin', () => {
+  it('faz tudo com git sem fsmonitor/hooks, no HEAD da branch, e comenta com -R fixo no cwd da cópia', () => {
     const { f, depois, estado } = pronta();
     const e = estado();
     expect(e.finalizacao).toEqual({
+      estado: 'ok',
       ok: true,
       etapas: ['add (2 arquivos)', 'commit', 'limites', 'push', 'comentario'],
+      comentario: 'postado',
     });
-    const pasta = join(dir, 'worktrees', 'parte-b-B7-opencode-big-pickle');
-    const novos = f.git.slice(depois);
-    expect(novos.every((g) => g.cwd === pasta)).toBe(true);
-    expect(novos.map((g) => g.args)).toEqual([
-      ['add', '-A', '--', '.', ':(exclude).ponte-tmp', ':(exclude).ponte-revisao'],
-      ['diff', '--cached', '--name-only', '-z'],
-      [...HOOKS, 'commit', '-m', 'B7: tela de importação'],
-      [...HOOKS, 'push', 'origin', BRANCH],
+    const naPasta = f.git.slice(depois).filter((g) => g.cwd === PASTA());
+    // TODO comando git na worktree leva -c core.fsmonitor=false -c core.hooksPath=/dev/null
+    for (const g of naPasta) expect(g.args.slice(0, 4)).toEqual(SEG);
+    expect(naPasta.map((g) => limpo(g.args))).toEqual([
+      'symbolic-ref --short HEAD',
+      'add -A -- . :(exclude).ponte-tmp :(exclude).ponte-revisao',
+      'diff --cached --name-only -z',
+      'commit -m B7: tela de importação',
+      `push origin HEAD:refs/heads/${BRANCH}`,
     ]);
-    const [limites, gh] = f.sync;
+    const [ignore, limites, gh] = f.sync;
+    expect(ignore).toMatchObject({
+      comando: 'git',
+      args: ['-C', '/repo', 'check-ignore', '--no-index', '--stdin', '-z'],
+      cwd: '/repo',
+      entrada: 'src/a.ts\0tests/a.test.ts\0',
+    });
     expect(limites).toMatchObject({
       comando: 'node',
       args: ['/repo/tools/ci/limites.ts'], // o limites da ponte, não o da worktree
-      cwd: pasta,
+      cwd: PASTA(),
       env: { HEAD_REF: BRANCH, BASE_SHA: 'origin/main' },
     });
     expect(gh).toMatchObject({
       comando: 'gh',
-      args: ['issue', 'comment', '204', '--body-file', '-'],
+      args: ['issue', 'comment', '204', '-R', 'dono/repo', '--body-file', '-'],
+      cwd: '/repo', // nunca a worktree do modelo
     });
     expect(gh!.entrada).toContain('## Relatório');
     expect(gh!.entrada).toContain(BRANCH);
@@ -1040,59 +1081,196 @@ describe('finalização pela ponte (add, commit, limites, push e comentário)', 
     const n = f.git.length;
     estado();
     expect(f.git.length).toBe(n);
-    expect(f.sync).toHaveLength(2);
+    expect(f.sync).toHaveLength(3);
   });
 
-  it('recusa opencode.json, .opencode, .env* e private/ no commit, e desfaz o add', () => {
+  it('recusa .gitignore e .gitattributes (qualquer nível), opencode, .env*, *.env e private/, e desfaz o add', () => {
     for (const proibido of [
+      '.gitignore',
+      'apps/web/.gitignore',
+      '.gitattributes',
+      'x/.gitattributes',
       'opencode.json',
       'x/opencode.jsonc',
       '.opencode/a.json',
       '.env',
       'apps/.env.local',
+      'secrets.env',
       'private/dump.csv',
+      'apps/private/x.csv',
     ]) {
       const { f, depois, estado } = pronta({
         saidasGit: { 'diff --cached --name-only -z': `src/a.ts\0${proibido}\0` },
       });
       const e = estado();
-      expect(e.finalizacao.ok).toBe(false);
+      expect(e.finalizacao.ok, proibido).toBe(false);
       expect(e.finalizacao.erro).toContain(proibido);
-      const args = f.git.slice(depois).map((g) => g.args);
-      expect(args).toContainEqual(['reset', '-q']);
-      expect(args.some((a) => a.includes('commit') || a.includes('push'))).toBe(false);
+      const args = f.git.slice(depois).map((g) => limpo(g.args));
+      expect(args).toContain('reset -q');
+      expect(args.some((a) => a.startsWith('commit') || a.startsWith('push'))).toBe(false);
       expect(f.sync).toHaveLength(0);
     }
     expect(arquivoProibido('.env.example')).toBe(false); // o modelo de variáveis do repo é versionado
     expect(arquivoProibido('src/app/page.tsx')).toBe(false);
+    expect(arquivoProibido('drizzle/0001_x.sql')).toBe(false); // quem decide é o .gitignore da ponte
+  });
+
+  it('confere cada arquivo contra o .gitignore da cópia da ponte', () => {
+    const { f, depois, estado } = pronta({ ignorados: ['data/extrato.csv'] });
+    const e = estado();
+    expect(e.finalizacao.ok).toBe(false);
+    expect(e.finalizacao.erro).toContain('data/extrato.csv');
+    const args = f.git.slice(depois).map((g) => limpo(g.args));
+    expect(args).toContain('reset -q');
+    expect(args.some((a) => a.startsWith('commit'))).toBe(false);
+    expect(f.sync.map((x) => x.comando)).toEqual(['git']); // nem limites nem push
+  });
+
+  it('check-ignore com status 1 (nada ignorado) passa; outro erro recusa (falha fechada)', () => {
+    expect(pronta({ statusSync: { git: 1 } }).estado().finalizacao.ok).toBe(true);
+    const r = pronta({ statusSync: { git: 128 } });
+    const e = r.estado().finalizacao;
+    expect(e.ok).toBe(false);
+    expect(e.erro).toContain('.gitignore da ponte');
+    expect(r.f.git.some((g) => limpo(g.args).startsWith('commit'))).toBe(false);
   });
 
   it('se o limites reprovar, não dá push nem comenta', () => {
     const { f, depois, estado } = pronta({ falhasSync: ['node'] });
     const e = estado();
-    expect(e.finalizacao).toMatchObject({ ok: false, etapas: ['add (2 arquivos)', 'commit'] });
+    expect(e.finalizacao).toMatchObject({ estado: 'recusada', ok: false });
+    expect(e.finalizacao.etapas).toEqual(['add (2 arquivos)', 'commit']);
     expect(f.git.slice(depois).some((g) => g.args.includes('push'))).toBe(false);
-    expect(f.sync.map((x) => x.comando)).toEqual(['node']);
+    expect(f.sync.map((x) => x.comando)).toEqual(['git', 'node']);
   });
 
-  it('falha no comentário não desfaz o push, e fica registrada', () => {
-    const { estado } = pronta({ falhasSync: ['gh'] });
-    const e = estado();
-    expect(e.finalizacao).toMatchObject({ ok: true, erro_comentario: 'gh falhou' });
+  it('.git adulterado: nenhum git nem gh roda na worktree, e a tarefa fica marcada', () => {
+    for (const adulterar of [
+      (p: string) => writeFileSync(join(p, '.git'), 'gitdir: /tmp/falso/.git/worktrees/x\n'),
+      (p: string) => writeFileSync(join(p, '.git'), 'gitdir: /repo/.git/worktrees/outra\n'),
+      (p: string) => {
+        rmSync(join(p, '.git'));
+        mkdirSync(join(p, '.git')); // pasta no lugar do arquivo
+      },
+    ]) {
+      const { f, id, depois, estado } = pronta();
+      adulterar(PASTA());
+      const e = estado();
+      expect(e.finalizacao.ok).toBe(false);
+      expect(e.finalizacao.erro).toContain('.git');
+      expect(f.git.slice(depois).filter((g) => g.cwd === PASTA())).toHaveLength(0);
+      expect(f.sync).toHaveLength(0);
+      expect(marcaDe(id).estado).toBe('recusada');
+    }
   });
 
-  it('só finaliza quando o modelo diz "pronto"', () => {
-    const { f, depois, estado } = pronta({}, { ...RESPOSTA_OC, situacao: 'bloqueado' });
+  it('a remoção também confere o .git antes de rodar status', () => {
+    const f = falsa();
+    delegar(f, 'comparar', ['pickle', 'mimo']);
+    f.vivos.clear();
+    writeFileSync(join(PASTA(), '.git'), 'gitdir: /tmp/falso\n');
+    const r = chamar(f, 'ponte_escolher', { codigo: 'B7', vencedora: 'mimo' }).json();
+    expect(r.worktrees_puladas).toHaveLength(1);
+    expect(r.worktrees_puladas[0].motivo).toContain('.git');
+    expect(f.git.filter((g) => g.cwd === PASTA())).toHaveLength(0);
+  });
+
+  it('exige HEAD na branch da tarefa antes de qualquer add ou commit', () => {
+    const { f, depois, estado } = pronta({
+      saidasGit: { ...ARQUIVOS, 'symbolic-ref --short HEAD': 'main' },
+    });
     const e = estado();
     expect(e.finalizacao.ok).toBe(false);
-    expect(e.finalizacao.erro).toContain('bloqueado');
-    expect(f.git.slice(depois)).toHaveLength(0);
+    expect(e.finalizacao.erro).toContain('"main"');
+    expect(f.git.slice(depois).map((g) => limpo(g.args))).not.toContain('reset -q');
+    expect(f.git.slice(depois).some((g) => limpo(g.args).startsWith('add'))).toBe(false);
     expect(f.sync).toHaveLength(0);
   });
 
-  it('pronto sem nada a commitar é erro', () => {
-    const { estado } = pronta({ saidasGit: { 'diff --cached --name-only -z': '' } });
-    expect(estado().finalizacao.erro).toContain('nada para commitar');
+  it('grava a marca "finalizando" ANTES do push', () => {
+    let marca: Record<string, unknown> | undefined;
+    const r = pronta({ aoEmpurrar: () => (marca = marcaDe(r.id)) });
+    r.estado();
+    expect(marca).toMatchObject({ estado: 'finalizando' });
+    expect(marcaDe(r.id).estado).toBe('ok');
+  });
+
+  it('push que falha por rede é repetido e o comentário sai uma vez', () => {
+    const falhas = ['push'];
+    const { f, estado } = pronta({ falhasGit: falhas });
+    expect(estado().finalizacao.estado).toBe('push_falhou');
+    falhas.length = 0; // a rede voltou
+    const e = estado().finalizacao;
+    expect(e).toMatchObject({ estado: 'ok', ok: true, comentario: 'postado' });
+    expect(f.git.filter((g) => g.args.includes('push'))).toHaveLength(2);
+    expect(f.sync.filter((x) => x.comando === 'gh')).toHaveLength(1);
+    estado();
+    expect(f.git.filter((g) => g.args.includes('push'))).toHaveLength(2);
+    expect(f.sync.filter((x) => x.comando === 'gh')).toHaveLength(1);
+  });
+
+  it('o comentário é tentado uma vez: se falhar, não repete, e o push não se desfaz', () => {
+    const { f, estado } = pronta({ falhasSync: ['gh'] });
+    expect(estado().finalizacao).toMatchObject({
+      estado: 'ok',
+      ok: true,
+      comentario: 'falhou',
+      erro_comentario: 'gh falhou',
+    });
+    estado();
+    expect(f.sync.filter((x) => x.comando === 'gh')).toHaveLength(1);
+  });
+
+  it('uma marca "finalizando" (queda no meio) não repete push nem comentário', () => {
+    const { f, id, estado } = pronta();
+    writeFileSync(
+      join(dir, 'tarefas', id, 'finalizacao.json'),
+      JSON.stringify({ estado: 'finalizando', ok: false, etapas: ['add (2 arquivos)'] }),
+    );
+    const n = f.git.length;
+    expect(estado().finalizacao.estado).toBe('finalizando');
+    expect(f.git.length).toBe(n);
+    expect(f.sync).toHaveLength(0);
+  });
+
+  it('escapa @ no comentário do modelo (sem notificar terceiros)', () => {
+    const { f, estado } = pronta({}, { ...RESPOSTA_OC, comentario_issue: 'oi @dono e @time/x' });
+    estado();
+    const entrada = f.sync.find((x) => x.comando === 'gh')!.entrada!;
+    expect(entrada).toContain('@​dono');
+    expect(entrada).toContain('@​time/x');
+    expect(entrada).not.toMatch(/@[a-z]/);
+  });
+
+  it('só comenta se o remoto da cópia da ponte for um repositório do GitHub', () => {
+    const { f, estado } = pronta({
+      saidasGit: { ...ARQUIVOS, 'remote get-url origin': '/um/caminho/local' },
+    });
+    const e = estado().finalizacao;
+    expect(e).toMatchObject({ ok: true, comentario: 'falhou' });
+    expect(e.erro_comentario).toContain('remoto');
+    expect(f.sync.some((x) => x.comando === 'gh')).toBe(false);
+  });
+
+  it('o git da ponte roda sem as variáveis GIT_* do dono', () => {
+    const env = ambienteSemGit({
+      PATH: '/bin',
+      GIT_DIR: '/x',
+      GIT_SSH_COMMAND: 'evil',
+      HOME: '/h',
+    });
+    expect(env).toEqual({ PATH: '/bin', HOME: '/h', GIT_TERMINAL_PROMPT: '0' });
+  });
+
+  it('a worktree com .ponte-tmp/ esquecido ainda pode ser removida', () => {
+    const f = falsa();
+    delegar(f, 'comparar', ['pickle', 'mimo']);
+    f.vivos.clear();
+    mkdirSync(join(PASTA(), '.ponte-tmp'));
+    writeFileSync(join(PASTA(), '.ponte-tmp', 'print.png'), 'x');
+    const r = chamar(f, 'ponte_escolher', { codigo: 'B7', vencedora: 'mimo' }).json();
+    expect(r.worktrees_removidas).toContain(PASTA());
+    expect(existsSync(join(PASTA(), '.ponte-tmp'))).toBe(false);
   });
 
   it('ponte_responder e ponte_escolher também finalizam antes de seguir', () => {
@@ -1116,6 +1294,16 @@ describe('finalização pela ponte (add, commit, limites, push e comentário)', 
     const { f, depois, estado } = pronta({}, { ...RESPOSTA_OC, mensagem_commit: 'a\nb\u0007c' });
     estado();
     expect(f.git.slice(depois).find((g) => g.args.includes('commit'))!.args).toContain('a b c');
+  });
+
+  it('só finaliza quando o modelo diz "pronto", e "pronto" sem nada a commitar é erro', () => {
+    const r = pronta({}, { ...RESPOSTA_OC, situacao: 'bloqueado' });
+    const e = r.estado().finalizacao;
+    expect(e.erro).toContain('bloqueado');
+    expect(r.f.git.slice(r.depois)).toHaveLength(0);
+    expect(
+      pronta({ saidasGit: { 'diff --cached --name-only -z': '' } }).estado().finalizacao.erro,
+    ).toContain('nada para commitar');
   });
 
   it('a resposta do opencode sem mensagem_commit e comentario_issue não vale', () => {
