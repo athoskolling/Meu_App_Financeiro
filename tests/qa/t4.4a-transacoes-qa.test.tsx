@@ -148,13 +148,13 @@ describe('QA T4.4a: Busca case-insensitive', () => {
 });
 
 describe('QA T4.4a: Acessibilidade e estados opcionais de TelaTransacoes', () => {
-  it('renderiza <table> com <th scope="col"> nas 5 colunas e botão de setembro com aria-disabled="true"', async () => {
+  it('renderiza <table> com <th scope="col"> nas 5 colunas e link de setembro para ?mes=2026-09', async () => {
     const html = renderToStaticMarkup(
       await PaginaTransacoes({ searchParams: Promise.resolve({}) }),
     );
     const ths = extrairTags(html, 'th');
-    const botaoSetembro = extrairTags(html, 'button').find(
-      (b) => textoLimpo(b.conteudo) === 'Carregar lançamentos de setembro',
+    const linkSetembro = extrairTags(html, 'a').find(
+      (a) => textoLimpo(a.conteudo) === 'Carregar lançamentos de setembro',
     );
 
     expect(ths.map((th) => obterAtributo(th.attrs, 'scope'))).toEqual([
@@ -171,8 +171,8 @@ describe('QA T4.4a: Acessibilidade e estados opcionais de TelaTransacoes', () =>
       'Conta',
       'Valor',
     ]);
-    expect(botaoSetembro).toBeDefined();
-    expect(obterAtributo(botaoSetembro!.attrs, 'aria-disabled')).toBe('true');
+    expect(linkSetembro).toBeDefined();
+    expect(obterAtributo(linkSetembro!.attrs, 'href')).toBe('/transacoes?mes=2026-09');
   });
 
   it('omite BannerDivergencia quando alertaDivergencia é undefined', () => {

@@ -7,10 +7,10 @@ import type { EnviarPrintVM } from '../../src/contrato';
 import { extrairClasses, extrairLinks, extrairTags, obterAtributo, textoLimpo } from './html';
 
 describe('T5.6a: Tela Enviar print do Caju (/importar)', () => {
-  it('1. renderiza página /importar padrão com h1 único, texto de âncora e lista <ol> com os 3 passos exatos', () => {
+  it('1. renderiza página /importar padrão com h1 único, texto de âncora e lista <ol> com os 3 passos exatos', async () => {
     expect(metadata.title).toBe('Importar · Meu Financeiro');
 
-    const html = renderToStaticMarkup(<PaginaImportar />);
+    const html = renderToStaticMarkup(await PaginaImportar());
     const h1s = extrairTags(html, 'h1');
     const ols = extrairTags(html, 'ol');
     const passos = extrairTags(ols[0]?.conteudo ?? '', 'li').map((li) => textoLimpo(li.conteudo));
