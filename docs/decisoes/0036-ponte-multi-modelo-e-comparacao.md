@@ -73,7 +73,16 @@ A ponte (ADR-0034) entrega uma issue de Parte B ao `gemini-cto`, rodando o `agy 
 
 ## Pendências (fatos, não decisões)
 
-- **[VERIFICAR]** a saída do `opencode run` (JSON ou texto) e a opção de permissão dele. A documentação oficial confirma `opencode run` sem tela e o modelo em `provedor/modelo`, mas não confirmou a saída em JSON nem o modo que aprova tudo. Verificar com `opencode run --help` na máquina do dono.
-- **[VERIFICAR]** `agy models` na máquina do dono, para confirmar os identificadores da lista.
-- **[VERIFICAR]** se o acompanhador consegue ler a saída do opencode. Sem isso, o item 7 fica para depois.
-- Nada disso bloqueia a aprovação deste ADR, mas bloqueia a implementação.
+### Verificado em 08/12/2026 pelo cto, na máquina do dono (opencode v2.4.6, `agy` 1.5.25)
+
+- **Saída:** `opencode run --format json` grava uma linha JSON por evento (`step_start`, `text`, `tool_use`, `step_finish`), cada uma com `sessionID`. O `step_finish` traz `cost` e `tokens`. A sessão continua com `--session <id>` (ou `--continue`). O acompanhador pode ler isso como lê o `stream-json` do `agy`.
+- **Permissão, o achado que muda a implementação:** sem `--auto`, o `opencode run` **rodou um comando de terminal e criou um arquivo sem perguntar**. Ou seja, o padrão do opencode sem tela é aprovar. Além disso, o `run` fala com um serviço do opencode que já está rodando em segundo plano, e esse serviço **ignora** a configuração passada pela variável `OPENCODE_CONFIG`.
+- **O que funciona:** `opencode run --standalone` (servidor próprio, só daquela sessão) com `OPENCODE_CONFIG` apontando para um arquivo de permissões com `"*": "deny"`. Testado: o comando de terminal foi recusado (`Permission denied: shell`) e nenhum arquivo foi criado. No v2.4.6 a ferramenta de terminal se chama `shell` (não `bash`).
+- **Regra para a implementação:** a ponte chama o opencode **sempre** com `--standalone` e com um arquivo de permissões gerado por ela, negado por padrão, com a lista explícita por executor; **nunca** com `--auto`. A ponte recusa a delegação se não conseguir gerar esse arquivo. Um teste prova que os argumentos têm `--standalone` e não têm `--auto`.
+- **[VERIFICAR] na primeira tarefa real:** se as regras de liberação por padrão de comando (`"git status*": "allow"`) casam como esperado no `shell`; o teste de 08/12 só provou a negação.
+- **Modelos:** nenhum provedor está conectado no opencode (`opencode auth list` vazio). Hoje só aparecem os modelos gratuitos do próprio opencode (`opencode/big-pickle`, `opencode/deepseek-v4.1-flash-free`, `opencode/flint-40b-free`, `opencode/hy4-flash-free`, `opencode/iceman-free`, `opencode/mimo-v2.6-flash-free`, `opencode/nemotron-3.5-lightning-free`, `opencode/nemotron-3.5-super-vl-free`, `opencode/seaglass-alpha-free`, `opencode/subq-savant-1.4-free`, `opencode/tidepool-alpha-free`, `opencode/tinsel-alpha-free`). A política de retenção de dados desses modelos gratuitos **não foi conferida** [VERIFICAR]: até ser, eles só recebem código e fixtures sintéticas, como qualquer agente. `agy models` confirmou os identificadores Gemini 4 (Neon, Carbon, Hydrogen, em Low a XHigh) e também Claude Opus 5.5 e Sonnet 5.5.
+- A lista `tools/ponte/modelos.json` começa vazia e só o dono acrescenta modelos.
+
+### Slug aprovado
+
+O slug `ponte-modelos` entra em `ESTRUTURAS_APROVADAS` (`tools/ci/limites.ts`) nesta mesma branch `cto/`, ligado a esta ADR. A implementação vai na branch `estrutura/ponte-modelos`, com merge do dono.

@@ -139,6 +139,7 @@ describe('limites das branches (ADR-0025 e ADR-0031)', () => {
     ).toBe(true);
     expect(verificarLimites('estrutura/src-camadas', ['src/domain/a.ts']).ok).toBe(true);
     expect(verificarLimites('estrutura/contrato-v2', ['src/contrato/fonte.ts']).ok).toBe(true);
+    expect(verificarLimites('estrutura/ponte-modelos', ['tools/ponte/servidor.ts']).ok).toBe(true);
     expect(verificarLimites('estrutura/outra-coisa', ['README.md']).ok).toBe(false);
   });
 
