@@ -1,11 +1,11 @@
 /**
  * Casos extras do parser de linhas do Caju (issue #166 `A31`), escritos pelo QA sobre
- * `tests/domain/caju/parser.test.ts` (42 casos do dev). Mesma forma: entrada → esperado, em `it.todo`.
+ * `tests/domain/caju/parser.test.ts`. Mesma forma: entrada → esperado, em `it.todo`.
  * Spec 5.2, 5.4 e 9.3; método de medição na ADR-0035.
  *
  * Tudo aqui é sintético. Nada depende do relógio do sistema: a captura é sempre passada.
- * Os antigos "(a decidir)" foram decididos pelo dono em 04/12/2026 (topo de tests/domain/caju/parser.test.ts). Antes: o dono ou o cto
- * decide antes da A32 implementar.
+ * Os antigos "(a decidir)" foram decididos pelo dono em 04/12/2026; as regras valem como estão no
+ * topo de tests/domain/caju/parser.test.ts.
  */
 import { describe, it } from 'vitest';
 
