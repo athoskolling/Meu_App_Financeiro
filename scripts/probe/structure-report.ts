@@ -5,6 +5,7 @@
 // - Datas são reduzidas ao padrão sintático ("ISO_DATETIME", "YYYY_MM_DD", "OTHER"), nunca à data real.
 // - Chaves dinâmicas em objetos (ex.: UUIDs, CPFs, e-mails) são substituídas por "<dynamic_key>".
 
+import { KNOWN_PLUGGY_KEYS } from './pluggy-known-keys';
 import type { EndpointCallRecord, ProbeRawData } from './pluggy-client';
 
 export type JsValueType = 'string' | 'number' | 'boolean' | 'null' | 'array' | 'object';
@@ -426,11 +427,17 @@ function getJsType(value: unknown): JsValueType {
 
 /**
  * Sanitiza nomes de chaves de objetos coletados no inventário de esquema (fail-closed).
+ * Primeiro filtro: allowlist `KNOWN_PLUGGY_KEYS`; depois, as defesas estruturais da rodada 1.
  * Preserva identificadores limpos camelCase/snake_case da API (ex.: `itemId`, `taxes2`,
  * `automaticallyInvestedBalance`, `issuerCNPJ`) e substitui chaves dinâmicas/sensíveis
  * (CPF, CNPJ, conta/IBAN, datas, UUIDs, tokens/hashes hexadecimais) por `<dynamic_key>`.
  */
 export function sanitizeSchemaKey(rawKey: string): string {
+  // Allowlist (fail-closed): só campos documentados da API Pluggy saem literalmente.
+  // Nome de pessoa, estabelecimento ou apelido em chave só com letras cai aqui.
+  if (!KNOWN_PLUGGY_KEYS.has(rawKey)) {
+    return '<dynamic_key>';
+  }
   if (!SAFE_SCHEMA_KEY_RE.test(rawKey) || LONG_DIGIT_RUN_RE.test(rawKey)) {
     return '<dynamic_key>';
   }
