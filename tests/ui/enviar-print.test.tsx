@@ -3,8 +3,9 @@ import { renderToStaticMarkup } from 'react-dom/server';
 import PaginaImportar, { metadata } from '../../src/app/(app)/importar/page';
 import { TelaEnviarPrint } from '../../src/components/importar/TelaEnviarPrint';
 import { ENVIAR_PRINT_PREVIA } from '../../src/components/previa/importar';
+import { LIMITES_UPLOAD } from '../../src/contrato';
 import type { EnviarPrintVM } from '../../src/contrato';
-import { extrairClasses, extrairLinks, extrairTags, obterAtributo, textoLimpo } from './html';
+import { extrairClasses, extrairTags, obterAtributo, textoLimpo } from './html';
 
 describe('T5.6a: Tela Enviar print do Caju (/importar)', () => {
   it('1. renderiza página /importar padrão com h1 único, texto de âncora e lista <ol> com os 3 passos exatos', async () => {
@@ -31,93 +32,67 @@ describe('T5.6a: Tela Enviar print do Caju (/importar)', () => {
     expect(html).not.toMatch(/#[0-9a-fA-F]{3,8}/);
   });
 
-  it('2. renderiza área visual de recorte com role="img", aria-label, moldura tracejada e 4 alças ocultas para leitores de tela', () => {
+  it('2. no estado vazio mostra o espaço do print, o aviso de privacidade e o botão "Escolher print" ligado ao seletor de arquivo', () => {
     const html = renderToStaticMarkup(<TelaEnviarPrint vm={ENVIAR_PRINT_PREVIA} />);
-    const areaRecorte = extrairTags(html, 'div').find(
-      (d) => obterAtributo(d.attrs, 'role') === 'img',
+    const input = extrairTags(html, 'input').find((i) => obterAtributo(i.attrs, 'type') === 'file');
+    const rotulo = extrairTags(html, 'label').find(
+      (l) => textoLimpo(l.conteudo) === 'Escolher print',
     );
 
-    expect(areaRecorte).toBeDefined();
-    expect(obterAtributo(areaRecorte!.attrs, 'aria-label')).toBe(
-      'Área de recorte: arraste os cantos para deixar só a lista de lançamentos',
-    );
-    expect(extrairClasses(areaRecorte!.attrs)).toContain('bg-superficie-recorte');
-    expect(extrairClasses(areaRecorte!.attrs)).toContain('border-borda');
-
-    const divsInternas = extrairTags(areaRecorte!.conteudo, 'div');
-    const moldura = divsInternas.find(
-      (d) =>
-        obterAtributo(d.attrs, 'aria-hidden') === 'true' &&
-        extrairClasses(d.attrs).includes('border-dashed') &&
-        extrairClasses(d.attrs).includes('border-primaria'),
-    );
-    const alcas = divsInternas.filter(
-      (d) =>
-        obterAtributo(d.attrs, 'aria-hidden') === 'true' &&
-        extrairClasses(d.attrs).includes('bg-primaria'),
-    );
-
-    expect(moldura).toBeDefined();
-    expect(alcas).toHaveLength(4);
-    expect(html).not.toMatch(/#[0-9a-fA-F]{3,8}/);
-  });
-
-  it('3. renderiza aviso de privacidade e CTA "Escolher print" apontando para /importar/revisar', () => {
-    const html = renderToStaticMarkup(<TelaEnviarPrint vm={ENVIAR_PRINT_PREVIA} />);
-    const cta = extrairLinks(html).find((l) => l.texto === 'Escolher print');
-
+    expect(html).toContain('Nenhum print escolhido ainda.');
     expect(html).toContain(
       'Deixe nome e número do cartão fora do recorte. A imagem não é guardada.',
     );
-    expect(cta?.href).toBe('/importar/revisar');
-    expect(cta?.className).toContain('bg-primaria');
-    expect(cta?.className).toContain('text-sobre-primaria');
+    expect(input).toBeDefined();
+    expect(obterAtributo(input!.attrs, 'id')).toBe('arquivo-print');
+    expect(obterAtributo(input!.attrs, 'accept')).toBe(LIMITES_UPLOAD.tiposAceitos.join(','));
+    expect(input!.attrs).not.toMatch(/\bmultiple\b/);
+    expect(obterAtributo(rotulo!.attrs, 'for')).toBe('arquivo-print');
+    expect(extrairClasses(rotulo!.attrs)).toContain('bg-primaria');
+    expect(extrairClasses(rotulo!.attrs)).toContain('min-h-[52px]');
+    expect(extrairTags(html, 'img')).toHaveLength(0);
+    expect(html).not.toMatch(/#[0-9a-fA-F]{3,8}/);
   });
 
-  it('4. renderiza dinamicamente os campos do ViewModel fornecido', () => {
+  it('3. renderiza dinamicamente os campos do ViewModel fornecido, inclusive a próxima atualização', () => {
     const vmCustomizado: EnviarPrintVM = {
       ultimoPrintTexto: 'Último print: 20 out, cobre 13 a 19 out.',
       passos: ['Passo A', 'Passo B'],
       avisoPrivacidade: 'Aviso customizado de privacidade.',
       hrefDestino: '/importar/revisar?estado=confere',
       rotuloBotao: 'Selecionar imagem',
+      proximaAtualizacaoTexto: 'Próxima atualização recomendada: 26 out.',
     };
 
     const html = renderToStaticMarkup(<TelaEnviarPrint vm={vmCustomizado} />);
-    const cta = extrairLinks(html).find((l) => l.texto === 'Selecionar imagem');
 
     expect(html).toContain('Último print: 20 out, cobre 13 a 19 out.');
+    expect(html).toContain('Próxima atualização recomendada: 26 out.');
     expect(html).toContain('Passo A');
     expect(html).toContain('Passo B');
     expect(html).toContain('Aviso customizado de privacidade.');
-    expect(cta?.href).toBe('/importar/revisar?estado=confere');
+    expect(html).toContain('Selecionar imagem');
   });
 
-  it('5. não quebra com lista de passos vazia, textos vazios ou textos longos sintéticos', () => {
+  it('4. não quebra com lista de passos vazia, textos vazios ou textos longos sintéticos', () => {
     const htmlSemPassos = renderToStaticMarkup(
       <TelaEnviarPrint vm={{ ...ENVIAR_PRINT_PREVIA, passos: [] }} />,
     );
     expect(extrairTags(htmlSemPassos, 'ol')).toHaveLength(1);
     expect(extrairTags(htmlSemPassos, 'li')).toHaveLength(0);
-    expect(htmlSemPassos).toContain('role="img"');
-    expect(extrairLinks(htmlSemPassos).some((l) => l.href === '/importar/revisar')).toBe(true);
-    expect(htmlSemPassos).not.toMatch(/#[0-9a-fA-F]{3,8}/);
+    expect(htmlSemPassos).toContain('Escolher print');
 
     const htmlLongos = renderToStaticMarkup(
       <TelaEnviarPrint
         vm={{
           ...ENVIAR_PRINT_PREVIA,
           ultimoPrintTexto: '',
-          passos: [
-            'Passo sintético muito longo '.repeat(10).trim(),
-            'Segundo passo sintético com pontuação: R$ 0,00 (0%).',
-          ],
+          passos: ['Passo sintético muito longo '.repeat(10).trim()],
           avisoPrivacidade: 'Aviso sintético curto.',
         }}
       />,
     );
     expect(htmlLongos).toContain('Enviar print do Caju');
-    expect(htmlLongos).toContain('Segundo passo sintético com pontuação: R$ 0,00 (0%).');
     expect(htmlLongos).toContain('Aviso sintético curto.');
     expect(htmlLongos).not.toMatch(/#[0-9a-fA-F]{3,8}/);
   });
