@@ -17,17 +17,25 @@ export function criarRepositorioLancamentos(
   donoEmail: string,
 ): RepositorioLancamentos {
   let userId: Promise<string> | undefined;
+  // Garante a linha do dono (banco novo) e devolve o id. Falha não fica em cache.
   const dono = (): Promise<string> => {
-    userId ??= db
-      .select({ id: users.id })
-      .from(users)
-      .where(eq(users.email, donoEmail.toLowerCase()))
-      .limit(1)
-      .then((linhas) => {
+    const email = donoEmail.toLowerCase();
+    userId ??= (async () => {
+      try {
+        await db.insert(users).values({ email }).onConflictDoNothing({ target: users.email });
+        const linhas = await db
+          .select({ id: users.id })
+          .from(users)
+          .where(eq(users.email, email))
+          .limit(1);
         const linha = linhas[0];
-        if (linha === undefined) throw new Error('Usuário dono ainda não existe no banco.');
+        if (linha === undefined) throw new Error('Usuário dono não encontrado no banco.');
         return linha.id;
-      });
+      } catch (e) {
+        userId = undefined;
+        throw e;
+      }
+    })();
     return userId;
   };
 

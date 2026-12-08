@@ -17,6 +17,7 @@ import {
 import { banco } from './database/client';
 import { criarRepositorioLancamentos } from './database/repositorio-lancamentos';
 import { env } from './env';
+import { log } from './log';
 import type { Hash } from '../domain/transactions';
 import { formatBRL } from '../domain/money';
 
@@ -96,7 +97,11 @@ export function criarFonteReal(deps: DependenciasFonteReal = {}): FonteDeDados {
         repo.listarContas(),
         repo.listarCategorias(),
         repo.ultimosLancamentos(LIMITE_ULTIMOS),
-      ]);
+      ]).catch((e: unknown) => {
+        // Sem valores, descrições nem e-mail: o log só guarda o nome e o código do erro.
+        log.error('formulario_lancamento_falhou', e);
+        throw e;
+      });
       return {
         contas: contas.map((c) => ({ valor: c.id, rotulo: c.nome })),
         categorias: categorias.map((c) => ({ valor: c.id, rotulo: c.nome })),
@@ -107,7 +112,16 @@ export function criarFonteReal(deps: DependenciasFonteReal = {}): FonteDeDados {
     enviarPrint: falta('enviarPrint', 'A35'),
     revisarPrint: falta('revisarPrint', 'A35'),
     criarLancamento: async (entrada: NovoLancamentoEntrada): Promise<ResultadoAcao> => {
-      const r = await criarLancamentoManual({ repositorio: repositorio(), hash }, entrada);
+      let r;
+      try {
+        r = await criarLancamentoManual({ repositorio: repositorio(), hash }, entrada);
+      } catch (e) {
+        log.error('criar_lancamento_falhou', e);
+        return {
+          ok: false,
+          mensagem: 'Não foi possível salvar o lançamento agora. Tente de novo em instantes.',
+        };
+      }
       if (!r.ok) return { ok: false, mensagem: r.mensagem, campos: r.campos };
       return { ok: true, mensagem: r.mensagem, redirecionarPara: '/transacoes' };
     },
