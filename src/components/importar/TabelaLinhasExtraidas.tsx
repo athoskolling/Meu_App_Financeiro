@@ -1,4 +1,5 @@
 import type { LinhaExtraidaVM } from '../../contrato';
+import { EstadoVazio } from '../ui/EstadoVazio';
 
 interface TabelaLinhasExtraidasProps {
   linhas: LinhaExtraidaVM[];
@@ -11,6 +12,17 @@ const CLASSE_BADGE_SITUACAO: Record<LinhaExtraidaVM['tomSituacao'], string> = {
 };
 
 export function TabelaLinhasExtraidas({ linhas }: TabelaLinhasExtraidasProps) {
+  if (linhas.length === 0) {
+    return (
+      <EstadoVazio
+        className="mt-6"
+        titulo="Nenhuma linha foi lida no print."
+        descricao="Tente outro print com a lista de lançamentos do Caju bem visível."
+        acao={{ href: '/importar', rotulo: 'Enviar outro print' }}
+      />
+    );
+  }
+
   return (
     <div className="mt-6 overflow-x-auto">
       <table className="w-full min-w-[640px] border-collapse">

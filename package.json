@@ -15,7 +15,8 @@
     "test": "vitest run",
     "format": "prettier --write .",
     "format:check": "prettier --check .",
-    "acompanhar": "node tools/ponte/acompanhar.ts"
+    "acompanhar": "node tools/ponte/acompanhar.ts",
+    "test:integracao": "vitest run tests/integration"
   },
   "devDependencies": {
     "@eslint/js": "^10.0.1",
