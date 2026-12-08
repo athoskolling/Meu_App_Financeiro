@@ -1,6 +1,9 @@
 import { describe, expect, it } from 'vitest';
-import { generateStructureReport, sanitizeSchemaKey } from '../../scripts/probe/structure-report';
-import { KNOWN_PLUGGY_KEYS } from '../../scripts/probe/pluggy-known-keys';
+import {
+  KNOWN_PLUGGY_KEYS,
+  generateStructureReport,
+  sanitizeSchemaKey,
+} from '../../scripts/probe/structure-report';
 import type { ProbeRawData } from '../../scripts/probe/pluggy-client';
 
 // Dados sintéticos. A15 (#148), rodada 2: allowlist fail-closed de chaves.
