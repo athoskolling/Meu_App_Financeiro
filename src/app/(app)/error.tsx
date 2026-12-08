@@ -3,7 +3,7 @@
 import { EstadoErro } from '../../components/ui/EstadoErro';
 
 interface ErroDaAppProps {
-  // O Next.js 16.3+ entrega `retry`; versões anteriores entregam `reset`.
+  // No Next.js 16.5 instalado, `retry` (estável desde 16.3.0) rebusca e renderiza de novo; `reset` só limpa o erro. O `?? reset` é só salvaguarda.
   reset: () => void;
   retry?: () => void;
 }

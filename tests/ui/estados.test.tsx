@@ -58,7 +58,7 @@ describe('B2: erro da fonte com mensagem útil', () => {
 
     expect(html).toContain('Não foi possível carregar esta tela');
     expect(html).toContain('A fonte de dados não respondeu agora.');
-    expect(html).toContain('Nada foi perdido');
+    expect(html).toContain('Tente de novo em alguns instantes.');
     expect(botaoPorTexto(html, 'Tentar de novo')).toBeDefined();
     expect(html).not.toContain('Error 500');
     expect(html).not.toContain('500');

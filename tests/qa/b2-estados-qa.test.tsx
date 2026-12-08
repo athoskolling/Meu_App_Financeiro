@@ -165,10 +165,8 @@ describe('QA B2: estado vazio com ação', () => {
     expect(textoLimpo(html)).toMatch(/Quando uma conexão bancária for adicionada/);
   });
 
-  // Achado B2-01: CardConexoes ainda usa texto solto para lista vazia (sem EstadoVazio).
-  // Espera-se que o dev troque por EstadoVazio. Enquanto não trocar, este teste falha
-  // de propósito (it.fails) para manter o achado visível sem quebrar o CI.
-  it.fails('conexões vazias usam estado vazio desenhado (EstadoVazio), não texto solto', () => {
+  // Achado B2-01 (corrigido): lista vazia usa EstadoVazio.
+  it('conexões vazias usam estado vazio desenhado (EstadoVazio), não texto solto', () => {
     const html = renderToStaticMarkup(
       <CardConexoes resumoConexoes="Nenhuma conexão" conexoes={[]} notaConexoes="" />,
     );
@@ -176,8 +174,8 @@ describe('QA B2: estado vazio com ação', () => {
     expect(extrairTags(html, 'div').some((d) => d.attrs.includes('border-dashed'))).toBe(true);
   });
 
-  // Achado B2-02: CardContasConferidas mantém "Nenhuma conta cadastrada." como parágrafo solto.
-  it.fails('contas conferidas vazias usam estado vazio desenhado (EstadoVazio)', () => {
+  // Achado B2-02 (corrigido): lista vazia usa EstadoVazio.
+  it('contas conferidas vazias usam estado vazio desenhado (EstadoVazio)', () => {
     const html = renderToStaticMarkup(
       <CardContasConferidas contasConferidas={[]} pendencias={[]} />,
     );
