@@ -84,9 +84,12 @@ export function nomeDaBranch(codigo: string, modelo: string): string {
 /**
  * Permissões do opencode (ADR-0036): negado por padrão, lista explícita. A ferramenta de terminal
  * é `shell` no v2.4.6; a lista se repete em `bash` por compatibilidade. A ordem importa: a
- * última regra que casa vence, então o `"*": "deny"` vem primeiro.
+ * última regra que casa vence, então o `"*": "deny"` vem primeiro. Testado de verdade no v2.4.6
+ * (08/12/2026): `shell` com regras por comando funciona; `edit` com caminho absoluto NÃO casa.
+ * Por isso `edit` fica liberado e `external_directory: deny` barra tudo o que cai fora da pasta
+ * da tarefa (caminho absoluto ou `../`).
  */
-export function permissoesOpencode(pasta: string, branch: string | undefined, leitura = false) {
+export function permissoesOpencode(branch: string | undefined, leitura = false) {
   const comandos = leitura
     ? ['git status*', 'git diff*', 'git log*']
     : [
@@ -116,7 +119,8 @@ export function permissoesOpencode(pasta: string, branch: string | undefined, le
     permission: {
       '*': 'deny',
       read: 'allow',
-      edit: leitura ? 'deny' : { '*': 'deny', [`${pasta}/**`]: 'allow' },
+      edit: leitura ? 'deny' : 'allow',
+      external_directory: 'deny',
       shell,
       bash: { ...shell },
     },
@@ -474,6 +478,13 @@ export function respostaValida(tipo: 'trabalho' | 'revisao', o: Record<string, u
   );
 }
 
+/** Regra de escrita das sessões sem tela: o sandbox nega o que cai fora da worktree. */
+export const REGRA_ESCRITA =
+  'Não escreva fora da worktree (o sandbox nega: nada de /tmp nem de heredoc para arquivo fora dela). ' +
+  "Comentário e corpo de PR vão pela entrada padrão: gh issue comment N --body-file - <<'FIM' ... FIM, " +
+  'e do mesmo jeito gh pr create --body-file -. Arquivos temporários e screenshots ficam dentro da ' +
+  'worktree, fora do commit, e você os apaga no fim.';
+
 function pedidoInicial(t: Tarefa, pasta: string): string {
   return `Você é o gemini-cto do projeto Meu Financeiro, chamado pela ponte do Claude (ADR-0034). Quem pede é o cto da equipe Claude.
 
@@ -489,6 +500,7 @@ Como trabalhar:
 4. Não abra PR e não faça merge: quem revisa de novo e abre o PR é o revisor do Claude. Faça push da branch.
 5. Os relatórios do dev, do QA e do revisor vão como comentário na issue, como sempre.
 6. Pare e responda com situacao "bloqueado" se precisar mudar contrato, regra financeira, dependência ou algo fora da área da issue, ou se falhar 2 vezes no mesmo ponto. Ponha as dúvidas em perguntas_para_o_claude.
+7. ${REGRA_ESCRITA}
 
 No fim, responda só com o JSON do esquema.`;
 }
@@ -498,7 +510,7 @@ function pedidoDeRodada(t: Tarefa): string {
 
 ${t.pedido}
 
-Corrija na mesma branch, rode de novo o gemini-qa e o gemini-revisor, comente na issue e faça push. Mesmas regras da primeira rodada: sem PR, sem merge, pare com "bloqueado" se sair da área da issue. No fim, responda só com o JSON do esquema.${
+Corrija na mesma branch, rode de novo o gemini-qa e o gemini-revisor, comente na issue e faça push. Mesmas regras da primeira rodada: sem PR, sem merge, pare com "bloqueado" se sair da área da issue. ${REGRA_ESCRITA} No fim, responda só com o JSON do esquema.${
     t.executor === 'opencode' ? `\n\nEsquema:\n${JSON.stringify(ESQUEMA_RESPOSTA)}` : ''
   }`;
 }
@@ -519,7 +531,8 @@ Como trabalhar:
 4. Não abra PR e não faça merge. Comente o relatório na issue (gh issue comment ${t.issue}).
 5. Você só pode rodar os comandos liberados pela ponte. Se algo for negado, não tente contornar: conte em pendencias.
 6. Pare e responda com situacao "bloqueado" se precisar mudar contrato, regra financeira, dependência ou algo fora da área da issue, ou se falhar 2 vezes no mesmo ponto. Ponha as dúvidas em perguntas_para_o_claude.
-${agy ? '' : '7. Em revisao_gemini, ponha a sua autorrevisão (ou "nao_rodou").\n'}
+7. ${REGRA_ESCRITA}
+${agy ? '' : '8. Em revisao_gemini, ponha a sua autorrevisão (ou "nao_rodou").\n'}
 No fim, responda só com um JSON que siga este esquema:
 ${JSON.stringify(ESQUEMA_RESPOSTA)}`;
 }
@@ -527,7 +540,7 @@ ${JSON.stringify(ESQUEMA_RESPOSTA)}`;
 function pedidoDeRevisao(t: Tarefa, diff: string): string {
   return `Você é revisor do projeto Meu Financeiro, chamado pela ponte do Claude (ADR-0036). Revise a branch ${t.branch} (${t.codigo}).
 
-A worktree em que você está já é essa branch. O diff contra origin/main está em ${diff}. Só leia: não edite arquivo, não faça commit nem push. Confira o CLAUDE.md, a issue do ${t.codigo} e a área da parte (tools/ci/limites.ts).
+A worktree em que você está já é essa branch. O diff contra origin/main está em ${diff}. Só leia: não edite arquivo, não faça commit nem push, e não escreva fora da worktree. Confira o CLAUDE.md, a issue do ${t.codigo} e a área da parte (tools/ci/limites.ts).
 
 No fim, responda só com um JSON que siga este esquema:
 ${JSON.stringify(ESQUEMA_REVISAO)}`;
@@ -719,7 +732,7 @@ export function criarPonte(dep: Dependencias) {
       try {
         writeFileSync(
           cfg,
-          JSON.stringify(permissoesOpencode(pasta, t.branch, t.tipo === 'revisao'), null, 2),
+          JSON.stringify(permissoesOpencode(t.branch, t.tipo === 'revisao'), null, 2),
         );
       } catch {
         throw new ErroDaFerramenta(

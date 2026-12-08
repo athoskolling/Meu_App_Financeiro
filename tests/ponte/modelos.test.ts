@@ -337,8 +337,8 @@ describe('opencode: argumentos e permissões', () => {
     expect(Object.keys(o.permission)[0]).toBe('*');
     expect(o.permission['*']).toBe('deny');
     expect(o.permission.read).toBe('allow');
-    const pasta = f.chamadas[0]!.cwd;
-    expect(o.permission.edit).toEqual({ '*': 'deny', [`${pasta}/**`]: 'allow' });
+    expect(o.permission.edit).toBe('allow'); // caminho absoluto em edit não casa no v2.4.6
+    expect(o.permission.external_directory).toBe('deny');
     for (const ferramenta of ['shell', 'bash']) {
       const regras = o.permission[ferramenta] as Record<string, string>;
       expect(Object.keys(regras)[0]).toBe('*');
@@ -378,8 +378,9 @@ describe('opencode: argumentos e permissões', () => {
   });
 
   it('o revisor só lê: sem edição e só git de leitura', () => {
-    const o = permissoesOpencode('/w', undefined, true).permission;
+    const o = permissoesOpencode(undefined, true).permission;
     expect(o.edit).toBe('deny');
+    expect(o.external_directory).toBe('deny');
     expect(Object.keys(o.shell)).toEqual(['*', 'git status*', 'git diff*', 'git log*']);
   });
 });
@@ -548,9 +549,10 @@ describe('ponte_revisar', () => {
     const r = rev(f, 'rev-oc', 'parte-b/B7-gemini-4-neon-xhigh');
     expect(r.erro).toBe(false);
     const cfg = JSON.parse(readFileSync(f.chamadas[0]!.env.OPENCODE_CONFIG!, 'utf8')) as {
-      permission: { edit: string; shell: Record<string, string> };
+      permission: { edit: string; external_directory: string; shell: Record<string, string> };
     };
     expect(cfg.permission.edit).toBe('deny');
+    expect(cfg.permission.external_directory).toBe('deny');
     expect(Object.keys(cfg.permission.shell)).not.toContain('git commit*');
   });
 });
@@ -661,5 +663,47 @@ describe('opencode: saídas reais do v2.4.6 (fixtures)', () => {
       resposta_texto: 'FEITO',
       custo: 0,
     });
+  });
+});
+
+describe('regra de escrita no pedido (sessão sem tela)', () => {
+  const REGRA = [
+    'Não escreva fora da worktree',
+    "--body-file - <<'FIM'",
+    'gh pr create --body-file -',
+    'apaga no fim',
+  ];
+  const tem = (texto: string) => {
+    for (const trecho of REGRA) expect(texto).toContain(trecho);
+  };
+  const pedidoDe = (f: F, i: number) => {
+    const a = f.chamadas[i]!.args;
+    const j = a.indexOf('--print');
+    return j >= 0 ? a[j + 1]! : a[a.length - 1]!;
+  };
+
+  it('está nos pedidos de opencode e agy, e nas rodadas seguintes', () => {
+    const f = falsa();
+    const id = delegar(f, 'comparar', ['gem', 'pickle']).json().tarefas[0].id as string;
+    tem(pedidoDe(f, 0));
+    tem(pedidoDe(f, 1));
+    terminar(f, 1, SAIDA_OPENCODE);
+    terminar(
+      f,
+      0,
+      JSON.stringify({
+        event: 'result',
+        result: { conversation_id: 'c', status: 'SUCCESS', structured_output: RESPOSTA },
+      }),
+    );
+    f.vivos.clear();
+    chamar(f, 'ponte_responder', { id, mensagem: 'ajuste' });
+    tem(pedidoDe(f, 2));
+  });
+
+  it('está no pedido antigo das gemini_*', () => {
+    const f = falsa();
+    chamar(f, 'gemini_delegar', { issue: 1, codigo: 'B1', pedido: 'x' });
+    tem(pedidoDe(f, 0));
   });
 });
