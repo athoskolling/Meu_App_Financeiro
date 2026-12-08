@@ -179,7 +179,7 @@ describe('QA A12: ordem das regras não importa', () => {
   });
 
   // BUG A12 (QA): matchType inválido vindo de dado externo deixa rank undefined; compare() vira NaN e o resultado depende da ordem.
-  it.fails('regra inválida (matchType desconhecido) não faz o resultado depender da ordem', () => {
+  it('regra inválida (matchType desconhecido) não faz o resultado depender da ordem', () => {
     const invalida = {
       id: 'bad',
       pattern: 'loja',

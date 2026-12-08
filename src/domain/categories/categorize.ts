@@ -90,6 +90,8 @@ function bestRule(rules: readonly CategoryRule[], texts: readonly string[]): Can
     const pattern = normalizeText(rule.pattern);
     if (pattern === '') continue;
     const type = rule.matchType ?? 'contains';
+    // Dado externo: matchType desconhecido é ignorado (fail-closed, determinístico).
+    if (!Object.hasOwn(MATCH_RANK, type)) continue;
     if (!texts.some((t) => matches(t, pattern, type))) continue;
     const candidate: Candidate = {
       rule,

@@ -9,12 +9,59 @@ import type { Cents } from '../../../src/domain/money';
 import type { NormalizedTransaction } from '../../../src/domain/transactions';
 
 /**
- * Issue #141 (A9) — casos da Tarefa 7 (docs/spec/Fase0_roteiro.md; spec 5.7 e 10),
- * implementados na issue #144 (A12). Regra de especificidade dentro do mesmo nível:
- * 1. tipo de casamento: exact > prefix > contains;
- * 2. comprimento do padrão normalizado;
- * 3. `priority` explícita (maior vence);
- * 4. `id` em ordem lexicográfica crescente (nunca a ordem do array).
+ * Issue #141 (A9) — Casos de teste da Tarefa 7 (docs/spec/Fase0_roteiro.md; spec 5.7 e 10).
+ *
+ * (A12: os casos abaixo agora rodam como `it`; os esperados não mudaram.)
+ *
+ * Escritos ANTES do código para aprovação do dono; serão implementados na issue #144 (A12)
+ * em `src/domain/categories/`.
+ *
+ * Contrato alvo (TypeScript puro em `src/domain/categories/`):
+ * ```ts
+ * export type CategoryMatchSource =
+ *   | 'transaction_type' // proteção de tipos não-gasto (investment, credit_card_payment, transfer, income)
+ *   | 'user_rule'        // 1. regra manual do usuário (merchant_rules)
+ *   | 'known_merchant'   // 2. estabelecimento conhecido
+ *   | 'source_category'  // 3. categoria fornecida pela fonte (Pluggy/Caju)
+ *   | 'heuristic'        // 4. heurística por palavra-chave
+ *   | 'fallback';        // 5. Outros
+ *
+ * export interface CategoryRule {
+ *   id: string;
+ *   pattern: string;
+ *   matchType?: 'exact' | 'prefix' | 'contains';
+ *   category: string;
+ *   subcategory?: string;
+ *   // Prioridade opcional para desempate quando a especificidade é igual (maior vence).
+ *   priority?: number;
+ * }
+ *
+ * export interface CategorizeContext {
+ *   userRules: readonly CategoryRule[];
+ *   knownMerchants: readonly CategoryRule[];
+ *   sourceCategoryMap: ReadonlyMap<string, string>;
+ *   // Categoria bruta vinda da fonte (quando existir na integração).
+ *   sourceCategory?: string;
+ * }
+ *
+ * export interface CategoryResult {
+ *   category: string;
+ *   subcategory?: string;
+ *   source: CategoryMatchSource;
+ *   // Identificador ou padrão da regra que decidiu, para a UI explicar "por que caiu aqui".
+ *   matchedRuleId?: string;
+ *   matchedPattern?: string;
+ * }
+ *
+ * export const DEFAULT_CATEGORIES: readonly string[]; // 14 categorias padrão da spec seção 10
+ * export function categorize(tx: NormalizedTransaction, ctx: CategorizeContext): CategoryResult;
+ * ```
+ *
+ * Regra de especificidade dentro do mesmo nível (ex.: `userRules` ou `knownMerchants`):
+ * 1. Tipo de casamento: `exact` vence `prefix`, que vence `contains`.
+ * 2. Comprimento do padrão normalizado (ex.: `"uber eats"` tem 9 chars e vence `"uber"` com 4 chars).
+ * 3. `priority` explícita (maior número vence).
+ * 4. Desempate final determinístico por `id` (ordem lexicográfica crescente) — nunca pela ordem do array.
  */
 
 const base: NormalizedTransaction = {
@@ -298,7 +345,8 @@ describe('categorize e categorias padrão (A9 → implementação em A12)', () =
       );
     });
   });
-  describe('heurística: só palavra inteira (A12, revisão)', () => {
+  // ===== Casos acrescentados na A12 (não fazem parte dos casos aprovados da A9) =====
+  describe('casos acrescentados na A12: heurística só palavra inteira e matchType inválido', () => {
     it.each([
       'MERCADO PAGO',
       'MERCADO LIVRE',
@@ -344,6 +392,28 @@ describe('categorize e categorias padrão (A9 → implementação em A12)', () =
       expect(
         categorize(tx({ description: 'COMPRA 1', merchantName: 'Mercado Pago' }), ctx()),
       ).toMatchObject({ source: 'fallback' });
+    });
+  });
+});
+
+// ===== Casos acrescentados na A12 =====
+describe('casos acrescentados na A12: regra com matchType desconhecido', () => {
+  it('é ignorada (não casa), com resultado independente da ordem', () => {
+    const invalida = {
+      id: 'bad',
+      pattern: 'loja',
+      matchType: 'regex',
+      category: 'Lazer',
+    } as unknown as CategoryRule;
+    const valida = rule({ id: 'ok', pattern: 'loja', category: 'Compras' });
+    const t = tx({ description: 'loja x' });
+    expect(categorize(t, ctx({ userRules: [invalida, valida] }))).toMatchObject({
+      category: 'Compras',
+      matchedRuleId: 'ok',
+    });
+    expect(categorize(t, ctx({ userRules: [valida, invalida] }))).toMatchObject({
+      category: 'Compras',
+      matchedRuleId: 'ok',
     });
   });
 });
