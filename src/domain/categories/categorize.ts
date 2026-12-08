@@ -116,7 +116,7 @@ function fromRule(c: Candidate, source: CategoryMatchSource): CategoryResult {
 /** Palavras-chave do nível 4. Palavra mais longa vence; empate pela ordem da tabela. */
 const HEURISTICS: readonly (readonly [string, string])[] = [
   ['supermercado', 'Alimentação'],
-  ['mercado', 'Alimentação'],
+  ['mercearia', 'Alimentação'],
   ['padaria', 'Alimentação'],
   ['restaurante', 'Alimentação'],
   ['lanchonete', 'Alimentação'],
@@ -132,25 +132,30 @@ const HEURISTICS: readonly (readonly [string, string])[] = [
   ['hospital', 'Saúde'],
   ['escola', 'Educação'],
   ['faculdade', 'Educação'],
-  ['curso', 'Educação'],
   ['cinema', 'Lazer'],
   ['netflix', 'Assinaturas'],
   ['spotify', 'Assinaturas'],
-  ['assinatura', 'Assinaturas'],
   ['hotel', 'Viagens'],
-  ['passagem', 'Viagens'],
   ['aluguel', 'Moradia'],
   ['condominio', 'Moradia'],
-  ['energia', 'Moradia'],
   ['iptu', 'Impostos'],
   ['ipva', 'Impostos'],
   ['imposto', 'Impostos'],
 ];
 
+/** Texto normalizado reduzido a palavras separadas por um espaço, com espaço nas pontas. */
+function asWords(text: string): string {
+  const words = text.split(/[^\p{L}\p{N}]+/u).filter((w) => w !== '');
+  return ` ${words.join(' ')} `;
+}
+
 function heuristic(texts: readonly string[]): CategoryResult | undefined {
   let best: readonly [string, string] | undefined;
+  const wordTexts = texts.map(asWords);
   for (const entry of HEURISTICS) {
-    if (!texts.some((t) => t.includes(entry[0]))) continue;
+    // Só palavra inteira (ou sequência inteira de palavras): "composto" não casa "posto".
+    const needle = ` ${entry[0]} `;
+    if (!wordTexts.some((t) => t.includes(needle))) continue;
     if (best === undefined || entry[0].length > best[0].length) best = entry;
   }
   if (best === undefined) return undefined;

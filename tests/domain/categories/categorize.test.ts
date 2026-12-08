@@ -298,4 +298,52 @@ describe('categorize e categorias padrão (A9 → implementação em A12)', () =
       );
     });
   });
+  describe('heurística: só palavra inteira (A12, revisão)', () => {
+    it.each([
+      'MERCADO PAGO',
+      'MERCADO LIVRE',
+      'COMPOSTO LTDA',
+      'PERCURSO 10',
+      'Hoteleira Sul',
+      'Aluguelzinho',
+    ])('"%s" não casa palavra-chave por pedaço e cai em Outros', (description) => {
+      expect(categorize(tx({ description }), ctx())).toEqual({
+        category: 'Outros',
+        source: 'fallback',
+      });
+    });
+
+    it('casa palavra inteira com pontuação, acento e caixa diferentes', () => {
+      expect(categorize(tx({ description: 'PADARIA, CENTRAL' }), ctx())).toMatchObject({
+        category: 'Alimentação',
+        source: 'heuristic',
+        matchedPattern: 'padaria',
+      });
+      expect(categorize(tx({ description: 'FARMÁCIA*24H' }), ctx())).toMatchObject({
+        category: 'Saúde',
+        source: 'heuristic',
+      });
+      expect(categorize(tx({ description: 'Super Mercearia Boa' }), ctx())).toMatchObject({
+        category: 'Alimentação',
+      });
+    });
+
+    it('com duas palavras-chave, vence a mais longa, independente da posição', () => {
+      expect(categorize(tx({ description: 'hotel padaria' }), ctx()).matchedPattern).toBe(
+        'padaria',
+      );
+      expect(categorize(tx({ description: 'padaria hotel' }), ctx()).matchedPattern).toBe(
+        'padaria',
+      );
+    });
+
+    it('heurística também usa merchantName inteiro, sem casar por pedaço', () => {
+      expect(
+        categorize(tx({ description: 'COMPRA 1', merchantName: 'Drogaria Bom' }), ctx()),
+      ).toMatchObject({ category: 'Saúde', source: 'heuristic' });
+      expect(
+        categorize(tx({ description: 'COMPRA 1', merchantName: 'Mercado Pago' }), ctx()),
+      ).toMatchObject({ source: 'fallback' });
+    });
+  });
 });
