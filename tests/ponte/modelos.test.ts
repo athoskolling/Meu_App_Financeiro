@@ -628,3 +628,38 @@ describe('gemini_* continuam como antes, por cima da mesma base', () => {
     expect(delegar(f, 'comparar', ['pickle', 'mimo']).erro).toBe(false);
   });
 });
+
+describe('opencode: saídas reais do v2.4.6 (fixtures)', () => {
+  const real = (nome: string) => readFileSync(join(__dirname, 'fixtures', nome), 'utf8');
+
+  it('lê sessão, custo, tokens e texto da execução bem-sucedida', () => {
+    const ev = lerEventosOpencode(real('opencode-sucesso.jsonl'));
+    expect(ev).toEqual({
+      sessao: 'ses_da96d77f4ffeOjDJUpLtLTi7K6',
+      textos: ['FEITO'],
+      custo: 0,
+      tokens: 9306 + 7248,
+    });
+    expect(extrairJson(ev.textos)).toBeNull(); // "FEITO" não é o JSON do esquema
+  });
+
+  it('lê a execução com permissão negada', () => {
+    const ev = lerEventosOpencode(real('opencode-negado.jsonl'));
+    expect(ev.sessao).toBe('ses_da96c419effe63Zd1YowoW12f3');
+    expect(ev.textos).toHaveLength(1);
+    expect(ev.textos[0]).toContain('Permission denied: shell');
+  });
+
+  it('ponte_estado: texto que não é o JSON do esquema vira falha, com o texto à mostra', () => {
+    const f = falsa();
+    const id = delegar(f, 'rapido', ['pickle']).json().tarefas[0].id as string;
+    terminar(f, 0, real('opencode-sucesso.jsonl'));
+    const e = chamar(f, 'ponte_estado', { id }).json();
+    expect(e).toMatchObject({
+      situacao: 'falhou',
+      conversa: 'ses_da96d77f4ffeOjDJUpLtLTi7K6',
+      resposta_texto: 'FEITO',
+      custo: 0,
+    });
+  });
+});

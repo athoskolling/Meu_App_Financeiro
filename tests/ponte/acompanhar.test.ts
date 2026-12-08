@@ -1,4 +1,4 @@
-import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
+import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
@@ -165,5 +165,31 @@ describe('acompanhar: opencode (JSONL do opencode run --format json)', () => {
     } finally {
       rmSync(dir, { recursive: true, force: true });
     }
+  });
+});
+
+describe('acompanhar: saídas reais do opencode v2.4.6 (fixtures)', () => {
+  const linhas = (nome: string) =>
+    readFileSync(join(__dirname, 'fixtures', nome), 'utf8')
+      .split('\n')
+      .filter(Boolean)
+      .map((l) => JSON.parse(l) as Record<string, unknown>);
+
+  it('tool_use com sucesso, texto e fim de passo', () => {
+    expect(linhas('opencode-sucesso.jsonl').flatMap(formatarOpencode)).toEqual([
+      '▶ shell: echo teste > arquivo.txt',
+      '■ passo terminou (9306 tokens, custo 0)',
+      '💬 FEITO',
+      '■ passo terminou (7248 tokens, custo 0)',
+    ]);
+  });
+
+  it('tool_use negado mostra o erro de permissão', () => {
+    const saida = linhas('opencode-negado.jsonl').flatMap(formatarOpencode);
+    expect(saida.filter((l) => l.startsWith('✖'))).toEqual([
+      '✖ shell: Permission denied: shell',
+      '✖ shell: Permission denied: shell',
+    ]);
+    expect(saida.some((l) => l.startsWith('💬 Não consegui executar'))).toBe(true);
   });
 });
