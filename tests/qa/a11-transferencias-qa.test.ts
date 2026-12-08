@@ -341,42 +341,35 @@ describe('A11 QA — detectTransfers', () => {
       expect(JSON.stringify(lote)).toBe(copia);
     });
 
-    it.fails(
-      'achado: o pareamento guloso perde um par que existe (caso mínimo, janela 1 dia)',
-      () => {
-        // O1 (dia 0, santander, -100) e O2 (dia -1, nubank, -100); I1 (dia 0, itau, +100) e I2 (dia +1, caju, +100).
-        // Máximo: O1-I2 e O2-I1 (2 pares). O guloso pega O1-I1 (diferença 0) e perde o segundo par.
-        const txs = [
-          out({ accountRef: 'santander', date: '2026-10-10', description: 'O1' }),
-          out({ accountRef: 'nubank', date: '2026-10-09', description: 'O2' }),
-          inn({ accountRef: 'itau', date: '2026-10-10', description: 'I1' }),
-          inn({ accountRef: 'caju', date: '2026-10-11', description: 'I2' }),
-        ];
-        expect(detectTransfers(txs, W(1))).toHaveLength(2);
-      },
-    );
+    it('achado: o pareamento guloso perde um par que existe (caso mínimo, janela 1 dia)', () => {
+      // O1 (dia 0, santander, -100) e O2 (dia -1, nubank, -100); I1 (dia 0, itau, +100) e I2 (dia +1, caju, +100).
+      // Máximo: O1-I2 e O2-I1 (2 pares). O guloso pega O1-I1 (diferença 0) e perde o segundo par.
+      const txs = [
+        out({ accountRef: 'santander', date: '2026-10-10', description: 'O1' }),
+        out({ accountRef: 'nubank', date: '2026-10-09', description: 'O2' }),
+        inn({ accountRef: 'itau', date: '2026-10-10', description: 'I1' }),
+        inn({ accountRef: 'caju', date: '2026-10-11', description: 'I2' }),
+      ];
+      expect(detectTransfers(txs, W(1))).toHaveLength(2);
+    });
 
-    it.fails(
-      'casa o tamanho do maior emparelhamento possível (referência Kuhn) em 150 lotes pequenos',
-      () => {
-        const r = prng(7);
-        let diferencas = 0;
-        for (let rodada = 0; rodada < 150; rodada++) {
-          const pequeno = Array.from({ length: 8 }, (_, i) =>
-            tx(r() < 0.5 ? -100 : 100, {
-              accountRef: contas[Math.floor(r() * contas.length)] ?? 'santander',
-              date: `2026-10-${String(10 + Math.floor(r() * 4)).padStart(2, '0')}`,
-              description: `P${i}`,
-            }),
-          );
-          const feitos = detectTransfers(pequeno, W(1)).length;
-          const otimo = maximumMatchingSize(pequeno, 1);
-          if (feitos !== otimo) diferencas++;
-        }
-        // Achado de QA (A11): pareamento guloso não é máximo. Ver o caso mínimo acima; falha esperada até o dev corrigir.
-        expect(diferencas).toBe(0);
-      },
-    );
+    it('casa o tamanho do maior emparelhamento possível (referência Kuhn) em 150 lotes pequenos', () => {
+      const r = prng(7);
+      let diferencas = 0;
+      for (let rodada = 0; rodada < 150; rodada++) {
+        const pequeno = Array.from({ length: 8 }, (_, i) =>
+          tx(r() < 0.5 ? -100 : 100, {
+            accountRef: contas[Math.floor(r() * contas.length)] ?? 'santander',
+            date: `2026-10-${String(10 + Math.floor(r() * 4)).padStart(2, '0')}`,
+            description: `P${i}`,
+          }),
+        );
+        const feitos = detectTransfers(pequeno, W(1)).length;
+        const otimo = maximumMatchingSize(pequeno, 1);
+        if (feitos !== otimo) diferencas++;
+      }
+      expect(diferencas).toBe(0);
+    });
   });
 
   describe('volume', () => {

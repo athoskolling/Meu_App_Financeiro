@@ -191,6 +191,29 @@ describe('detectTransfers (A9 → implementação em A11)', () => {
       ]);
     });
 
+    it('cardinalidade máxima: dinheiro passando por 3 contas no mesmo dia gera 2 pares, não 1', () => {
+      // A -> B e B -> C, mesmo valor e mesmo dia. Casar A com C deixaria B sem par.
+      const txs = [
+        out({ accountRef: 'A', description: 'A envia' }),
+        inn({ accountRef: 'B', description: 'B recebe' }),
+        out({ accountRef: 'B', description: 'B envia' }),
+        inn({ accountRef: 'C', description: 'C recebe' }),
+      ];
+      const expected = ['A envia|B recebe', 'B envia|C recebe'];
+      expect(logical(txs)).toEqual(expected);
+      expect(logical([...txs].reverse())).toEqual(expected);
+    });
+
+    it('cardinalidade máxima com janela de 1 dia e 4 lançamentos gera 2 pares, não 1', () => {
+      const txs = [
+        out({ accountRef: 'santander', date: '2026-10-10', description: 'O1' }),
+        out({ accountRef: 'nubank', date: '2026-10-09', description: 'O2' }),
+        inn({ accountRef: 'itau', date: '2026-10-10', description: 'I1' }),
+        inn({ accountRef: 'caju', date: '2026-10-11', description: 'I2' }),
+      ];
+      expect(detectTransfers(txs, { windowDays: 1 })).toHaveLength(2);
+    });
+
     it('determinismo sob permutações: embaralhar a ordem do array de entrada produz exatamente o mesmo pareamento lógico', () => {
       const [s1, s2, e1, e2, e3, solta] = [
         out({ amount: -10000, description: 'S1', date: '2026-10-10' }),
