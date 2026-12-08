@@ -4,6 +4,20 @@ Formato baseado em [Keep a Changelog](https://keepachangelog.com/pt-BR/1.1.0/).
 
 ## [Unreleased]
 
+## [0.2] - 2026-12-08
+
+Gate Base: núcleo de domínio e as 6 telas com prévia, assinados pelo dono (ADR-0031).
+
+### Adicionado
+
+- Núcleo de domínio em TypeScript puro: `Money` em centavos inteiros (`Cents`), `NormalizedTransaction` com datas civis e sinal (entrada positiva, saída negativa), e identidade de transação por `baseKey` + ocorrência com `existingCounts` e os modos `complete` e `incremental`.
+- As 6 telas com dados fictícios (prévia): Entrar, Painel, Transações, Contas, Enviar print e Revisar print do Caju, nos 4 estados, em 1280px e 360px, com a paleta nova.
+- Contrato entre as duas partes em `src/contrato/` (ViewModels, `FonteDeDados`, rotas) e a escolha da fonte em `src/composicao/fonte.ts` (prévia ou real).
+
+### Decidido
+
+- ADR-0028 (telas primeiro, com ViewModels prontos: a interface nunca calcula regra financeira) aceita.
+
 ## [0.0] - 2026-10-15
 
 E0, fundação.
