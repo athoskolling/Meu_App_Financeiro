@@ -52,8 +52,10 @@
  *   100 vezes não pode passar em silêncio. [DONO APROVA]
  * - Um problema por linha, na ordem: data → valor → sinal → descrição → estado → hora →
  *   confiança. A linha mostra o primeiro problema da ordem; "R$ 0,00" sem cor é `valor-zero`.
- * - Hora e confiança são validadas aqui, perto da origem: hora fora de `HH:MM` (00–23, 00–59)
- *   é `hora-invalida`; confiança fora de [0, 1] ou `NaN` é `confianca-invalida`.
+ * - Hora e confiança são validadas aqui, perto da origem. A hora aceita `H:MM` ou `HH:MM`, com
+ *   hora de 0 a 23 e minuto de 00 a 59; uma casa na hora ganha o zero ("9:05" → "09:05").
+ *   Qualquer outra coisa é `hora-invalida`. Confiança fora de [0, 1] ou `NaN` é
+ *   `confianca-invalida`.
  * - Por que "20/12" capturado em 04/12/2026 é `data-fora-da-janela`, e não
  *   `data-depois-da-captura`: sem ano, o parser só considera datas que não passam da captura,
  *   então "20/12" é 20/12/2025. A tela de revisão deve mostrar o texto lido ("20/12"), não a
@@ -350,8 +352,13 @@ const CASOS_DESCRICAO: readonly Caso[] = [
 const CASOS_ESTADO: readonly Caso[] = [
   caso('"Pendente" vira pending', { statusTexto: 'Pendente' }, gasto({ status: 'pending' })),
   caso(
-    '"PENDENTE" e "pendente" também viram pending (a caixa não importa)',
+    '"PENDENTE" em maiúsculas também vira pending (a caixa não importa)',
     { statusTexto: 'PENDENTE' },
+    gasto({ status: 'pending' }),
+  ),
+  caso(
+    '"pendente" em minúsculas também vira pending',
+    { statusTexto: 'pendente' },
     gasto({ status: 'pending' }),
   ),
   caso('"Efetivado" vira posted', { statusTexto: 'Efetivado' }, gasto({ status: 'posted' })),
@@ -623,5 +630,7 @@ describe('parser de linhas do Caju (A32): o print inteiro', () => {
   it.todo('dois saldos diferentes no mesmo print viram saldo-conflitante');
   it.todo('uma linha com problema não derruba as outras: cada problema leva o índice da linha');
   it.todo('mesma entrada dá sempre a mesma saída (função pura, sem relógio do sistema)');
-  it.todo('lança só por entrada fora do tipo (capturadoEm que não é YYYY-MM-DD), nunca por regra');
+  it.todo(
+    'lança só por entrada fora do tipo (capturadoEm que não é uma data civil YYYY-MM-DD válida), nunca por regra',
+  );
 });

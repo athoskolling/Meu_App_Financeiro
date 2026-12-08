@@ -291,7 +291,7 @@ describe('parser de linhas do Caju (A31-QA): o print inteiro', () => {
     'linha com a data do cabeçalho do dia ("Ontem" em cima, dataTexto vazio embaixo) herda a data do cabeçalho (decidido pelo cto na rodada 1: ver o topo de tests/domain/caju/parser.test.ts)',
   );
   it.todo(
-    'capturadoEm com formato certo mas data que não existe ("2026-02-30") lança, como o formato errado (entrada fora do tipo)',
+    'capturadoEm com formato certo mas data que não existe ("2026-02-30") lança: não é data civil válida, então é entrada fora do tipo',
   );
   it.todo(
     'problema de uma linha leva o índice dela mesmo quando a linha anterior foi ignorada (cabeçalho), sem deslocar o índice',
