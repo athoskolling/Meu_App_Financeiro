@@ -52,7 +52,7 @@ describe('T4.3a: Tela Painel e componentes puros', () => {
     expect(obterAtributo(grafico!.attrs, 'aria-label')).toBe(PAINEL_PREVIA.descricaoGraficoDiario);
     expect(barras).toHaveLength(31);
     expect(html).toContain('bg-primaria');
-    expect(html).toContain('bg-texto');
+    expect(html).toContain('bg-destaque');
     expect(html).toContain('bg-barra-futuro');
     expect(eixo).toBeDefined();
     expect(extrairTags(eixo!.conteudo, 'div').map((d) => textoLimpo(d.conteudo))).toContain('hoje');

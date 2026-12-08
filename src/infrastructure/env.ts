@@ -1,13 +1,13 @@
 import { z } from 'zod';
 
-// Variáveis de ambiente (spec 14, ADR-0019). Só DATABASE_URL e OWNER_EMAIL são obrigatórias
-// na T2.1; as outras viram obrigatórias no cartão que as usa, mas já são validadas se presentes.
+// Variáveis de ambiente (spec 14, ADR-0019). Só DATABASE_URL e OWNER_EMAIL são obrigatórias;
+// as outras viram obrigatórias na issue que as usa, mas já são validadas se presentes.
 // Mensagens de erro citam só o NOME da variável, nunca o valor.
 
 const AUSENTE = 'ausente';
 const INVALIDO = 'formato inválido';
 
-/** String vazia conta como ausente (`VAR=` no .env.example). */
+/** (`VAR=` no .env.example) */
 const vazioViraAusente = (v: unknown) => (typeof v === 'string' && v.trim() === '' ? undefined : v);
 
 const urlPostgres = z

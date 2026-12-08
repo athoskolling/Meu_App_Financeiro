@@ -6,7 +6,7 @@ export function Logo() {
         height="26"
         viewBox="0 0 26 26"
         aria-hidden="true"
-        className="shrink-0 stroke-primaria"
+        className="shrink-0 stroke-destaque"
       >
         <rect x="1.5" y="1.5" width="23" height="23" rx="5" fill="none" strokeWidth="2" />
         <path d="M6.5 9h13M6.5 13h13M6.5 17h7" strokeWidth="2" strokeLinecap="round" />

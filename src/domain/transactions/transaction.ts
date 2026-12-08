@@ -56,7 +56,7 @@ export type ProblemCode =
   | 'invalid_type'
   | 'invalid_status';
 
-/** Só código, campo e severidade: sem descrição nem valores (logs sem dados). */
+/** (logs sem dados) */
 export interface Problem {
   code: ProblemCode;
   field: keyof NormalizedTransaction;

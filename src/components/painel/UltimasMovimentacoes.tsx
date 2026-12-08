@@ -11,7 +11,10 @@ export function UltimasMovimentacoes({
     <section className="mt-14">
       <div className="flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1">
         <h2 className="font-titulo text-[24px] font-semibold text-texto">Últimas movimentações</h2>
-        <Link href="/transacoes" className="font-medium text-primaria hover:underline">
+        <Link
+          href="/transacoes"
+          className="font-medium text-destaque hover:text-destaque-forte hover:underline"
+        >
           Ver todas
         </Link>
       </div>

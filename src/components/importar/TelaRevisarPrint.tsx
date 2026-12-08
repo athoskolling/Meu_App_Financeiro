@@ -12,7 +12,7 @@ export function TelaRevisarPrint({ vm }: TelaRevisarPrintProps) {
     <section aria-labelledby="titulo-revisar">
       <Link
         href="/importar"
-        className="inline-flex min-h-[44px] items-center text-[14px] font-medium text-primaria no-underline hover:underline"
+        className="inline-flex min-h-[44px] items-center text-[14px] font-medium text-destaque no-underline hover:underline"
       >
         ← Voltar para enviar
       </Link>
@@ -99,7 +99,7 @@ export function TelaRevisarPrint({ vm }: TelaRevisarPrintProps) {
                 <p className="mt-1 mb-0">
                   <Link
                     href="/"
-                    className="inline-flex min-h-[44px] items-center font-medium text-primaria underline-offset-2 hover:underline"
+                    className="inline-flex min-h-[44px] items-center font-medium text-destaque underline-offset-2 hover:underline"
                   >
                     Ver no painel
                   </Link>
