@@ -10,10 +10,10 @@ import { PAINEL_PREVIA } from '../../src/components/previa/painel';
 import { extrairLinks, extrairTags, obterAtributo, textoLimpo } from './html';
 
 describe('T4.3a: Tela Painel e componentes puros', () => {
-  it('1. renderiza a página Painel com a fixture padrão de outubro/2026', () => {
+  it('1. renderiza a página Painel com a fixture padrão de outubro/2026', async () => {
     expect(metadata.title).toBe('Painel · Meu Financeiro');
 
-    const html = renderToStaticMarkup(<PaginaPainel />);
+    const html = renderToStaticMarkup(await PaginaPainel());
     const h1 = extrairTags(html, 'h1')[0];
     const links = extrairLinks(html);
 
@@ -25,6 +25,7 @@ describe('T4.3a: Tela Painel e componentes puros', () => {
     expect(html).toContain('+R$ 3.200,00');
     expect(html).toContain('Saiu');
     expect(html).toContain('−R$ 1.874,52');
+    expect(links.some((l) => l.href === '/?mes=2026-09')).toBe(true);
     expect(links.find((l) => l.href === '/contas')?.texto).toBe('Ver caixinhas');
     expect(links.some((l) => l.href === '/transacoes')).toBe(true);
     expect(links.some((l) => l.href === '/transacoes?conta=Nubank+conta')).toBe(true);
@@ -51,7 +52,7 @@ describe('T4.3a: Tela Painel e componentes puros', () => {
     expect(obterAtributo(grafico!.attrs, 'aria-label')).toBe(PAINEL_PREVIA.descricaoGraficoDiario);
     expect(barras).toHaveLength(31);
     expect(html).toContain('bg-primaria');
-    expect(html).toContain('bg-texto');
+    expect(html).toContain('bg-destaque');
     expect(html).toContain('bg-barra-futuro');
     expect(eixo).toBeDefined();
     expect(extrairTags(eixo!.conteudo, 'div').map((d) => textoLimpo(d.conteudo))).toContain('hoje');
@@ -145,5 +146,20 @@ describe('T4.3a: Tela Painel e componentes puros', () => {
     expect(htmlCard).toContain('Nenhuma conta cadastrada.');
     expect(htmlCard).toContain('Tudo em dia por aqui.');
     expect(extrairTags(htmlCard, 'ul')).toHaveLength(0);
+  });
+
+  it('7. navega para setembro/2026 via ?mes=2026-09 com link para o próximo mês', async () => {
+    const html = renderToStaticMarkup(
+      await PaginaPainel({ searchParams: Promise.resolve({ mes: '2026-09' }) }),
+    );
+    const h1 = extrairTags(html, 'h1')[0];
+    const links = extrairLinks(html);
+    const botoes = extrairTags(html, 'button');
+
+    expect(textoLimpo(h1?.conteudo ?? '')).toBe('Setembro de 2026');
+    expect(links.some((l) => l.href === '/?mes=2026-10')).toBe(true);
+    expect(botoes.some((b) => obterAtributo(b.attrs, 'aria-label') === 'Mês anterior')).toBe(true);
+    expect(html).toContain('Tudo em dia por aqui.');
+    expect(html).not.toMatch(/#[0-9a-fA-F]{3,8}/);
   });
 });

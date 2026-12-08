@@ -1,4 +1,5 @@
 import type { CategoriaGastoVM } from '../../contrato';
+import { EstadoVazio } from '../ui/EstadoVazio';
 
 export function ListaCategorias({ categorias }: { categorias: CategoriaGastoVM[] }) {
   return (
@@ -6,7 +7,11 @@ export function ListaCategorias({ categorias }: { categorias: CategoriaGastoVM[]
       <h2 className="font-titulo text-[24px] font-semibold text-texto">Para onde foi</h2>
 
       {categorias.length === 0 ? (
-        <p className="mt-5 text-texto-suave">Nenhum gasto registrado neste mês.</p>
+        <EstadoVazio
+          className="mt-5"
+          titulo="Nenhum gasto registrado neste mês."
+          descricao="Quando houver gastos, eles aparecem aqui separados por categoria."
+        />
       ) : (
         <ul className="mt-5 flex list-none flex-col gap-3.5 p-0">
           {categorias.map((categoria) => (

@@ -184,8 +184,10 @@ describe('QA T5.6b: Bordas dos componentes com ViewModel sintético', () => {
     }
 
     const htmlTabela = renderToStaticMarkup(<TabelaLinhasExtraidas linhas={[]} />);
-    expect(extrairTags(htmlTabela, 'table')).toHaveLength(1);
-    expect(contarLinhasTbody(htmlTabela)).toBe(0);
+    // #174 (B2): só no cenário de lista vazia a tabela dá lugar ao EstadoVazio; com linhas, a tabela segue igual.
+    expect(extrairTags(htmlTabela, 'table')).toHaveLength(0);
+    expect(htmlTabela).toContain('Nenhuma linha foi lida no print.');
+    expect(htmlTabela).toContain('Enviar outro print');
     expect(htmlTabela).not.toMatch(/#[0-9a-fA-F]{3,8}/);
   });
 

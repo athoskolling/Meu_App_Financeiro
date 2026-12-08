@@ -1,6 +1,6 @@
 # 0028 — Estratégia UI-First: construir as 6 telas reais com contratos de ViewModel e prévia sintética antes do back-end
 
-- **Status:** proposta (aguarda aprovação/merge do dono; alinhada ao plano `ui_first_plan.md` aprovado pelo dono em 26/11/2026)
+- **Status:** aceita em 08/12/2026, pelo dono, no fechamento do Gate Base (antes: proposta alinhada ao plano `ui_first_plan.md`, aprovado em 26/11/2026)
 - **Estágio:** transversal (E2/E3/E4/E5 — camada visual)
 - **Atualiza em parte:** ordem de execução do `docs/ROADMAP.md` e `docs/equipes/GUIA_ATE_V1.md` (sem alterar escopo funcional, segurança nem regras financeiras)
 

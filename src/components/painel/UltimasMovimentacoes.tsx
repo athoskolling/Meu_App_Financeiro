@@ -1,5 +1,6 @@
 import Link from 'next/link';
 import type { MovimentacaoRecenteVM } from '../../contrato';
+import { EstadoVazio } from '../ui/EstadoVazio';
 import { BadgeMovimentacao, CLASSE_VALOR_MOVIMENTACAO } from '../ui/Movimentacao';
 
 export function UltimasMovimentacoes({
@@ -11,13 +12,21 @@ export function UltimasMovimentacoes({
     <section className="mt-14">
       <div className="flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1">
         <h2 className="font-titulo text-[24px] font-semibold text-texto">Últimas movimentações</h2>
-        <Link href="/transacoes" className="font-medium text-primaria hover:underline">
+        <Link
+          href="/transacoes"
+          className="font-medium text-destaque hover:text-destaque-forte hover:underline"
+        >
           Ver todas
         </Link>
       </div>
 
       {ultimasMovimentacoes.length === 0 ? (
-        <p className="mt-3 text-texto-suave">Nenhuma movimentação registrada neste mês.</p>
+        <EstadoVazio
+          className="mt-4"
+          titulo="Nenhuma movimentação registrada neste mês."
+          descricao="Assim que entrarem lançamentos, os mais recentes aparecem aqui."
+          acao={{ href: '/transacoes', rotulo: 'Ver transações' }}
+        />
       ) : (
         <ul className="mt-3 list-none p-0">
           {ultimasMovimentacoes.map((mov) => (

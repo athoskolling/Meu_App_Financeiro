@@ -4,14 +4,22 @@ import { GraficoGastoDiario } from '../../components/painel/GraficoGastoDiario';
 import { ListaCategorias } from '../../components/painel/ListaCategorias';
 import { ResumoMes } from '../../components/painel/ResumoMes';
 import { UltimasMovimentacoes } from '../../components/painel/UltimasMovimentacoes';
-import { PAINEL_PREVIA } from '../../components/previa/painel';
+import { obterFonte } from '../../composicao/fonte';
+import { lerMesParametro } from './parametros';
 
 export const metadata: Metadata = {
   title: 'Painel · Meu Financeiro',
 };
 
-export default function PaginaPainel() {
-  const vm = PAINEL_PREVIA;
+interface PaginaPainelProps {
+  searchParams?: Promise<{ mes?: string | string[] }>;
+}
+
+export default async function PaginaPainel({ searchParams }: PaginaPainelProps = {}) {
+  const params = searchParams ? await searchParams : {};
+  const mes = lerMesParametro(params.mes);
+  const fonte = await obterFonte();
+  const vm = await fonte.painel(mes);
 
   return (
     <div className="flex flex-wrap gap-12">

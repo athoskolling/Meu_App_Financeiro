@@ -1,22 +1,16 @@
-import Link from 'next/link';
 import type { LinhaTransacaoVM } from '../../contrato';
+import { EstadoVazio } from '../ui/EstadoVazio';
 import { BadgeMovimentacao, CLASSE_VALOR_MOVIMENTACAO } from '../ui/Movimentacao';
 
-export function TabelaTransacoes({ linhas }: { linhas: LinhaTransacaoVM[] }) {
+export function TabelaTransacoes({ linhas, mes }: { linhas: LinhaTransacaoVM[]; mes?: string }) {
   if (linhas.length === 0) {
     return (
-      <div className="py-10">
-        <p className="m-0 font-medium text-texto">Nenhum lançamento com esses filtros.</p>
-        <p className="mt-1 mb-4 text-texto-suave">
-          Apague a busca ou escolha outra conta ou categoria.
-        </p>
-        <Link
-          href="/transacoes"
-          className="inline-flex min-h-[44px] items-center justify-center rounded-lg border-[1.5px] border-primaria bg-transparent px-[18px] text-[14px] font-semibold text-primaria no-underline transition-colors hover:bg-primaria-fundo/40"
-        >
-          Limpar filtros
-        </Link>
-      </div>
+      <EstadoVazio
+        className="mt-7"
+        titulo="Nenhum lançamento com esses filtros."
+        descricao="Apague a busca ou escolha outra conta ou categoria."
+        acao={{ href: mes ? `/transacoes?mes=${mes}` : '/transacoes', rotulo: 'Limpar filtros' }}
+      />
     );
   }
 

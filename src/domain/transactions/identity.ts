@@ -22,7 +22,7 @@ export function normalizeText(s: string): string {
     .trim();
 }
 
-/** Texto canônico antes do hash. Ficam fora: status, type, postedAt, externalId, merchantName. */
+/** Texto canônico antes do hash. */
 export function baseKeyInput(t: NormalizedTransaction): string {
   return JSON.stringify([
     t.source,

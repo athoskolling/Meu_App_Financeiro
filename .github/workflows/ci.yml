@@ -36,6 +36,46 @@ jobs:
       - run: pnpm lint
       - run: pnpm test
       - run: pnpm format:check
+      - run: pnpm build
+
+  # Testes de integração num Postgres 17 de verdade (A6/A7, ADR-0027): índice único,
+  # concorrência e RLS. Sem Docker na máquina do dono; aqui o banco é um serviço do CI.
+  integracao:
+    name: integracao
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    services:
+      postgres:
+        image: postgres:17
+        env:
+          POSTGRES_USER: postgres
+          POSTGRES_PASSWORD: postgres
+          POSTGRES_DB: postgres
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U postgres"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 10
+    env:
+      # Credenciais descartáveis do serviço do CI; nada de banco real.
+      DATABASE_URL_TEST: postgres://postgres:postgres@127.0.0.1:5432/postgres
+      INTEGRACAO_OBRIGATORIA: 'true'
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - uses: pnpm/action-setup@ea17c68df8912ef543352723c149a84f56e3d413 # v6.1.0
+
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version-file: .nvmrc
+          cache: pnpm
+
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm test:integracao
 
   gitleaks:
     name: gitleaks

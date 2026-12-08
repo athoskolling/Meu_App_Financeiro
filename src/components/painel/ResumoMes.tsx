@@ -1,41 +1,69 @@
 import Link from 'next/link';
-import type { ResumoMesVM } from '../../contrato';
+import type { ResumoMesVM, ResumoPainelVM } from '../../contrato';
+
+type ResumoMesComNavegacaoVM = ResumoMesVM &
+  Pick<ResumoPainelVM, 'hrefMesAnterior' | 'hrefMesSeguinte'>;
+
+interface ResumoMesProps {
+  vm: ResumoMesComNavegacaoVM;
+  hrefMesAnterior?: string;
+  hrefMesSeguinte?: string;
+}
+
+function IconeSeta({ caminhoSeta }: { caminhoSeta: string }) {
+  return (
+    <svg width="18" height="18" viewBox="0 0 18 18" aria-hidden="true">
+      <path
+        d={caminhoSeta}
+        fill="none"
+        stroke="currentColor"
+        strokeWidth="2"
+        strokeLinecap="round"
+        strokeLinejoin="round"
+      />
+    </svg>
+  );
+}
 
 function BotaoMes({
   rotulo,
   habilitado,
+  href,
   caminhoSeta,
 }: {
   rotulo: string;
   habilitado: boolean;
+  href?: string;
   caminhoSeta: string;
 }) {
+  if (habilitado && href) {
+    return (
+      <Link
+        href={href}
+        aria-label={rotulo}
+        className="inline-flex h-[44px] w-[44px] cursor-pointer items-center justify-center rounded-lg border border-borda bg-superficie text-texto no-underline transition-colors hover:bg-superficie-sutil"
+      >
+        <IconeSeta caminhoSeta={caminhoSeta} />
+      </Link>
+    );
+  }
+
   return (
     <button
       type="button"
       aria-label={rotulo}
-      disabled={!habilitado}
-      className={`inline-flex h-[44px] w-[44px] items-center justify-center rounded-lg border border-borda text-texto transition-colors ${
-        habilitado
-          ? 'cursor-pointer bg-superficie hover:bg-superficie-sutil'
-          : 'cursor-not-allowed bg-transparent opacity-45'
-      }`}
+      disabled
+      className="inline-flex h-[44px] w-[44px] cursor-not-allowed items-center justify-center rounded-lg border border-borda bg-transparent text-texto opacity-45 transition-colors"
     >
-      <svg width="18" height="18" viewBox="0 0 18 18" aria-hidden="true">
-        <path
-          d={caminhoSeta}
-          fill="none"
-          stroke="currentColor"
-          strokeWidth="2"
-          strokeLinecap="round"
-          strokeLinejoin="round"
-        />
-      </svg>
+      <IconeSeta caminhoSeta={caminhoSeta} />
     </button>
   );
 }
 
-export function ResumoMes({ vm }: { vm: ResumoMesVM }) {
+export function ResumoMes({ vm, hrefMesAnterior, hrefMesSeguinte }: ResumoMesProps) {
+  const linkAnterior = hrefMesAnterior ?? vm.hrefMesAnterior;
+  const linkSeguinte = hrefMesSeguinte ?? vm.hrefMesSeguinte;
+
   return (
     <section aria-label="Resumo do mês">
       <div className="flex flex-wrap items-center gap-x-5 gap-y-2">
@@ -46,11 +74,13 @@ export function ResumoMes({ vm }: { vm: ResumoMesVM }) {
           <BotaoMes
             rotulo="Mês anterior"
             habilitado={vm.podeVoltarMes}
+            href={linkAnterior}
             caminhoSeta="M11 3 5 9l6 6"
           />
           <BotaoMes
             rotulo="Próximo mês"
             habilitado={vm.podeAvancarMes}
+            href={linkSeguinte}
             caminhoSeta="m7 3 6 6-6 6"
           />
         </div>
@@ -82,7 +112,10 @@ export function ResumoMes({ vm }: { vm: ResumoMesVM }) {
       {vm.notaCaixinhas ? (
         <p className="mt-[18px] max-w-[62ch] text-texto">
           {vm.notaCaixinhas}{' '}
-          <Link href={vm.hrefCaixinhas} className="font-medium text-primaria hover:underline">
+          <Link
+            href={vm.hrefCaixinhas}
+            className="font-medium text-destaque hover:text-destaque-forte hover:underline"
+          >
             Ver caixinhas
           </Link>
         </p>

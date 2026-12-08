@@ -38,7 +38,7 @@ function botaoPorAriaLabel(html: string, ariaLabel: string) {
 }
 
 describe('QA T4.3a: ResumoMes (bordas de navegação e valores)', () => {
-  it('aplica aria-label e estados disabled conforme podeVoltarMes/podeAvancarMes', () => {
+  it('aplica aria-label, Link com href quando habilitado e button disabled caso contrário', () => {
     const htmlAmbosDesabilitados = renderToStaticMarkup(
       <ResumoMes vm={criarResumoMes({ podeVoltarMes: false, podeAvancarMes: false })} />,
     );
@@ -50,16 +50,37 @@ describe('QA T4.3a: ResumoMes (bordas de navegação e valores)', () => {
     expect(temAtributo(btnAnteriorOff!.attrs, 'disabled')).toBe(true);
     expect(temAtributo(btnProximoOff!.attrs, 'disabled')).toBe(true);
 
-    const htmlAmbosHabilitados = renderToStaticMarkup(
+    const htmlSemHref = renderToStaticMarkup(
       <ResumoMes vm={criarResumoMes({ podeVoltarMes: true, podeAvancarMes: true })} />,
     );
-    const btnAnteriorOn = botaoPorAriaLabel(htmlAmbosHabilitados, 'Mês anterior');
-    const btnProximoOn = botaoPorAriaLabel(htmlAmbosHabilitados, 'Próximo mês');
+    expect(temAtributo(botaoPorAriaLabel(htmlSemHref, 'Mês anterior')!.attrs, 'disabled')).toBe(
+      true,
+    );
+    expect(temAtributo(botaoPorAriaLabel(htmlSemHref, 'Próximo mês')!.attrs, 'disabled')).toBe(
+      true,
+    );
 
-    expect(btnAnteriorOn).toBeDefined();
-    expect(btnProximoOn).toBeDefined();
-    expect(temAtributo(btnAnteriorOn!.attrs, 'disabled')).toBe(false);
-    expect(temAtributo(btnProximoOn!.attrs, 'disabled')).toBe(false);
+    const htmlAmbosHabilitados = renderToStaticMarkup(
+      <ResumoMes
+        vm={{
+          ...criarResumoMes({ podeVoltarMes: true, podeAvancarMes: true }),
+          hrefMesAnterior: '/?mes=2026-09',
+          hrefMesSeguinte: '/?mes=2026-11',
+        }}
+      />,
+    );
+    const linksMes = extrairTags(htmlAmbosHabilitados, 'a');
+    const linkAnterior = linksMes.find(
+      (a) => obterAtributo(a.attrs, 'aria-label') === 'Mês anterior',
+    );
+    const linkProximo = linksMes.find(
+      (a) => obterAtributo(a.attrs, 'aria-label') === 'Próximo mês',
+    );
+
+    expect(linkAnterior).toBeDefined();
+    expect(linkProximo).toBeDefined();
+    expect(obterAtributo(linkAnterior!.attrs, 'href')).toBe('/?mes=2026-09');
+    expect(obterAtributo(linkProximo!.attrs, 'href')).toBe('/?mes=2026-11');
   });
 
   it('renderiza valores zero e negativos exatamente como vêm no ViewModel e oculta nota de caixinhas quando vazia', () => {
@@ -83,7 +104,7 @@ describe('QA T4.3a: ResumoMes (bordas de navegação e valores)', () => {
 });
 
 describe('QA T4.3a: GraficoGastoDiario (31 barras, tokens e bordas de calendário)', () => {
-  it('renderiza exatamente 31 barras na prévia: 1 bg-texto (hoje), 13 bg-primaria e 17 bg-barra-futuro', () => {
+  it('renderiza exatamente 31 barras na prévia: 1 bg-destaque (hoje), 13 bg-primaria e 17 bg-barra-futuro', () => {
     const html = renderToStaticMarkup(
       <GraficoGastoDiario
         maiorGastoTexto={PAINEL_PREVIA.maiorGastoTexto}
@@ -97,7 +118,7 @@ describe('QA T4.3a: GraficoGastoDiario (31 barras, tokens e bordas de calendári
 
     expect(barras).toHaveLength(31);
 
-    const hoje = barras.filter((b) => extrairClasses(b.attrs).includes('bg-texto'));
+    const hoje = barras.filter((b) => extrairClasses(b.attrs).includes('bg-destaque'));
     const passadas = barras.filter((b) => extrairClasses(b.attrs).includes('bg-primaria'));
     const futuras = barras.filter((b) => extrairClasses(b.attrs).includes('bg-barra-futuro'));
 
