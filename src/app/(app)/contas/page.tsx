@@ -4,14 +4,15 @@ import { CardBackup } from '../../../components/contas/CardBackup';
 import { CardConexoes } from '../../../components/contas/CardConexoes';
 import { ListaCaixinhas } from '../../../components/contas/ListaCaixinhas';
 import { ListaContas } from '../../../components/contas/ListaContas';
-import { CONTAS_PREVIA } from '../../../components/previa/contas';
+import { obterFonte } from '../../../composicao/fonte';
 
 export const metadata: Metadata = {
   title: 'Contas · Meu Financeiro',
 };
 
-export default function PaginaContas() {
-  const vm = CONTAS_PREVIA;
+export default async function PaginaContas() {
+  const fonte = await obterFonte();
+  const vm = await fonte.contas();
 
   return (
     <div>

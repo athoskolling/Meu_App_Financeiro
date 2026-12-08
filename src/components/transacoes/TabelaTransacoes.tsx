@@ -2,7 +2,7 @@ import Link from 'next/link';
 import type { LinhaTransacaoVM } from '../../contrato';
 import { BadgeMovimentacao, CLASSE_VALOR_MOVIMENTACAO } from '../ui/Movimentacao';
 
-export function TabelaTransacoes({ linhas }: { linhas: LinhaTransacaoVM[] }) {
+export function TabelaTransacoes({ linhas, mes }: { linhas: LinhaTransacaoVM[]; mes?: string }) {
   if (linhas.length === 0) {
     return (
       <div className="py-10">
@@ -11,7 +11,7 @@ export function TabelaTransacoes({ linhas }: { linhas: LinhaTransacaoVM[] }) {
           Apague a busca ou escolha outra conta ou categoria.
         </p>
         <Link
-          href="/transacoes"
+          href={mes ? `/transacoes?mes=${mes}` : '/transacoes'}
           className="inline-flex min-h-[44px] items-center justify-center rounded-lg border-[1.5px] border-primaria bg-transparent px-[18px] text-[14px] font-semibold text-primaria no-underline transition-colors hover:bg-primaria-fundo/40"
         >
           Limpar filtros

@@ -45,6 +45,7 @@ const ESTRUTURAS_APROVADAS: ReadonlyMap<string, string> = new Map([
   ['src-camadas', 'ADR-0029'],
   ['contrato-v1', 'ADR-0031'],
   ['contrato-v2', 'ADR-0032'],
+  ['ponte-modelos', 'ADR-0036'],
 ]);
 
 const AREAS_DE_CODIGO = [...AREA_A, ...AREA_B, ...CONTRATO, 'tests/qa/'];
@@ -79,7 +80,8 @@ export function verificarLimites(branch: string, arquivos: readonly string[]): R
     const letra = parte[1] === 'a' ? 'A' : 'B';
     const id = parte[2] ?? '';
     const regra = `parte-${parte[1]}/${letra}{n}`;
-    if (!new RegExp(`^${letra}\\d+$`).test(id)) {
+    // ADR-0036: o código pode ter o sufixo do modelo (A3-gemini-4-neon); sem sufixo continua valendo.
+    if (!new RegExp(`^${letra}\\d+(-[a-z0-9]+)*$`).test(id)) {
       return {
         ok: false,
         regra,
@@ -95,7 +97,7 @@ export function verificarLimites(branch: string, arquivos: readonly string[]): R
   const integracao = /^integracao\/(.+)$/.exec(branch);
   if (integracao) {
     const regra = 'integracao/V{n}';
-    if (!/^V\d+$/.test(integracao[1] ?? '')) {
+    if (!/^V\d+(-[a-z0-9]+)*$/.test(integracao[1] ?? '')) {
       return {
         ok: false,
         regra,

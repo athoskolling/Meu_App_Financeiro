@@ -9,10 +9,10 @@ import { CONTAS_PREVIA } from '../../src/components/previa/contas';
 import { extrairClasses, extrairTags, obterAtributo, textoLimpo } from './html';
 
 describe('T3.7a: Tela Contas e patrimônio (/contas) e componentes puros', () => {
-  it('1. renderiza a página Contas com fixture padrão, h1, BlocoPatrimonio e barra segmentada', () => {
+  it('1. renderiza a página Contas com fixture padrão, h1, BlocoPatrimonio e barra segmentada', async () => {
     expect(metadata.title).toBe('Contas · Meu Financeiro');
 
-    const html = renderToStaticMarkup(<PaginaContas />);
+    const html = renderToStaticMarkup(await PaginaContas());
     const h1 = extrairTags(html, 'h1')[0];
     const secaoPatrimonio = extrairTags(html, 'section').find(
       (s) => obterAtributo(s.attrs, 'aria-label') === 'Patrimônio',
