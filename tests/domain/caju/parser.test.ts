@@ -42,14 +42,21 @@
  *   fechada `ROTULOS_SALDO` ("Saldo disponível", "Saldo"). A linha de saldo não herda data,
  *   não vira lançamento e não muda a data herdada pelas linhas de baixo. Descrição que só
  *   *contém* "saldo" ("RECARGA SALDO CELULAR") é lançamento comum. [DONO APROVA]
+ *   O sinal do saldo **não** segue a regra de prefixo e cor dos lançamentos: o app mostra o
+ *   saldo sem sinal, então valor sem prefixo (com qualquer cor ou sem cor) é positivo; prefixo
+ *   de menos (inclusive travessão) é `saldo-negativo`. Saldo com valor ausente ou ilegível é
+ *   `valor-invalido` (a conferência da spec 9.5 não roda com um saldo adivinhado). Uma data
+ *   preenchida na linha de saldo é ignorada.
  * - Estado: "ausente" é `statusTexto` `undefined` ou só espaços → `posted`. "Pendente" em
  *   qualquer caixa → `pending`; "Efetivado"/"Efetivada" em qualquer caixa → `posted`. Qualquer
  *   outro texto ("Cancelado", "Estornado", "Em análise") vira `estado-desconhecido`: o parser
  *   nunca transforma um estorno em gasto em silêncio. [DONO APROVA]
- * - Valor sem centavos: "R$ 12" é 1200 (decisão do dono), mas só até três dígitos inteiros.
- *   Quatro dígitos ou mais sem a vírgula dos centavos ("R$ 1280", "R$ 1.280") viram
- *   `valor-invalido`: é o caso típico do OCR que perdeu a vírgula de "R$ 12,80", e um erro de
- *   100 vezes não pode passar em silêncio. [DONO APROVA]
+ * - Valor sem centavos: "R$ 12" é 1200 (decisão do dono), mas só com um ou dois dígitos
+ *   inteiros, sem zero à esquerda. Três dígitos ou mais sem a vírgula dos centavos ("R$ 990",
+ *   "R$ 1280", "R$ 1.280") viram `valor-invalido`: é o OCR que perdeu a vírgula de "R$ 9,90" ou
+ *   "R$ 12,80", e um erro de 100 vezes não pode passar em silêncio. "R$ 050" (de "R$ 0,50")
+ *   também é `valor-invalido`. Risco que sobra, aceito: um valor real de R$ 1,00 a R$ 99,00
+ *   escrito sem centavos pelo app; o Caju mostra sempre os centavos. [DONO APROVA]
  * - Um problema por linha, na ordem: data → valor → sinal → descrição → estado → hora →
  *   confiança. A linha mostra o primeiro problema da ordem; "R$ 0,00" sem cor é `valor-zero`.
  * - Hora e confiança são validadas aqui, perto da origem. A hora aceita `H:MM` ou `HH:MM`, com
@@ -289,9 +296,19 @@ const CASOS_VALOR_E_SINAL: readonly Caso[] = [
   ),
   caso('"R$ 12" sem centavos é 1200', { valorTexto: '-R$ 12' }, gasto({ amount: -1200 })),
   caso(
-    '"R$ 999" sem centavos ainda vale (três dígitos inteiros)',
-    { valorTexto: '-R$ 999' },
-    gasto({ amount: -99900 }),
+    '"R$ 99" sem centavos ainda vale (dois dígitos inteiros)',
+    { valorTexto: '-R$ 99' },
+    gasto({ amount: -9900 }),
+  ),
+  caso(
+    '"R$ 990" sem vírgula (OCR perdeu a de "9,90") é valor-invalido, não R$ 990,00',
+    { valorTexto: '-R$ 990' },
+    problema('valor-invalido'),
+  ),
+  caso(
+    '"R$ 050" (OCR perdeu a vírgula de "0,50") é valor-invalido',
+    { valorTexto: '-R$ 050' },
+    problema('valor-invalido'),
   ),
   caso(
     '"R$ 1280" sem vírgula (OCR perdeu a de "12,80") é valor-invalido, não R$ 1.280,00',
@@ -430,6 +447,31 @@ const CASOS_INTERFACE: readonly Caso[] = [
     'saldo negativo pede revisão (o benefício não fica negativo)',
     { dataTexto: '', descricao: 'Saldo disponível', valorTexto: '-R$ 5,00' },
     problema('saldo-negativo'),
+  ),
+  caso(
+    'saldo sem prefixo com cor verde também é positivo (a cor não vale para o saldo)',
+    { dataTexto: '', descricao: 'Saldo disponível', valorTexto: 'R$ 230,00', cor: 'verde' },
+    { tipo: 'saldo', saldoInformado: 23000 },
+  ),
+  caso(
+    'saldo com travessão é saldo-negativo',
+    { dataTexto: '', descricao: 'Saldo disponível', valorTexto: '–R$ 5,00' },
+    problema('saldo-negativo'),
+  ),
+  caso(
+    'saldo sem valor não é adivinhado: valor-invalido',
+    { dataTexto: '', descricao: 'Saldo disponível', valorTexto: '' },
+    problema('valor-invalido'),
+  ),
+  caso(
+    'saldo com valor ilegível ("R$ 2З0,00", com Z cirílico) é valor-invalido',
+    { dataTexto: '', descricao: 'Saldo disponível', valorTexto: 'R$ 2З0,00' },
+    problema('valor-invalido'),
+  ),
+  caso(
+    'saldo com data preenchida continua saldo; a data é ignorada',
+    { dataTexto: '02/12', descricao: 'Saldo disponível', valorTexto: 'R$ 230,00' },
+    { tipo: 'saldo', saldoInformado: 23000 },
   ),
   caso(
     'rótulo "SALDO" sozinho, em maiúsculas, também é saldo',
@@ -575,6 +617,19 @@ describe('parser de linhas do Caju (A32): esperam os prints reais da A30', () =>
   it.todo('reticências com espaço antes ("CENT …") saem com o espaço: "CENT", truncada');
 });
 
+describe('parser de linhas do Caju (A32): bordas que ficam para a A32 (revisor, rodada 2)', () => {
+  it.todo('hora "9:5" (minuto com uma casa) é hora-invalida');
+  it.todo('hora "24:00" e "23:60" são hora-invalida; "00:00" e "23:59" valem');
+  it.todo('hora com segundos ("14:05:30") é hora-invalida; hora vazia conta como ausente');
+  it.todo(
+    'cabeçalho com data reconhecida mas rejeitada ("31/11", fora da janela, "Amanhã") zera a herança, e o problema dele aparece na revisão',
+  );
+  it.todo('"Efetivada" (feminino) vira posted');
+  it.todo(
+    'data com ano explícito no mesmo ano e depois da captura ("20/12/2026") é data-depois-da-captura',
+  );
+});
+
 /** Sanidade das tabelas: pega erro de digitação nos esperados antes de a A32 existir. */
 describe('casos do parser do Caju: as tabelas são coerentes', () => {
   const DATA_CIVIL = /^(\d{4})-(\d{2})-(\d{2})$/;
@@ -618,9 +673,10 @@ describe('casos do parser do Caju: as tabelas são coerentes', () => {
     expect(new Set(nomes).size).toBe(nomes.length);
   });
 
-  it('os rótulos de saldo são poucos e sem espaços nas pontas', () => {
+  it('os rótulos de saldo não têm espaços nas pontas nem repetição (sem diferença de caixa)', () => {
     for (const r of ROTULOS_SALDO) expect(r).toBe(r.trim());
-    expect(ROTULOS_SALDO.length).toBeLessThanOrEqual(5);
+    const normalizados = ROTULOS_SALDO.map((r) => r.toLowerCase());
+    expect(new Set(normalizados).size).toBe(normalizados.length);
   });
 });
 
