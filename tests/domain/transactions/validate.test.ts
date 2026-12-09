@@ -1,5 +1,4 @@
 import { describe, expect, it } from 'vitest';
-import type { Cents } from '../../../src/domain/money';
 import {
   validateTransaction,
   type NormalizedTransaction,
@@ -7,24 +6,7 @@ import {
   type ProblemCode,
   type TransactionType,
 } from '../../../src/domain/transactions';
-
-const asCents = (n: number): Cents => n as Cents;
-
-const base: NormalizedTransaction = {
-  source: 'manual',
-  accountRef: 'conta-1',
-  date: '2026-10-06',
-  description: 'Padaria Exemplo',
-  amount: asCents(-830),
-  currency: 'BRL',
-  type: 'expense',
-  status: 'posted',
-};
-
-/** Cada caso muda só o que diz, em cima da base válida. */
-function make(over: Record<string, unknown>): NormalizedTransaction {
-  return { ...base, ...over };
-}
+import { TRANSACAO_BASE as base, asCents, transacaoCom as make } from '../../fixtures/helpers';
 
 function codes(t: NormalizedTransaction): ProblemCode[] {
   return validateTransaction(t).problems.map((p) => p.code);

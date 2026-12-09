@@ -11,18 +11,13 @@ import {
   type Cents,
   type MoneyErrorCode,
 } from '../../../src/domain/money';
+import { asCents, capturar } from '../../fixtures/helpers';
 
 const MAX = Number.MAX_SAFE_INTEGER;
-const asCents = (n: number): Cents => n as Cents;
 
 /** Confere o código do erro e que a mensagem não repete a entrada nem seus dígitos. */
 function expectMoneyError(fn: () => unknown, code: MoneyErrorCode, input: unknown): void {
-  let caught: unknown;
-  try {
-    fn();
-  } catch (e) {
-    caught = e;
-  }
+  const caught = capturar(fn);
   expect(caught).toBeInstanceOf(MoneyError);
   const err = caught as MoneyError;
   expect(err.code).toBe(code);

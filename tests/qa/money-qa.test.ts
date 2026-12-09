@@ -14,6 +14,7 @@ import {
   type Cents,
   type MoneyErrorCode,
 } from '../../src/domain/money';
+import { asCents, asCentsBig, capturar as captured, mulberry32 } from '../fixtures/helpers';
 
 const MAX = Number.MAX_SAFE_INTEGER;
 const MAX_BIG = BigInt(MAX);
@@ -53,21 +54,6 @@ const EDGE: readonly bigint[] = [
   MAX_BIG - 1n,
   -(MAX_BIG - 1n),
 ];
-
-const asCents = (n: number): Cents => n as Cents;
-const asCentsBig = (n: bigint): Cents => Number(n) as Cents;
-
-/** mulberry32: gerador determinístico, mesma sequência a cada execução. */
-function mulberry32(seed: number): () => number {
-  let a = seed >>> 0;
-  return () => {
-    a = (a + 0x6d2b79f5) >>> 0;
-    let t = a;
-    t = Math.imul(t ^ (t >>> 15), t | 1);
-    t ^= t + Math.imul(t ^ (t >>> 7), t | 61);
-    return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
-  };
-}
 
 function pick<T>(rng: () => number, items: readonly T[]): T {
   const item = items[Math.floor(rng() * items.length)];
@@ -128,16 +114,6 @@ function brText(value: bigint, rng: () => number): string {
     }
   }
   return `${pick(rng, ['', ' ', NBSP, NNBSP, ' \u00a0'])}${core}${pick(rng, ['', ' ', NBSP, NNBSP])}`;
-}
-
-/** Executa e devolve o erro lançado (ou undefined se não lançou). */
-function captured(fn: () => unknown): unknown {
-  try {
-    fn();
-  } catch (e) {
-    return e;
-  }
-  return undefined;
 }
 
 /** Confere que `fn` lança MoneyError com o `code` e que a mensagem não tem dígitos. */

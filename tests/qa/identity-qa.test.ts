@@ -2,7 +2,6 @@
 // Dados sempre sintéticos. Sem Date, sem Math.random: fuzz/embaralhamento usam PRNG determinístico.
 // Caracteres Unicode invisíveis escritos exclusivamente via escape (\uXXXX / String.fromCharCode).
 import { describe, expect, it } from 'vitest';
-import type { Cents } from '../../src/domain/money';
 import {
   assignIdentities,
   baseKey,
@@ -15,37 +14,13 @@ import {
   type TransactionStatus,
   type TransactionType,
 } from '../../src/domain/transactions';
-
-const asCents = (n: number): Cents => n as Cents;
-const h: Hash = (s) => `h(${s})`;
-
-const BASE: NormalizedTransaction = {
-  source: 'manual',
-  accountRef: 'conta-1',
-  date: '2026-10-06',
-  description: 'Padaria Exemplo',
-  amount: asCents(-830),
-  currency: 'BRL',
-  type: 'expense',
-  status: 'posted',
-};
-
-function makeTx(
-  over: Partial<NormalizedTransaction> | Record<string, unknown> = {},
-): NormalizedTransaction {
-  return { ...BASE, ...over };
-}
-
-/** PRNG determinístico (xorshift32) para embaralhamentos e fuzz sem Math.random. */
-function makeRng(seed: number): () => number {
-  let s = seed | 0 || 1;
-  return () => {
-    s ^= s << 13;
-    s ^= s >>> 17;
-    s ^= s << 5;
-    return (s >>> 0) / 0x1_0000_0000;
-  };
-}
+import {
+  TRANSACAO_BASE as BASE,
+  asCents,
+  hashFalso as h,
+  transacaoCom as makeTx,
+  xorshift32 as makeRng,
+} from '../fixtures/helpers';
 
 function shuffle<T>(items: readonly T[], rng: () => number): T[] {
   const arr = [...items];

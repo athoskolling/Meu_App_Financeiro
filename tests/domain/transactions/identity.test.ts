@@ -1,5 +1,4 @@
 import { describe, expect, it } from 'vitest';
-import type { Cents } from '../../../src/domain/money';
 import {
   assignIdentities,
   baseKey,
@@ -9,25 +8,15 @@ import {
   type Mode,
   type NormalizedTransaction,
 } from '../../../src/domain/transactions';
+import {
+  TRANSACAO_BASE as base,
+  asCents,
+  capturar,
+  hashFalso as h,
+  transacaoCom as make,
+} from '../../fixtures/helpers';
 
 const nbsp = String.fromCharCode(0xa0);
-const h = (s: string): string => `h(${s})`;
-const asCents = (n: number): Cents => n as Cents;
-
-const base: NormalizedTransaction = {
-  source: 'manual',
-  accountRef: 'conta-1',
-  date: '2026-10-06',
-  description: 'Padaria Exemplo',
-  amount: asCents(-830),
-  currency: 'BRL',
-  type: 'expense',
-  status: 'posted',
-};
-
-function make(over: Record<string, unknown>): NormalizedTransaction {
-  return { ...base, ...over };
-}
 
 const bk = (t: NormalizedTransaction): string => baseKey(t, h);
 
@@ -224,12 +213,7 @@ describe('assignIdentities', () => {
     ];
 
     for (const call of errorCalls) {
-      let caught: unknown;
-      try {
-        call();
-      } catch (err) {
-        caught = err;
-      }
+      const caught = capturar(call);
       expect(caught).toBeInstanceOf(Error);
       const message = (caught as Error).message;
       expect(message.toLowerCase()).not.toContain('padaria');

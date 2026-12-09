@@ -1,7 +1,6 @@
 // QA independente de NormalizedTransaction e validateTransaction.
 // Dados sintéticos. Sem Date.now(), sem Math.random(): o fuzz usa um PRNG de semente fixa.
 import { describe, expect, it } from 'vitest';
-import type { Cents } from '../../src/domain/money';
 import {
   validateTransaction,
   type NormalizedTransaction,
@@ -9,24 +8,13 @@ import {
   type TransactionType,
   type ValidationResult,
 } from '../../src/domain/transactions';
+import {
+  TRANSACAO_BASE as BASE,
+  mulberry32 as prng,
+  transacaoCom as tx,
+} from '../fixtures/helpers';
 
 const MAX = Number.MAX_SAFE_INTEGER;
-
-const BASE: NormalizedTransaction = {
-  source: 'manual',
-  accountRef: 'conta-1',
-  date: '2026-10-06',
-  description: 'Padaria Exemplo',
-  amount: -830 as Cents,
-  currency: 'BRL',
-  type: 'expense',
-  status: 'posted',
-};
-
-/** Base válida com os campos de `over` sobrescritos (entrada possivelmente hostil). */
-function tx(over: Record<string, unknown>): NormalizedTransaction {
-  return { ...BASE, ...over };
-}
 
 function resultado(entrada: unknown): ValidationResult {
   return validateTransaction(entrada as NormalizedTransaction);
@@ -126,18 +114,7 @@ function oraculoHora(s: string): boolean {
   return Number(s.slice(0, 2)) <= 23 && Number(s.slice(3, 5)) <= 59;
 }
 
-/** PRNG mulberry32: mesma semente, mesma sequência, em qualquer execução. */
 type Rnd = () => number;
-function prng(semente: number): Rnd {
-  let a = semente >>> 0;
-  return () => {
-    a = (a + 0x6d2b79f5) >>> 0;
-    let t = a;
-    t = Math.imul(t ^ (t >>> 15), t | 1);
-    t ^= t + Math.imul(t ^ (t >>> 7), t | 61);
-    return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
-  };
-}
 
 function escolhe<T>(rnd: Rnd, opcoes: readonly T[]): T {
   return opcoes[Math.floor(rnd() * opcoes.length)] as T;
