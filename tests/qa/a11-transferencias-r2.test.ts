@@ -630,8 +630,7 @@ describe('A11 QA r2 — teto de 150 por lado (MAX_OPTIMAL_COMPONENT_SIDE)', () =
   });
 
   it('a cardinalidade máxima vale também acima do teto de 150 (antes KNOWN, corrigido na r3)', () => {
-    let achada: { txs: NormalizedTransaction[]; w: number } | undefined;
-    for (let seed = 1; seed <= 30 && achada === undefined; seed++) {
+    for (let seed = 1; seed <= 30; seed++) {
       const r = prng(seed);
       const txs: NormalizedTransaction[] = Array.from({ length: 400 }, (_, i) => {
         const sinal = r() < 0.5 ? -1 : 1;
@@ -642,13 +641,8 @@ describe('A11 QA r2 — teto de 150 por lado (MAX_OPTIMAL_COMPONENT_SIDE)', () =
           type: sinal < 0 ? 'expense' : 'income',
         });
       });
-      if (detectTransfers(txs, { windowDays: 2 }).length < cardinalidadeKuhn(txs, 2))
-        achada = { txs, w: 2 };
+      expect(detectTransfers(txs, { windowDays: 2 }).length).toBe(cardinalidadeKuhn(txs, 2));
     }
-    if (achada === undefined) throw new Error('sem instância');
-    expect(detectTransfers(achada.txs, { windowDays: achada.w }).length).toBe(
-      cardinalidadeKuhn(achada.txs, achada.w),
-    );
   });
 });
 
