@@ -2,6 +2,7 @@
 // Protege contra path traversal (".."), caminhos absolutos externos e escape via symlink.
 
 import { constants as fsConstants } from 'node:fs';
+import { randomBytes } from 'node:crypto';
 import { lstat, mkdir, open, realpath } from 'node:fs/promises';
 import path from 'node:path';
 import type { ProbeRawData } from './pluggy-client';
@@ -217,7 +218,8 @@ export async function saveProbeArtifacts(
   options: SaveProbeArtifactsOptions,
 ): Promise<SavedProbeArtifacts> {
   const stamp = formatProbeStamp((options.now ?? (() => new Date()))());
-  const requestedDir = options.outputDir ?? path.join('private', `probe-${stamp}`);
+  const requestedDir =
+    options.outputDir ?? path.join('private', `probe-${stamp}-${randomBytes(3).toString('hex')}`);
   const validatedDir = assertInsidePrivateDir(options.repoRoot, requestedDir);
 
   const safeRealDir = await ensureSafeRealOutputDir(options.repoRoot, validatedDir);

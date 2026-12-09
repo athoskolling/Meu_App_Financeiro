@@ -403,6 +403,13 @@ const SPEC_VERIFICATION_CHECKLIST: readonly VerificationItem[] = [
     question:
       'Se a lista de conectores no Dashboard Pluggy só pode ser editada enquanto o trial estiver ativo.',
   },
+  {
+    id: 'V14',
+    status: 'VERIFICAR',
+    specRef: 'spec 8.4',
+    question:
+      'A allowlist KNOWN_PLUGGY_KEYS foi montada sem conferir a documentação oficial da Pluggy; chave fora da allowlist aparece como <dynamic_key> no relatório.',
+  },
 ];
 
 function isRecord(value: unknown): value is Record<string, unknown> {

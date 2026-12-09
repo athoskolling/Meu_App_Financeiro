@@ -302,39 +302,61 @@ export function createPluggyProbeClient(options: PluggyProbeClientOptions): Plug
     const timer = setTimeout(() => {
       controller.abort();
     }, timeoutMs);
-    let response: Response;
-    try {
-      response = await fetchImpl(url.toString(), {
-        ...init,
-        redirect: 'error',
-        signal: controller.signal,
-      });
-    } catch {
+    const networkError = (): PluggyProbeError =>
       // Nunca repassar a mensagem original do erro de rede: pode conter URL com IDs.
-      throw new PluggyProbeError(
+      new PluggyProbeError(
         'NETWORK_ERROR',
         `Falha de rede ao consultar ${endpointTemplate}.`,
         undefined,
         endpointTemplate,
       );
+    // O prazo vale até o fim da leitura do corpo: o timer só é limpo no final.
+    const aborted = new Promise<never>((_, reject) => {
+      controller.signal.addEventListener('abort', () => reject(networkError()), { once: true });
+    });
+    aborted.catch(() => undefined);
+    try {
+      let response: Response;
+      try {
+        response = await Promise.race([
+          fetchImpl(url.toString(), {
+            ...init,
+            redirect: 'error',
+            signal: controller.signal,
+          }),
+          aborted,
+        ]);
+      } catch {
+        throw networkError();
+      }
+
+      if (response.type === 'opaqueredirect' || (response.status >= 300 && response.status < 400)) {
+        const redirectStatus =
+          response.status >= 300 && response.status < 400 ? response.status : undefined;
+        throw new PluggyProbeError(
+          'HTTP_ERROR',
+          redirectStatus !== undefined
+            ? `Redirecionamento HTTP ${redirectStatus} não permitido ao consultar ${endpointTemplate}.`
+            : `Redirecionamento HTTP não permitido ao consultar ${endpointTemplate}.`,
+          redirectStatus,
+          endpointTemplate,
+        );
+      }
+
+      let text: string;
+      try {
+        text = await Promise.race([response.text(), aborted]);
+      } catch {
+        throw networkError();
+      }
+      // Corpo já lido sob o prazo; devolve uma Response equivalente para os chamadores.
+      return new Response(text === '' ? null : text, {
+        status: response.status,
+        statusText: response.statusText,
+      });
     } finally {
       clearTimeout(timer);
     }
-
-    if (response.type === 'opaqueredirect' || (response.status >= 300 && response.status < 400)) {
-      const redirectStatus =
-        response.status >= 300 && response.status < 400 ? response.status : undefined;
-      throw new PluggyProbeError(
-        'HTTP_ERROR',
-        redirectStatus !== undefined
-          ? `Redirecionamento HTTP ${redirectStatus} não permitido ao consultar ${endpointTemplate}.`
-          : `Redirecionamento HTTP não permitido ao consultar ${endpointTemplate}.`,
-        redirectStatus,
-        endpointTemplate,
-      );
-    }
-
-    return response;
   }
 
   async function parseJsonSafe(
