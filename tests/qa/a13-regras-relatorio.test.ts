@@ -1022,7 +1022,7 @@ describe('A13 — achados de composição e contrato (riscos documentados)', () 
   });
 
   it.fails(
-    'BUG (contrato, média): lançamento EXCLUÍDO logicamente com o mesmo conteúdo de um lançamento vivo rouba a perna do par e deixa a transferência real como despesa de 100,00. Reprodução: detectTransfers([excluido, viva, entrada]) com windowDays 0 e isDeleted só no primeiro',
+    'BUG (contrato, média), corrigido na A41: lançamento EXCLUÍDO logicamente com o mesmo conteúdo de um lançamento vivo rouba a perna do par e deixa a transferência real como despesa de 100,00. Reprodução: detectTransfers([excluido, viva, entrada]) com windowDays 0 e isDeleted só no primeiro. Quando a A41 for mergeada, trocar it.fails por it',
     () => {
       const excluido = lancar(-10000, 'expense', 'conta-a', '2026-10-05', PAGAMENTO_TRANSFERENCIA);
       const viva = lancar(-10000, 'expense', 'conta-a', '2026-10-05', PAGAMENTO_TRANSFERENCIA);
@@ -1039,26 +1039,25 @@ describe('A13 — achados de composição e contrato (riscos documentados)', () 
     },
   );
 
-  it.fails(
-    'DIVERGÊNCIA (roteiro Tarefa 7, baixa): receita com estabelecimento conhecido deveria cair no estabelecimento, mas categorize devolve Renda antes de consultar estabelecimentos',
-    () => {
-      const reembolso = lancar(5000, 'income', 'conta-b', '2026-10-05', 'Reembolso Uber');
-      const res = categorize(reembolso, {
-        userRules: [],
-        knownMerchants: [{ id: 'k1', pattern: 'uber', category: 'Transporte' }],
-        sourceCategoryMap: new Map(),
-      });
-      expect(res.category).toBe('Transporte');
-    },
-  );
-
-  it('controle da divergência acima: sem estabelecimento conhecido, receita cai em Renda', () => {
+  it('decisão da A12: dinheiro que entra é Renda antes de estabelecimento conhecido (income → Renda, sem regra do usuário)', () => {
+    // Ordem aprovada na A12: regra do usuário > income → Renda > estabelecimento > fonte > heurística > Outros.
     const reembolso = lancar(5000, 'income', 'conta-b', '2026-10-05', 'Reembolso Uber');
     const res = categorize(reembolso, {
       userRules: [],
-      knownMerchants: [],
+      knownMerchants: [{ id: 'k1', pattern: 'uber', category: 'Transporte' }],
       sourceCategoryMap: new Map(),
     });
     expect(res).toEqual({ category: 'Renda', source: 'transaction_type' });
+  });
+
+  it('decisão da A12: regra do usuário vence income → Renda; "uber" do usuário faz "Reembolso Uber" de income virar Transporte', () => {
+    const reembolso = lancar(5000, 'income', 'conta-b', '2026-10-05', 'Reembolso Uber');
+    const res = categorize(reembolso, {
+      userRules: [{ id: 'u1', pattern: 'uber', category: 'Transporte' }],
+      knownMerchants: [],
+      sourceCategoryMap: new Map(),
+    });
+    expect(res.category).toBe('Transporte');
+    expect(res.source).toBe('user_rule');
   });
 });
