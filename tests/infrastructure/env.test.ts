@@ -73,4 +73,25 @@ describe('loadEnv', () => {
     expect(() => loadEnv({ ...OK, CRON_SECRET: '' })).not.toThrow();
     expect(mensagem({ ...OK, OWNER_EMAIL: '' })).toContain('OWNER_EMAIL');
   });
+
+  it('espaços em branco contam como ausente nos opcionais, sem apagar os demais', () => {
+    const parsed = loadEnv({
+      ...OK,
+      SUPABASE_ANON_KEY: '   ',
+      CRON_SECRET: ' '.repeat(32),
+      PLUGGY_CLIENT_ID: 'id-sintetico',
+      PLUGGY_CLIENT_SECRET: 'secret-sintetico',
+    });
+    expect(parsed.SUPABASE_ANON_KEY).toBeUndefined();
+    expect(parsed.CRON_SECRET).toBeUndefined();
+    expect(parsed.PLUGGY_CLIENT_ID).toBe('id-sintetico');
+    expect(parsed.PLUGGY_CLIENT_SECRET).toBe('secret-sintetico');
+  });
+
+  it('CRON_SECRET com 31 caracteres lança citando o nome, sem vazar o valor', () => {
+    const segredo31 = 's'.repeat(31);
+    const m = mensagem({ ...OK, CRON_SECRET: segredo31 });
+    expect(m).toContain('CRON_SECRET');
+    expect(m).not.toContain(segredo31);
+  });
 });

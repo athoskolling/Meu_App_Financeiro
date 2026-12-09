@@ -1,5 +1,5 @@
-import { describe, expect, it } from 'vitest';
-import { createLogger, type LogLevel } from '../../src/infrastructure/log';
+import { afterEach, describe, expect, it, vi } from 'vitest';
+import { createLogger, log as logUnico, type LogLevel } from '../../src/infrastructure/log';
 
 function novo() {
   const linhas: string[] = [];
@@ -140,5 +140,75 @@ describe('createLogger', () => {
         JSON.parse(l);
       }).not.toThrow();
     }
+  });
+});
+
+describe('log: singleton e bordas de error.name e de fields', () => {
+  afterEach(() => {
+    vi.restoreAllMocks();
+  });
+
+  it('singleton roteia info e warn para console.log e error para console.error, sem vazar a mensagem do erro', () => {
+    const spyLog = vi.spyOn(console, 'log').mockImplementation(() => undefined);
+    const spyError = vi.spyOn(console, 'error').mockImplementation(() => undefined);
+
+    logUnico.info('qa.info', { count: 1 });
+    logUnico.warn('qa.warn', { attempt: 2 });
+    logUnico.error('qa.err', Object.assign(new Error('segredo-nao-logar'), { code: 'E_SYNTH' }), {
+      stage: 'qa',
+    });
+
+    expect(spyLog).toHaveBeenCalledTimes(2);
+    expect(spyError).toHaveBeenCalledTimes(1);
+
+    const linhaInfo = String(spyLog.mock.calls[0]?.[0] ?? '');
+    const linhaWarn = String(spyLog.mock.calls[1]?.[0] ?? '');
+    const linhaErro = String(spyError.mock.calls[0]?.[0] ?? '');
+
+    expect(JSON.parse(linhaInfo)).toMatchObject({ level: 'info', event: 'qa.info', count: 1 });
+    expect(JSON.parse(linhaWarn)).toMatchObject({ level: 'warn', event: 'qa.warn', attempt: 2 });
+    expect(JSON.parse(linhaErro)).toMatchObject({
+      level: 'error',
+      event: 'qa.err',
+      errorName: 'Error',
+      errorCode: 'E_SYNTH',
+      stage: 'qa',
+    });
+    expect(linhaErro).not.toContain('segredo-nao-logar');
+  });
+
+  it('error.name não-string faz fallback para Error sem lançar nem vazar dados', () => {
+    const { log, linhas } = novo();
+    for (const nomeInvalido of [123, null, undefined, { segredo: 'x' }, ['x']]) {
+      const err = Object.assign(new Error('segredo-mensagem'), { name: nomeInvalido });
+      expect(() => log.error('falha', err)).not.toThrow();
+    }
+
+    expect(linhas).toHaveLength(5);
+    for (const linha of linhas) {
+      expect(JSON.parse(linha)).toMatchObject({ level: 'error', errorName: 'Error' });
+      expect(linha).not.toContain('segredo');
+    }
+  });
+
+  it('chaves de protótipo em fields são descartadas e contadas em droppedKeys', () => {
+    const { log, linhas } = novo();
+    const fields = Object.create(null) as Record<string, unknown>;
+    Object.defineProperties(fields, {
+      constructor: { value: 'x', enumerable: true },
+      toString: { value: 'y', enumerable: true },
+      hasOwnProperty: { value: 'z', enumerable: true },
+      ['__proto__']: { value: 'w', enumerable: true },
+      count: { value: 3, enumerable: true },
+    });
+
+    log.info('proto.test', fields);
+    expect(JSON.parse(linhas[0]!)).toEqual({
+      ts: '2026-10-15T12:00:00.000Z',
+      level: 'info',
+      event: 'proto.test',
+      count: 3,
+      droppedKeys: 4,
+    });
   });
 });

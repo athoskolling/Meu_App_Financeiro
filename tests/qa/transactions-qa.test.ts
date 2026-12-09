@@ -769,6 +769,17 @@ describe('QA T1.2b: leitura de cada campo no máximo uma vez', () => {
   });
 });
 
+describe('QA: chaves de protótipo em type, source e status são rejeitadas', () => {
+  const CHAVES_PROTO = ['__proto__', 'constructor', 'toString', 'valueOf', 'hasOwnProperty'];
+
+  it.each(CHAVES_PROTO)('chave de protótipo "%s" é rejeitada sem sign_mismatch', (chave) => {
+    expect(codigos(tx({ type: chave, amount: -500 }))).toEqual(['invalid_type']);
+    expect(codigos(tx({ type: chave, amount: 500 }))).toEqual(['invalid_type']);
+    expect(codigos(tx({ source: chave }))).toEqual(['invalid_source']);
+    expect(codigos(tx({ status: chave }))).toEqual(['invalid_status']);
+  });
+});
+
 describe('QA T1.2: propriedades (fuzz determinístico, 3000 casos)', () => {
   const POOL: Record<keyof NormalizedTransaction, readonly unknown[]> = {
     source: ['open_finance', 'caju_ocr', 'manual', 'csv', ''],
