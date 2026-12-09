@@ -39,8 +39,8 @@ const TRANSFER_HINT = /\b(transferencia|transf|pix|ted|doc)\b/u;
 
 /**
  * Teto de segurança do pareamento ótimo: componente (mesmo valor, datas encadeadas dentro da
- * janela) com mais de 150 saídas ou 150 entradas usa o pareamento guloso por proximidade em vez
- * do Hungarian (custo O(n^3)) e usa Hopcroft-Karp. Acima do teto continuam garantidos: número
+ * janela) com mais de 150 saídas ou 150 entradas usa Hopcroft-Karp em vez do Hungarian (custo
+ * O(n^3)). Acima do teto continuam garantidos: número
  * máximo de pares, determinismo (independe da ordem do array) e nenhuma transação reutilizada. NÃO
  * é garantido acima do teto o ótimo do critério secundário (menor soma de dias, depois confiança
  * alta): é só melhor esforço, pois as arestas entram em ordem de preferência.
@@ -285,6 +285,8 @@ function maxCardinalityPairs(outs: Leg[], ins: Leg[], windowDays: number): Pair[
  * por componentes de datas encadeadas (lacuna > windowDays separa). Em cada componente: máxima
  * cardinalidade; entre os máximos, menor soma de dias, depois mais pares de confiança alta, depois
  * ordem canônica dos campos (nunca a ordem do array; só o índice separa transações idênticas).
+ * Acima de MAX_OPTIMAL_COMPONENT_SIDE por lado, a cardinalidade continua máxima, mas esse critério
+ * secundário é só melhor esforço.
  * O resultado sai ordenado de forma canônica.
  */
 export function detectTransfers(

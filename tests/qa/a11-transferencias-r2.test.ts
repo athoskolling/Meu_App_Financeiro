@@ -605,7 +605,7 @@ describe('A11 QA r2 — teto de 150 por lado (MAX_OPTIMAL_COMPONENT_SIDE)', () =
     }
   });
 
-  it('151 saídas e 151 entradas no mesmo dia (acima do teto, guloso): mesmo número de pares, válido e determinístico', () => {
+  it('151 saídas e 151 entradas no mesmo dia (acima do teto, Hopcroft-Karp): mesmo número de pares, válido e determinístico', () => {
     const { txs } = denso(151, 1, 0, 151, 9);
     const t0 = performance.now();
     const m = detectTransfers(txs, { windowDays: 0 });
