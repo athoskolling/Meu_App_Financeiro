@@ -158,7 +158,7 @@ describe('protocolo MCP', () => {
     expect(r).toMatchObject({ result: { protocolVersion: '2025-06-18' } });
   });
 
-  it('tools/list lista as quatro ferramentas', () => {
+  it('tools/list lista as quatro gemini_* (compatibilidade) e as ferramentas da ADR-0036', () => {
     const { ponte } = falsa();
     const r = ponte.tratar({ jsonrpc: '2.0', id: 2, method: 'tools/list' }) as {
       result: { tools: { name: string }[] };
@@ -169,6 +169,12 @@ describe('protocolo MCP', () => {
       'gemini_estado',
       'gemini_responder',
       'gemini_cancelar',
+      'ponte_delegar',
+      'ponte_estado',
+      'ponte_responder',
+      'ponte_cancelar',
+      'ponte_revisar',
+      'ponte_escolher',
     ]);
   });
 
@@ -217,6 +223,12 @@ describe('gemini_delegar', () => {
       'stream-json',
       '--json-schema',
       join(dir, 'tarefas', 'B11-20261204-183000', 'esquema.json'),
+      '--settings',
+      JSON.stringify({
+        permissions: {
+          allow: ['read_file', 'run_command', `read_file(${join(dir, 'worktree', '.git')})`],
+        },
+      }),
     ]);
     expect(existsSync(join(dir, 'tarefas', 'B11-20261204-183000', 'esquema.json'))).toBe(true);
   });

@@ -9,6 +9,7 @@ export {
   type Mode,
 } from './identity';
 export {
+  isCivilDate,
   validateTransaction,
   type NormalizedTransaction,
   type Problem,

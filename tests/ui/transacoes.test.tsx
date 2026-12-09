@@ -148,4 +148,31 @@ describe('T4.4a: Tela Transações (/transacoes)', () => {
     expect(opcoesSelecionadasLimpo).toEqual(['Todas as contas', 'Todas as categorias']);
     expect(obterAtributo(inputLimpo?.attrs ?? '', 'value')).toBe('');
   });
+
+  it('7. navega para ?mes=2026-09 com link para próximo mês e preserva mes no formulário e em Limpar filtros', async () => {
+    const html = renderToStaticMarkup(
+      await PaginaTransacoes({ searchParams: Promise.resolve({ mes: '2026-09' }) }),
+    );
+    const links = extrairLinks(html);
+    const inputMes = extrairTags(html, 'input').find(
+      (i) => obterAtributo(i.attrs, 'name') === 'mes',
+    );
+
+    expect(html).toContain('Setembro de 2026');
+    expect(contarLinhasTbody(html)).toBe(5);
+    expect(html).toContain('5 lançamentos');
+    expect(html).toContain('−R$ 275,30');
+    expect(links.find((l) => l.texto === 'Próximo mês')?.href).toBe('/transacoes?mes=2026-10');
+    expect(obterAtributo(inputMes?.attrs ?? '', 'type')).toBe('hidden');
+    expect(obterAtributo(inputMes?.attrs ?? '', 'value')).toBe('2026-09');
+    expect(html).not.toMatch(/#[0-9a-fA-F]{3,8}/);
+
+    const htmlVazioSetembro = renderToStaticMarkup(
+      await PaginaTransacoes({
+        searchParams: Promise.resolve({ mes: '2026-09', q: 'inexistente-xyz' }),
+      }),
+    );
+    const linkLimpar = extrairLinks(htmlVazioSetembro).find((l) => l.texto === 'Limpar filtros');
+    expect(linkLimpar?.href).toBe('/transacoes?mes=2026-09');
+  });
 });

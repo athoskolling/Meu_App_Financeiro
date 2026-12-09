@@ -56,7 +56,7 @@ export type ProblemCode =
   | 'invalid_type'
   | 'invalid_status';
 
-/** Só código, campo e severidade: sem descrição nem valores (logs sem dados). */
+/** (logs sem dados) */
 export interface Problem {
   code: ProblemCode;
   field: keyof NormalizedTransaction;
@@ -80,7 +80,8 @@ function daysInMonth(year: number, month: number): number {
   return month === 4 || month === 6 || month === 9 || month === 11 ? 30 : 31;
 }
 
-function isCivilDate(value: unknown): boolean {
+/** Data civil real `YYYY-MM-DD` (calendário gregoriano, ano bissexto incluso). */
+export function isCivilDate(value: unknown): value is string {
   if (typeof value !== 'string') return false;
   const m = DATE_SHAPE.exec(value);
   if (m === null) return false;
