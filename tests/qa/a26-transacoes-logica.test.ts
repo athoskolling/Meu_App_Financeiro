@@ -582,8 +582,8 @@ describe('QA A26: recategorizar', () => {
   // BUG (QA A26, gravidade baixa): `padraoDoEstabelecimento` usa `??`, então um merchantName ''
   // (string vazia, não nula) não cai para a descrição. Resultado: a recategorização
   // "sempre este estabelecimento" falha com "não tem estabelecimento identificável" mesmo
-  // com descrição preenchida. Este teste passa enquanto o bug existir (it.fails).
-  it.fails('merchantName vazio cai para a descrição, como o nulo (BUG)', async () => {
+  // com descrição preenchida. Corrigido na correção da A26.
+  it('merchantName vazio cai para a descrição, como o nulo', async () => {
     const { repo, regras } = repoFalso([
       tx(1, { descricao: 'Padaria Vazia', estabelecimento: '' }),
     ]);

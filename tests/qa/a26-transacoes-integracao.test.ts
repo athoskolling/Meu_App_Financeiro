@@ -151,37 +151,34 @@ describe.skipIf(!URL_TESTE)(
     // (a) deadlock: cada uma trava a própria transação e depois tenta atualizar a outra, que a
     // outra já travou; uma delas volta com erro genérico e nada é gravado; e (b) duplicata em
     // merchant_rules: a tabela não tem UNIQUE (user_id, merchant_pattern) e salvarRegra faz
-    // select-depois-insert sem trava. it.fails: passa enquanto o bug existir.
-    it.fails(
-      'duas regras "sempre" simultâneas no mesmo padrão: as duas dão ok e nasce uma regra só (BUG)',
-      async () => {
-        for (let rodada = 1; rodada <= 5; rodada += 1) {
-          const nome = `Concorrente ${rodada} QA`;
-          const a = await inserir('2026-09-10', `${nome} A`, -100, { estabelecimento: nome });
-          const b = await inserir('2026-09-11', `${nome} B`, -200, { estabelecimento: nome });
-          const f = fonte();
-          const [r1, r2] = await Promise.all([
-            f.recategorizar({
-              transacaoId: a,
-              categoriaId: mercado,
-              alcance: 'sempre_estabelecimento',
-            }),
-            f.recategorizar({
-              transacaoId: b,
-              categoriaId: lazer,
-              alcance: 'sempre_estabelecimento',
-            }),
-          ]);
-          expect(r1.ok && r2.ok, `rodada ${rodada}`).toBe(true);
-          const padrao = nome.toLowerCase();
-          const n = await contar(
-            banco.sql,
-            `SELECT id FROM merchant_rules WHERE merchant_pattern = '${padrao}' AND user_id = '${userId}'`,
-          );
-          expect(n, `rodada ${rodada}`).toBe(1);
-        }
-      },
-    );
+    // select-depois-insert sem trava. Corrigido na correção da A26.
+    it('duas regras "sempre" simultâneas no mesmo padrão: as duas dão ok e nasce uma regra só', async () => {
+      for (let rodada = 1; rodada <= 5; rodada += 1) {
+        const nome = `Concorrente ${rodada} QA`;
+        const a = await inserir('2026-09-10', `${nome} A`, -100, { estabelecimento: nome });
+        const b = await inserir('2026-09-11', `${nome} B`, -200, { estabelecimento: nome });
+        const f = fonte();
+        const [r1, r2] = await Promise.all([
+          f.recategorizar({
+            transacaoId: a,
+            categoriaId: mercado,
+            alcance: 'sempre_estabelecimento',
+          }),
+          f.recategorizar({
+            transacaoId: b,
+            categoriaId: lazer,
+            alcance: 'sempre_estabelecimento',
+          }),
+        ]);
+        expect(r1.ok && r2.ok, `rodada ${rodada}`).toBe(true);
+        const padrao = nome.toLowerCase();
+        const n = await contar(
+          banco.sql,
+          `SELECT id FROM merchant_rules WHERE merchant_pattern = '${padrao}' AND user_id = '${userId}'`,
+        );
+        expect(n, `rodada ${rodada}`).toBe(1);
+      }
+    });
 
     it('atomicidade: se a reaplicação falha no meio, a regra e a troca da transação escolhida são desfeitas', async () => {
       await banco.sql.unsafe(`

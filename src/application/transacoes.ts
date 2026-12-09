@@ -306,7 +306,8 @@ function textoOuVazio(v: unknown): string {
 
 /** Padrão da regra: estabelecimento, ou a descrição quando não houver, em texto normalizado. */
 export function padraoDoEstabelecimento(t: TransacaoArmazenada): string {
-  return normalizeText(t.estabelecimento ?? t.descricao);
+  const estabelecimento = t.estabelecimento?.trim() ?? '';
+  return normalizeText(estabelecimento === '' ? t.descricao : estabelecimento);
 }
 
 export async function recategorizarTransacao(
@@ -358,7 +359,10 @@ export async function recategorizarTransacao(
       category: r.categoriaId,
     }));
     let alteradas = 0;
-    for (const t of await repo.listarTodas()) {
+    const todas = [...(await repo.listarTodas())].sort((x, y) =>
+      x.id < y.id ? -1 : x.id > y.id ? 1 : 0,
+    );
+    for (const t of todas) {
       if (t.id === alvo.id || t.categoriaManual) continue;
       const r = categorize(paraDominio(t), {
         userRules: regras,

@@ -167,6 +167,11 @@ export function criarRepositorioTransacoes(
 
       async salvarRegra(padrao, categoriaId): Promise<RegraEstabelecimento> {
         const usuario = await dono();
+        // Trava de transação por (usuário, padrão): serializa recategorizações simultâneas do
+        // mesmo estabelecimento (evita regra duplicada e deadlock). Some no commit/rollback.
+        await ex.execute(
+          sql`SELECT pg_advisory_xact_lock(hashtextextended(${`${usuario}:${padrao}`}, 0))`,
+        );
         const existentes = await ex
           .select({ id: merchantRules.id })
           .from(merchantRules)
