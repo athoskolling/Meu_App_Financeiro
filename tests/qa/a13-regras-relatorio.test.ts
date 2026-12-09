@@ -1021,23 +1021,23 @@ describe('A13 — achados de composição e contrato (riscos documentados)', () 
     expect(r.totalIncome).toBe(0);
   });
 
-  it.fails(
-    'BUG (contrato, média), corrigido na A41: lançamento EXCLUÍDO logicamente com o mesmo conteúdo de um lançamento vivo rouba a perna do par e deixa a transferência real como despesa de 100,00. Reprodução: detectTransfers([excluido, viva, entrada]) com windowDays 0 e isDeleted só no primeiro. Quando a A41 for mergeada, trocar it.fails por it',
-    () => {
-      const excluido = lancar(-10000, 'expense', 'conta-a', '2026-10-05', PAGAMENTO_TRANSFERENCIA);
-      const viva = lancar(-10000, 'expense', 'conta-a', '2026-10-05', PAGAMENTO_TRANSFERENCIA);
-      const entrada = lancar(10000, 'income', 'conta-b', '2026-10-05', PAGAMENTO_TRANSFERENCIA);
-      // Composição ingênua: manda a lista inteira ao pareamento e só depois aplica isDeleted.
-      const txs = [excluido, viva, entrada];
-      const pares = detectTransfers(txs, { windowDays: 0 });
-      const marcados = new Set(pares.flatMap((p) => [p.outflowIndex, p.inflowIndex]));
-      const itens = txs.map((tx, i) => item(tx, { casado: marcados.has(i), excluido: i === 0 }));
-      const r = spendingForPeriod(itens, OUT);
-      // Esperado: a transferência viva é transferência, não gasto nem receita.
-      expect(r.totalExpenses).toBe(0);
-      expect(r.totalIncome).toBe(0);
-    },
-  );
+  it('corrigido na A41: lançamento EXCLUÍDO logicamente com o mesmo conteúdo de um lançamento vivo não rouba a perna do par; a transferência real fica fora de gasto e receita. Cenário: detectTransfers([excluido, viva, entrada]) com windowDays 0 e isDeleted só no primeiro', () => {
+    const excluido = lancar(-10000, 'expense', 'conta-a', '2026-10-05', PAGAMENTO_TRANSFERENCIA);
+    const viva = lancar(-10000, 'expense', 'conta-a', '2026-10-05', PAGAMENTO_TRANSFERENCIA);
+    const entrada = lancar(10000, 'income', 'conta-b', '2026-10-05', PAGAMENTO_TRANSFERENCIA);
+    // A lista inteira vai ao pareamento com isDeleted; desde a A41, detectTransfers ignora o excluído.
+    const txs = [excluido, viva, entrada];
+    const pares = detectTransfers(
+      txs.map((tx, i) => (i === 0 ? { ...tx, isDeleted: true } : tx)),
+      { windowDays: 0 },
+    );
+    const marcados = new Set(pares.flatMap((p) => [p.outflowIndex, p.inflowIndex]));
+    const itens = txs.map((tx, i) => item(tx, { casado: marcados.has(i), excluido: i === 0 }));
+    const r = spendingForPeriod(itens, OUT);
+    // Esperado: a transferência viva é transferência, não gasto nem receita.
+    expect(r.totalExpenses).toBe(0);
+    expect(r.totalIncome).toBe(0);
+  });
 
   it('decisão da A12: dinheiro que entra é Renda antes de estabelecimento conhecido (income → Renda, sem regra do usuário)', () => {
     // Ordem aprovada na A12: regra do usuário > income → Renda > estabelecimento > fonte > heurística > Outros.
