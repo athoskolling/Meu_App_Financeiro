@@ -207,6 +207,9 @@ const DATAS_INVALIDAS = [
   '2026-١٠-06',
   '',
   ' ',
+  '２０２６-10-06',
+  '٢٠٢٦-١٠-٠٦',
+  '0000-10-06',
 ];
 
 const HORAS_VALIDAS = ['00:00', '09:05', '12:00', '23:59'];
@@ -229,6 +232,7 @@ const HORAS_INVALIDAS = [
   '09:05\u0000',
   '',
   'ab:cd',
+  '10:30\n',
 ];
 
 /** Valores que não são inteiro seguro: todos devem dar só invalid_amount. */
@@ -286,6 +290,7 @@ const TEXTOS_EM_BRANCO: [string, string][] = [
   ['espaço ideográfico U+3000', '\u3000'],
   ['espaço em quad U+2003', '\u2003'],
   ['BOM U+FEFF', '\ufeff'],
+  ['tr\u00eas espa\u00e7os', '   '],
 ];
 
 // --- Testes ------------------------------------------------------------------
@@ -383,6 +388,11 @@ describe('QA T1.2: hora e postedAt', () => {
     expect(codigos(tx({ time: undefined }))).toEqual([]);
     expect(codigos(tx({ time: null }))).toEqual(['invalid_time']);
     expect(codigos(tx({ time: 905 }))).toEqual(['invalid_time']);
+  });
+
+  it('postedAt e time que não são texto viram invalid_posted_at e invalid_time (número)', () => {
+    expect(codigos(tx({ postedAt: 20261006 }))).toEqual(['invalid_posted_at']);
+    expect(codigos(tx({ time: 1030 }))).toEqual(['invalid_time']);
   });
 
   it('postedAt segue a mesma regra de data civil e é opcional', () => {
