@@ -101,8 +101,15 @@ function textoAleatorio(rnd: () => number, max = 14): string {
   return t;
 }
 
-/** Regra declarada do código: prefixo `'` se começa com = + - @ tab ou CR. */
-const esperadoComGuarda = (s: string) => (/^[ \t\r\n]*[=+\-@]|^[\t\r]/.test(s) ? `'${s}` : s);
+/** Oráculo independente (varredura caractere a caractere, sem regex): prefixo `'` se o primeiro
+ * caractere após espaços é = + - @, ou se começa com tab/CR. */
+function esperadoComGuarda(s: string): string {
+  let i = 0;
+  while (i < s.length && ' \t\r\n'.includes(s.charAt(i))) i++;
+  const p = s.charAt(i);
+  const sinal = p !== '' && '=+-@'.includes(p);
+  return sinal || s.startsWith('\t') || s.startsWith('\r') ? `'${s}` : s;
+}
 
 const tabela = (nome: string, colunas: string[], linhas: ValorExportado[][]): TabelaExportada => ({
   nome,

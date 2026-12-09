@@ -1,6 +1,6 @@
 // QA r2 da A28: variações de segredo (itemId) na exportação, depois da correção d2a9878.
 // Cobre texto JSON, jsonb aninhado, arrays de objetos, caixa variada, item.id e JSON inválido.
-// Dados sintéticos. `it.fails` = bug real conhecido: a suíte passa enquanto o bug existir.
+// Dados sintéticos.
 import { describe, expect, it } from 'vitest';
 import {
   prepararTabelas,
@@ -73,29 +73,87 @@ describe('segredo dentro de jsonb (em qualquer profundidade): não sai', () => {
   });
 });
 
-describe('texto JSON inválido: fica como está, sem quebrar (comportamento pedido)', () => {
-  it('JSON inválido com itemId: não lança e o texto volta igual', () => {
+describe('texto JSON inválido: não quebra, segue string e sem o segredo', () => {
+  it('JSON inválido com itemId: não lança, volta string sem o id', () => {
     const texto = `{"itemId":"${S}",`;
     const { json } = exportar(tabelaTexto(texto));
     const lido = JSON.parse(json) as { tabelas: { sync_logs: { error_message: unknown }[] } };
-    expect(lido.tabelas.sync_logs[0]!.error_message).toBe(texto);
+    const m = lido.tabelas.sync_logs[0]!.error_message;
+    expect(typeof m).toBe('string');
+    expect(m).not.toContain(S);
   });
 });
 
-describe('BUG (alta, achado r2): JSON válido precedido de texto ainda vaza o segredo', () => {
-  // Sonda com o código de d2a9878: `Erro: {"itemId":"..."}` sai com o id em JSON e em CSV.
-  // A correção só olha texto que COMEÇA com { ou [; o prefixo faz o texto passar sem limpeza.
-  it.fails('BUG (alta): error_message "Erro: {\\"itemId\\":...}" não pode sair com o id', () => {
+describe('corrigido (alta, achado r2): JSON válido precedido de texto não vaza o segredo', () => {
+  it('BUG (alta): error_message "Erro: {\\"itemId\\":...}" não pode sair com o id', () => {
     const { json, csv } = exportar(tabelaTexto(`Erro: {"itemId":"${S}"}`));
     expect(json).not.toContain(S);
     expect(csv).not.toContain(S);
   });
 
-  it.fails(
-    'BUG (alta): jsonb com texto "Falhou: {\\"itemId\\":...}" não pode sair com o id',
-    () => {
-      const { json } = exportar(tabelaJsonb({ bruto: `Falhou: {"itemId":"${S}"}` }));
-      expect(json).not.toContain(S);
-    },
-  );
+  it('BUG (alta): jsonb com texto "Falhou: {\\"itemId\\":...}" não pode sair com o id', () => {
+    const { json } = exportar(tabelaJsonb({ bruto: `Falhou: {"itemId":"${S}"}` }));
+    expect(json).not.toContain(S);
+  });
+});
+
+describe('barreira por padrão de chave em texto livre', () => {
+  it.each([
+    ['chave=valor', `falha itemId=${S} ao sincronizar`],
+    ['chave: valor', `item_id: ${S}`],
+    ['JSON inválido', `{"itemId":"${S}",`],
+    ['valor sem aspas no JSON', `Erro {"itemId": ${S} }`],
+    ['aspas escapadas', `x {\\"itemId\\":\\"${S}\\"}`],
+    ['Item-Id em caixa variada', `ITEM-ID = ${S}`],
+  ])('%s', (_n, texto) => {
+    const { json, csv } = exportar(tabelaTexto(texto));
+    expect(json).not.toContain(S);
+    expect(csv).not.toContain(S);
+  });
+
+  it('texto continua string e o resto da mensagem é preservado', () => {
+    const { json } = exportar(tabelaTexto(`Erro: {"itemId":"${S}"} fim`));
+    const lido = JSON.parse(json) as { tabelas: { sync_logs: { error_message: unknown }[] } };
+    const m = lido.tabelas.sync_logs[0]!.error_message;
+    expect(typeof m).toBe('string');
+    expect(m).toContain('Erro:');
+    expect(m).toContain('fim');
+  });
+});
+
+describe('barreira por valor: o id secreto do servidor some de qualquer texto', () => {
+  const ex = (tabelas: TabelaBruta[]) => {
+    const p = prepararTabelas(tabelas, [S, 'curto']);
+    return { json: serializarJson(p, new Date(0)), csv: serializarCsv(p) };
+  };
+
+  it('solto num texto qualquer', () => {
+    const { json, csv } = ex(tabelaTexto(`conexão ${S} expirou`));
+    expect(json).not.toContain(S);
+    expect(csv).not.toContain(S);
+    expect(json).toContain('[removido]');
+  });
+
+  it('em descrição de transação', () => {
+    const { json, csv } = ex([
+      {
+        nome: 'transactions',
+        colunas: ['id', 'description'],
+        linhas: [{ id: 't', description: `PIX ${S}` }],
+      },
+    ]);
+    expect(json).not.toContain(S);
+    expect(csv).not.toContain(S);
+  });
+
+  it('em metadata (valor, array e chave)', () => {
+    const { json, csv } = ex(tabelaJsonb({ obs: `ref ${S}`, lista: [S], [S]: 1 }));
+    expect(json).not.toContain(S);
+    expect(csv).not.toContain(S);
+  });
+
+  it('valor curto (< 6) não apaga texto comum', () => {
+    const { json } = ex(tabelaTexto('um texto curto aqui'));
+    expect(json).toContain('um texto curto aqui');
+  });
 });

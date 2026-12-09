@@ -1,6 +1,7 @@
 // Leitura de todas as tabelas de dados do dono para a exportação (A28). Só no servidor.
 // Um instantâneo (transação somente leitura, REPEATABLE READ). Inclui transações excluídas
-// logicamente (com `deleted_at`). Segredos: `connections.external_item_id` nunca é lido.
+// logicamente (com `deleted_at`). `connections.external_item_id` nunca é exportado; ele só é lido
+// por `lerValoresSecretos`, para a barreira por valor (nunca vai ao arquivo nem ao log).
 import { eq, getTableColumns, inArray, sql, type SQL } from 'drizzle-orm';
 import type { PgColumn, PgTable } from 'drizzle-orm/pg-core';
 import type { PostgresJsDatabase } from 'drizzle-orm/postgres-js';
@@ -50,6 +51,22 @@ export function criarRepositorioExportacao(
   donoEmail: string,
 ): RepositorioExportacao {
   return {
+    async lerValoresSecretos() {
+      const dono = await db
+        .select({ id: users.id })
+        .from(users)
+        .where(eq(users.email, donoEmail.toLowerCase()))
+        .limit(1);
+      const userId = dono[0]?.id;
+      if (userId === undefined) return [];
+      const linhas = await db
+        .select({ v: connections.externalItemId })
+        .from(connections)
+        .where(eq(connections.userId, userId));
+      return linhas
+        .map((l) => l.v)
+        .filter((v): v is string => typeof v === 'string' && v.length > 0);
+    },
     async lerTudo() {
       return db.transaction(
         async (tx) => {

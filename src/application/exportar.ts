@@ -8,8 +8,8 @@
 // - Dinheiro sai em centavos inteiros (nunca formatado); datas civis em `YYYY-MM-DD`;
 //   instantes (`timestamptz`) em ISO 8601 UTC.
 // - Nunca saem `itemId`, tokens, segredos ou credenciais: a coluna `external_item_id` é
-//   cortada na leitura, e um filtro por nome de campo (inclusive dentro de `metadata`) é a
-//   segunda barreira.
+//   cortada na exportação; em todo texto, valem duas barreiras: por valor (ids secretos do
+//   servidor) e por padrão de chave (`chave=valor`, JSON), inclusive dentro de `metadata`.
 import type { ArquivoExportado, FormatoExportacao } from '../contrato';
 
 export type ValorBruto = string | number | bigint | boolean | Date | null | undefined | object;
@@ -25,6 +25,11 @@ export interface TabelaBruta {
 export interface RepositorioExportacao {
   /** Todas as tabelas de dados do dono, lidas de forma consistente (um instantâneo). */
   lerTudo(): Promise<TabelaBruta[]>;
+  /**
+   * Valores que nunca podem sair (ex.: `external_item_id`), só para a barreira por valor. Não são
+   * exportados nem logados.
+   */
+  lerValoresSecretos?(): Promise<readonly string[]>;
 }
 
 export type ValorExportado = string | number | boolean | null;
@@ -52,52 +57,75 @@ export const ehCampoProibido = (nome: string): boolean =>
 const chaveProibida = (pai: string | null, k: string): boolean =>
   ehCampoProibido(k) || (pai !== null && pai.toLowerCase() === 'item' && k.toLowerCase() === 'id');
 
+const REMOVIDO = '[removido]';
+const TAMANHO_MINIMO_SEGREDO = 6;
+
+/** Troca toda ocorrência de um valor secreto (conhecido do servidor) por `[removido]`. */
+function removerValores(t: string, segredos: readonly string[]): string {
+  let r = t;
+  for (const v of segredos) if (v.length >= TAMANHO_MINIMO_SEGREDO) r = r.split(v).join(REMOVIDO);
+  return r;
+}
+
+/**
+ * `chave = valor`, `chave: valor`, `"chave": "valor"` (inclusive com aspas escapadas). A regex é
+ * fixa e genérica; quem decide se a chave é proibida é `ehCampoProibido` (lista nomeada acima).
+ */
+const CHAVE_VALOR =
+  /(\\?["']?)([A-Za-z][\w\- ]{0,40}?)\1(\s*[:=]\s*)(\\"[^"\\]*\\"|"(?:[^"\\]|\\.)*"|'[^']*'|(?:(?:Bearer|Basic)\s+)?[^\s,;&}\]"']+)/gi;
+
+function removerPorChave(t: string): string {
+  return t.replace(CHAVE_VALOR, (todo: string, q: string, chave: string, sep: string) =>
+    ehCampoProibido(chave) ? `${q}${chave}${q}${sep}${REMOVIDO}` : todo,
+  );
+}
+
 /**
  * Limpa, em qualquer profundidade, as chaves proibidas de um valor JSON: `remover` apaga a chave;
- * senão o valor vira "[removido]". Texto dentro do valor que é JSON válido também é limpo.
+ * senão o valor vira "[removido]". Texto dentro do valor também é limpo (`limparTexto`).
  */
-function limparJson(v: unknown, remover: boolean, pai: string | null = null): unknown {
-  if (typeof v === 'string') return limparTexto(v);
-  if (Array.isArray(v)) return v.map((x) => limparJson(x, remover, pai));
+function limparJson(
+  v: unknown,
+  remover: boolean,
+  segs: readonly string[],
+  pai: string | null = null,
+): unknown {
+  if (typeof v === 'string') return limparTexto(v, segs);
+  if (Array.isArray(v)) return v.map((x) => limparJson(x, remover, segs, pai));
   if (v !== null && typeof v === 'object') {
     const saida: Record<string, unknown> = {};
     for (const [k, x] of Object.entries(v)) {
       if (chaveProibida(pai, k)) {
-        if (!remover) saida[k] = '[removido]';
-      } else saida[k] = limparJson(x, remover, k);
+        if (!remover) saida[k] = REMOVIDO;
+      } else saida[removerValores(k, segs)] = limparJson(x, remover, segs, k);
     }
     return saida;
   }
   return v;
 }
 
-function temChaveProibida(v: unknown, pai: string | null = null): boolean {
-  if (typeof v === 'string') return limparTexto(v) !== v;
-  if (Array.isArray(v)) return v.some((x) => temChaveProibida(x, pai));
-  if (v !== null && typeof v === 'object') {
-    return Object.entries(v).some(([k, x]) => chaveProibida(pai, k) || temChaveProibida(x, k));
-  }
-  return false;
-}
-
 /**
- * Texto livre continua texto SEMPRE. Só se for JSON válido com chave proibida é que o valor
- * dessas chaves vira "[removido]" (e o resultado segue string). Texto que não é JSON fica como
- * está: não se adivinha segredo.
+ * Texto livre continua texto SEMPRE. Duas barreiras: (1) por valor, os valores secretos do
+ * servidor viram "[removido]" em qualquer lugar; (2) por padrão, o valor depois de uma chave
+ * proibida (`chave=valor`, `chave: valor`, `"chave":"valor"`) também. Se o texto inteiro é JSON
+ * válido, a limpeza é estrutural (o resultado segue sendo string).
  */
-function limparTexto(t: string): string {
-  const c = t.trim();
-  if (!(c.startsWith('{') || c.startsWith('['))) return t;
-  let parsed: unknown;
-  try {
-    parsed = JSON.parse(c) as unknown;
-  } catch {
-    return t;
+function limparTexto(t: string, segs: readonly string[]): string {
+  const base = removerValores(t, segs);
+  const c = base.trim();
+  if (c.startsWith('{') || c.startsWith('[')) {
+    try {
+      const parsed = JSON.parse(c) as unknown;
+      const limpo = JSON.stringify(limparJson(parsed, false, segs));
+      return limpo === JSON.stringify(parsed) ? base : limpo;
+    } catch {
+      // não é JSON válido: cai no padrão por chave.
+    }
   }
-  return temChaveProibida(parsed) ? JSON.stringify(limparJson(parsed, false)) : t;
+  return removerPorChave(base);
 }
 
-function normalizar(v: ValorBruto): ValorExportado {
+function normalizar(v: ValorBruto, segs: readonly string[]): ValorExportado {
   if (v === null || v === undefined) return null;
   if (typeof v === 'bigint') {
     const n = Number(v);
@@ -105,18 +133,21 @@ function normalizar(v: ValorBruto): ValorExportado {
     return n;
   }
   if (typeof v === 'number') return Number.isFinite(v) ? v : null;
-  if (typeof v === 'string') return limparTexto(v);
+  if (typeof v === 'string') return limparTexto(v, segs);
   if (typeof v === 'boolean') return v;
   if (v instanceof Date) return v.toISOString();
   // jsonb e arrays (ex.: image_hashes): vão como texto JSON, já sem campos proibidos.
-  return JSON.stringify(limparJson(v, true));
+  return removerValores(JSON.stringify(limparJson(v, true, segs)), segs);
 }
 
 const ehJsonb = (v: ValorBruto): boolean =>
   v !== null && typeof v === 'object' && !(v instanceof Date);
 
 /** Aplica a limpeza e a normalização de tipos. */
-export function prepararTabelas(brutas: readonly TabelaBruta[]): TabelaExportada[] {
+export function prepararTabelas(
+  brutas: readonly TabelaBruta[],
+  segredos: readonly string[] = [],
+): TabelaExportada[] {
   return brutas.map((t) => {
     const colunas = t.colunas.filter((c) => !ehCampoProibido(c));
     return {
@@ -125,7 +156,7 @@ export function prepararTabelas(brutas: readonly TabelaBruta[]): TabelaExportada
       colunasJson: colunas.filter((c) => t.linhas.some((l) => ehJsonb(l[c]))),
       linhas: t.linhas.map((l) => {
         const o: Record<string, ValorExportado> = {};
-        for (const c of colunas) o[c] = normalizar(l[c]);
+        for (const c of colunas) o[c] = normalizar(l[c], segredos);
         return o;
       }),
     };
@@ -216,7 +247,8 @@ export async function exportarDados(
   formato: FormatoExportacao,
 ): Promise<ArquivoExportado> {
   const agora = (deps.agora ?? (() => new Date()))();
-  const tabelas = prepararTabelas(await deps.repositorio.lerTudo());
+  const segredos = (await deps.repositorio.lerValoresSecretos?.()) ?? [];
+  const tabelas = prepararTabelas(await deps.repositorio.lerTudo(), segredos);
   const base = `meu-financeiro-${dataSaoPaulo(agora)}`;
   if (formato === 'json') {
     return {

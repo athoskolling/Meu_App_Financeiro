@@ -22,7 +22,7 @@ describe.skipIf(!URL_TESTE)(
       await banco.sql`INSERT INTO connections (user_id, provider, external_item_id)
         VALUES (${userId}, 'pluggy', 'ITEM-SINTETICO-SECRETO')`;
       await banco.sql`INSERT INTO transactions (user_id, account_id, identity_key, source, date, description, amount, metadata)
-        VALUES (${userId}, ${accountId}, 'k#1', 'manual', '2026-01-15', 'Compra', -1050, ${banco.sql.json({ itemId: 'ITEM-SINTETICO-SECRETO', ok: 1 })})`;
+        VALUES (${userId}, ${accountId}, 'k#1', 'manual', '2026-01-15', 'Compra', -1050, ${banco.sql.json({ itemId: 'ITEM-SINTETICO-SECRETO', obs: 'ref ITEM-SINTETICO-SECRETO', ok: 1 })})`;
       await banco.sql`INSERT INTO transactions (user_id, account_id, identity_key, source, date, description, amount, deleted_at)
         VALUES (${userId}, ${accountId}, 'k#2', 'manual', '2026-01-16', 'Excluída', 500, now())`;
       // Outro usuário: não pode aparecer na exportação do dono.
