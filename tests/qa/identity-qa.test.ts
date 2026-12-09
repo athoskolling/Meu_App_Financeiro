@@ -481,3 +481,40 @@ describe('QA T1.3: bordas de normalizeText e baseKeyInput', () => {
     }
   });
 });
+
+describe('entradas inválidas e Unicode: casos exatos (antes no domínio)', () => {
+  it('identityKey rejeita ocorrência 0, -1, 1.5, NaN, Infinity e 2 ** 53', () => {
+    for (const n of [0, -1, 1.5, NaN, Infinity, 2 ** 53]) {
+      expect(() => identityKey('k', n, h)).toThrow(Error);
+    }
+  });
+
+  it.each(['complete', 'incremental'] as const)(
+    'existingCounts inválido com a chave presente no lote lança Error (%s)',
+    (mode) => {
+      const tx = makeTx();
+      const bk = baseKey(tx, h);
+      for (const v of [-1, 1.5, NaN, Infinity, 2 ** 60, '2', null]) {
+        expect(() => assignIdentities([tx], new Map([[bk, v as number]]), mode, h)).toThrow(Error);
+      }
+    },
+  );
+
+  it('lote incremental que ultrapassa Number.MAX_SAFE_INTEGER lança Error', () => {
+    const tx = makeTx();
+    const counts = new Map([[baseKey(tx, h), Number.MAX_SAFE_INTEGER - 1]]);
+    expect(() => assignIdentities([tx, tx], counts, 'incremental', h)).toThrow(Error);
+  });
+
+  it.each([undefined, '', 'COMPLETE'])('mode %j inválido lança Error', (mode) => {
+    expect(() => assignIdentities([makeTx()], new Map(), mode as never, h)).toThrow(Error);
+  });
+
+  it('normalizeText: NEL, tab, quebras, U+202F, U+3000 viram espaço; U+200B permanece', () => {
+    expect(normalizeText('a' + String.fromCharCode(0x85) + 'b')).toBe('a b');
+    for (const input of ['a\tb', 'a\nb', 'a\r\nb', 'a b', 'a　b']) {
+      expect(normalizeText(input)).toBe('a b');
+    }
+    expect(normalizeText('a​b')).toBe('a​b');
+  });
+});
