@@ -629,30 +629,27 @@ describe('A11 QA r2 — teto de 150 por lado (MAX_OPTIMAL_COMPONENT_SIDE)', () =
     expect(paresPorConteudo(shuffle(txs, r), 2)).toEqual(paresPorConteudo(txs, 2));
   });
 
-  it.fails(
-    'KNOWN (A11 r2, gravidade média): a cardinalidade máxima vale também acima do teto de 150 (hoje falha na instância da seed 1..30)',
-    () => {
-      let achada: { txs: NormalizedTransaction[]; w: number } | undefined;
-      for (let seed = 1; seed <= 30 && achada === undefined; seed++) {
-        const r = prng(seed);
-        const txs: NormalizedTransaction[] = Array.from({ length: 400 }, (_, i) => {
-          const sinal = r() < 0.5 ? -1 : 1;
-          return tx(sinal * 5000, {
-            accountRef: `k${Math.floor(r() * 8)}`,
-            date: dia('2026-03-01', Math.floor(r() * 180)),
-            description: `P${i}`,
-            type: sinal < 0 ? 'expense' : 'income',
-          });
+  it('a cardinalidade máxima vale também acima do teto de 150 (antes KNOWN, corrigido na r3)', () => {
+    let achada: { txs: NormalizedTransaction[]; w: number } | undefined;
+    for (let seed = 1; seed <= 30 && achada === undefined; seed++) {
+      const r = prng(seed);
+      const txs: NormalizedTransaction[] = Array.from({ length: 400 }, (_, i) => {
+        const sinal = r() < 0.5 ? -1 : 1;
+        return tx(sinal * 5000, {
+          accountRef: `k${Math.floor(r() * 8)}`,
+          date: dia('2026-03-01', Math.floor(r() * 180)),
+          description: `P${i}`,
+          type: sinal < 0 ? 'expense' : 'income',
         });
-        if (detectTransfers(txs, { windowDays: 2 }).length < cardinalidadeKuhn(txs, 2))
-          achada = { txs, w: 2 };
-      }
-      if (achada === undefined) throw new Error('sem instância');
-      expect(detectTransfers(achada.txs, { windowDays: achada.w }).length).toBe(
-        cardinalidadeKuhn(achada.txs, achada.w),
-      );
-    },
-  );
+      });
+      if (detectTransfers(txs, { windowDays: 2 }).length < cardinalidadeKuhn(txs, 2))
+        achada = { txs, w: 2 };
+    }
+    if (achada === undefined) throw new Error('sem instância');
+    expect(detectTransfers(achada.txs, { windowDays: achada.w }).length).toBe(
+      cardinalidadeKuhn(achada.txs, achada.w),
+    );
+  });
 });
 
 describe('A11 QA r2 — pureza de src/domain/transfers', () => {

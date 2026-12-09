@@ -40,8 +40,10 @@ const TRANSFER_HINT = /\b(transferencia|transf|pix|ted|doc)\b/u;
 /**
  * Teto de segurança do pareamento ótimo: componente (mesmo valor, datas encadeadas dentro da
  * janela) com mais de 150 saídas ou 150 entradas usa o pareamento guloso por proximidade em vez
- * do Hungarian (custo O(n^3)). Acima do teto o resultado continua determinístico e sem reuso,
- * mas deixa de garantir cardinalidade máxima. Valores iguais em tal volume são improváveis.
+ * do Hungarian (custo O(n^3)) e usa Hopcroft-Karp. Acima do teto continuam garantidos: número
+ * máximo de pares, determinismo (independe da ordem do array) e nenhuma transação reutilizada. NÃO
+ * é garantido acima do teto o ótimo do critério secundário (menor soma de dias, depois confiança
+ * alta): é só melhor esforço, pois as arestas entram em ordem de preferência.
  */
 export const MAX_OPTIMAL_COMPONENT_SIDE = 150;
 
@@ -72,9 +74,9 @@ function epochDay(date: string): number {
   return era * 146097 + doe - 719468;
 }
 
-/** Ordem canônica dos campos: (date, time ?? '', accountRef, description). */
+/** Ordem canônica dos campos: (date, time ?? '', accountRef, description, type). */
 function canonicalKey(t: NormalizedTransaction): string {
-  return JSON.stringify([t.date, t.time ?? '', t.accountRef, t.description]);
+  return JSON.stringify([t.date, t.time ?? '', t.accountRef, t.description, t.type]);
 }
 
 function isStrongSignal(t: NormalizedTransaction): boolean {
@@ -175,29 +177,106 @@ function optimalPairs(outs: Leg[], ins: Leg[], windowDays: number): Pair[] {
   return pairs;
 }
 
-/** Acima do teto: para cada saída (ordem canônica), a melhor entrada livre. Sem alocar arestas. */
-function greedyPairs(outs: Leg[], ins: Leg[], windowDays: number): Pair[] {
-  const taken = new Set<Leg>();
-  const pairs: Pair[] = [];
-  for (const o of outs) {
-    let best: Leg | undefined;
-    let bestDiff = 0;
-    let bestStrong = false;
-    for (const n of ins) {
-      if (taken.has(n) || !isEdge(o, n, windowDays)) continue;
-      const diff = Math.abs(o.day - n.day);
-      const strong = o.strong && n.strong;
-      if (best === undefined || diff < bestDiff || (diff === bestDiff && strong && !bestStrong)) {
-        best = n;
-        bestDiff = diff;
-        bestStrong = strong;
+/**
+ * Acima do teto: Hopcroft-Karp (O(E·raiz(V))), cardinalidade máxima em qualquer tamanho. A lista
+ * de adjacência de cada saída segue (dias, confiança alta primeiro, ordem canônica) e as saídas
+ * entram em ordem canônica, então o algoritmo prefere as melhores arestas; o critério secundário
+ * (soma mínima de dias) é só de melhor esforço aqui. Determinístico, sem recursão.
+ */
+function maxCardinalityPairs(outs: Leg[], ins: Leg[], windowDays: number): Pair[] {
+  const nOut = outs.length;
+  const nIn = ins.length;
+  const adj: number[][] = outs.map((o) => {
+    const list: { j: number; days: number; weak: number }[] = [];
+    ins.forEach((n, j) => {
+      if (isEdge(o, n, windowDays)) {
+        list.push({ j, days: Math.abs(o.day - n.day), weak: o.strong && n.strong ? 0 : 1 });
+      }
+    });
+    list.sort((x, y) => x.days - y.days || x.weak - y.weak || x.j - y.j);
+    return list.map((e) => e.j);
+  });
+  const matchOut: number[] = new Array<number>(nOut).fill(-1);
+  const matchIn: number[] = new Array<number>(nIn).fill(-1);
+  const INF = Number.MAX_SAFE_INTEGER;
+  const dist: number[] = new Array<number>(nOut).fill(INF);
+
+  const bfs = (): boolean => {
+    const queue: number[] = [];
+    for (let u = 0; u < nOut; u += 1) {
+      if (matchOut[u] === -1) {
+        dist[u] = 0;
+        queue.push(u);
+      } else dist[u] = INF;
+    }
+    let found = false;
+    for (let head = 0; head < queue.length; head += 1) {
+      const u = queue[head] ?? 0;
+      for (const j of adj[u] ?? []) {
+        const w = matchIn[j] ?? -1;
+        if (w === -1) found = true;
+        else if (dist[w] === INF) {
+          dist[w] = (dist[u] ?? 0) + 1;
+          queue.push(w);
+        }
       }
     }
-    if (best !== undefined) {
-      taken.add(best);
-      pairs.push({ out: o, inn: best, strong: bestStrong });
+    return found;
+  };
+
+  const ptr: number[] = new Array<number>(nOut).fill(0);
+  const augment = (root: number): boolean => {
+    const stack: number[] = [root];
+    const via: number[] = []; // via[k]: entrada escolhida a partir de stack[k]
+    while (stack.length > 0) {
+      const u = stack[stack.length - 1] ?? 0;
+      const list = adj[u] ?? [];
+      let advanced = false;
+      while ((ptr[u] ?? 0) < list.length) {
+        const j = list[ptr[u] ?? 0] ?? 0;
+        const w = matchIn[j] ?? -1;
+        if (w === -1) {
+          via[stack.length - 1] = j;
+          // Caminho aumentante achado: inverte as arestas ao longo da pilha.
+          for (let k = stack.length - 1; k >= 0; k -= 1) {
+            const uu = stack[k] ?? 0;
+            const jj = via[k] ?? 0;
+            matchOut[uu] = jj;
+            matchIn[jj] = uu;
+          }
+          return true;
+        }
+        if (dist[w] === (dist[u] ?? 0) + 1) {
+          via[stack.length - 1] = j;
+          stack.push(w);
+          advanced = true;
+          break;
+        }
+        ptr[u] = (ptr[u] ?? 0) + 1;
+      }
+      if (!advanced) {
+        dist[u] = INF;
+        stack.pop();
+        via.length = stack.length;
+        const parent = stack[stack.length - 1];
+        if (parent !== undefined) ptr[parent] = (ptr[parent] ?? 0) + 1;
+      }
+    }
+    return false;
+  };
+
+  while (bfs()) {
+    ptr.fill(0);
+    for (let u = 0; u < nOut; u += 1) {
+      if (matchOut[u] === -1) augment(u);
     }
   }
+
+  const pairs: Pair[] = [];
+  outs.forEach((o, u) => {
+    const n = ins[matchOut[u] ?? -1];
+    if (n !== undefined) pairs.push({ out: o, inn: n, strong: o.strong && n.strong });
+  });
   return pairs;
 }
 
@@ -261,7 +340,9 @@ export function detectTransfers(
       const tooBig =
         cOuts.length > MAX_OPTIMAL_COMPONENT_SIDE || cIns.length > MAX_OPTIMAL_COMPONENT_SIDE;
       chosen.push(
-        ...(tooBig ? greedyPairs(cOuts, cIns, windowDays) : optimalPairs(cOuts, cIns, windowDays)),
+        ...(tooBig
+          ? maxCardinalityPairs(cOuts, cIns, windowDays)
+          : optimalPairs(cOuts, cIns, windowDays)),
       );
     }
   }
