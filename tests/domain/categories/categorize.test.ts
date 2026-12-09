@@ -5,6 +5,7 @@ import {
   type CategorizeContext,
   type CategoryRule,
 } from '../../../src/domain/categories';
+import { HEURISTICS } from '../../../src/domain/categories/categorize';
 import type { Cents } from '../../../src/domain/money';
 import type { NormalizedTransaction } from '../../../src/domain/transactions';
 
@@ -416,4 +417,65 @@ describe('casos acrescentados na A12: regra com matchType desconhecido', () => {
       matchedRuleId: 'ok',
     });
   });
+});
+
+describe('casos acrescentados na A12 (rodada 3): tabela da heurística, priority e sourceCategory inválidos', () => {
+  it.each(HEURISTICS.map((h) => [h.word, h.category] as const))(
+    'heurística: "%s" categoriza como %s',
+    (word, category) => {
+      const result = categorize(tx({ description: `Compra ${word} Centro` }), ctx());
+      expect(result).toMatchObject({ category, source: 'heuristic', matchedPattern: word });
+    },
+  );
+
+  it('a tabela da heurística tem exatamente as 25 palavras esperadas, sem "aluguel"', () => {
+    expect(HEURISTICS).toHaveLength(25);
+    expect(HEURISTICS.map((h) => h.word)).not.toContain('aluguel');
+  });
+
+  it('"Aluguel de Carro" não é Moradia: cai em Outros', () => {
+    expect(categorize(tx({ description: 'Aluguel de Carro' }), ctx())).toEqual({
+      category: 'Outros',
+      source: 'fallback',
+    });
+  });
+
+  it('priority NaN ou Infinity vale 0 e o desempate não depende da ordem', () => {
+    const t = tx({ description: 'loja shop' });
+    const nan = rule({ id: 'a', pattern: 'loja', category: 'Lazer', priority: Number.NaN });
+    const zero = rule({ id: 'b', pattern: 'shop', category: 'Compras', priority: 0 });
+    for (const userRules of [
+      [nan, zero],
+      [zero, nan],
+    ]) {
+      expect(categorize(t, ctx({ userRules }))).toMatchObject({ matchedRuleId: 'a' });
+    }
+    const inf = rule({
+      id: 'a',
+      pattern: 'loja',
+      category: 'Lazer',
+      priority: Number.POSITIVE_INFINITY,
+    });
+    const cinco = rule({ id: 'b', pattern: 'shop', category: 'Compras', priority: 5 });
+    for (const userRules of [
+      [inf, cinco],
+      [cinco, inf],
+    ]) {
+      expect(categorize(t, ctx({ userRules }))).toMatchObject({ matchedRuleId: 'b' });
+    }
+  });
+
+  it.each([42, null, {}, ['Lazer'], true])(
+    'sourceCategory que não é string (%j) é tratada como ausente, sem lançar',
+    (bad) => {
+      const c = ctx({
+        sourceCategoryMap: new Map([['Lazer', 'Lazer']]),
+        sourceCategory: bad as unknown as string,
+      });
+      expect(categorize(tx({ description: 'Zzz Qqq' }), c)).toEqual({
+        category: 'Outros',
+        source: 'fallback',
+      });
+    },
+  );
 });

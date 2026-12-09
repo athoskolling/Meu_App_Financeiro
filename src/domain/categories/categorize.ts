@@ -78,7 +78,9 @@ function matches(text: string, pattern: string, type: CategoryMatchType): boolea
 function compare(a: Candidate, b: Candidate): number {
   if (a.rank !== b.rank) return a.rank - b.rank;
   if (a.pattern.length !== b.pattern.length) return a.pattern.length - b.pattern.length;
-  if (a.priority !== b.priority) return a.priority - b.priority;
+  const pa = Number.isFinite(a.priority) ? a.priority : 0;
+  const pb = Number.isFinite(b.priority) ? b.priority : 0;
+  if (pa !== pb) return pa - pb;
   if (a.rule.id === b.rule.id) return 0;
   return a.rule.id < b.rule.id ? 1 : -1; // id menor vence
 }
@@ -115,34 +117,42 @@ function fromRule(c: Candidate, source: CategoryMatchSource): CategoryResult {
   return result;
 }
 
-/** Palavras-chave do nível 4. Palavra mais longa vence; empate pela ordem da tabela. */
-const HEURISTICS: readonly (readonly [string, string])[] = [
-  ['supermercado', 'Alimentação'],
-  ['mercearia', 'Alimentação'],
-  ['padaria', 'Alimentação'],
-  ['restaurante', 'Alimentação'],
-  ['lanchonete', 'Alimentação'],
-  ['pizzaria', 'Alimentação'],
-  ['ifood', 'Alimentação'],
-  ['posto', 'Transporte'],
-  ['combustivel', 'Transporte'],
-  ['estacionamento', 'Transporte'],
-  ['pedagio', 'Transporte'],
-  ['farmacia', 'Saúde'],
-  ['drogaria', 'Saúde'],
-  ['clinica', 'Saúde'],
-  ['hospital', 'Saúde'],
-  ['escola', 'Educação'],
-  ['faculdade', 'Educação'],
-  ['cinema', 'Lazer'],
-  ['netflix', 'Assinaturas'],
-  ['spotify', 'Assinaturas'],
-  ['hotel', 'Viagens'],
-  ['aluguel', 'Moradia'],
-  ['condominio', 'Moradia'],
-  ['iptu', 'Impostos'],
-  ['ipva', 'Impostos'],
-  ['imposto', 'Impostos'],
+interface HeuristicEntry {
+  word: string;
+  category: string;
+}
+
+/**
+ * Palavras-chave do nível 4. Palavra mais longa vence; com palavras de mesmo comprimento,
+ * vence a que vem primeiro na tabela. "aluguel" fica de fora de propósito (ambíguo: "Aluguel
+ * de Carro"); esses casos ficam para estabelecimento conhecido e regra do usuário.
+ */
+export const HEURISTICS: readonly HeuristicEntry[] = [
+  { word: 'supermercado', category: 'Alimentação' },
+  { word: 'mercearia', category: 'Alimentação' },
+  { word: 'padaria', category: 'Alimentação' },
+  { word: 'restaurante', category: 'Alimentação' },
+  { word: 'lanchonete', category: 'Alimentação' },
+  { word: 'pizzaria', category: 'Alimentação' },
+  { word: 'ifood', category: 'Alimentação' },
+  { word: 'posto', category: 'Transporte' },
+  { word: 'combustivel', category: 'Transporte' },
+  { word: 'estacionamento', category: 'Transporte' },
+  { word: 'pedagio', category: 'Transporte' },
+  { word: 'farmacia', category: 'Saúde' },
+  { word: 'drogaria', category: 'Saúde' },
+  { word: 'clinica', category: 'Saúde' },
+  { word: 'hospital', category: 'Saúde' },
+  { word: 'escola', category: 'Educação' },
+  { word: 'faculdade', category: 'Educação' },
+  { word: 'cinema', category: 'Lazer' },
+  { word: 'netflix', category: 'Assinaturas' },
+  { word: 'spotify', category: 'Assinaturas' },
+  { word: 'hotel', category: 'Viagens' },
+  { word: 'condominio', category: 'Moradia' },
+  { word: 'iptu', category: 'Impostos' },
+  { word: 'ipva', category: 'Impostos' },
+  { word: 'imposto', category: 'Impostos' },
 ];
 
 /** Texto normalizado reduzido a palavras separadas por um espaço, com espaço nas pontas. */
@@ -152,23 +162,21 @@ function asWords(text: string): string {
 }
 
 function heuristic(texts: readonly string[]): CategoryResult | undefined {
-  let best: readonly [string, string] | undefined;
+  let best: HeuristicEntry | undefined;
   const wordTexts = texts.map(asWords);
   for (const entry of HEURISTICS) {
     // Só palavra inteira (ou sequência inteira de palavras): "composto" não casa "posto".
-    const needle = ` ${entry[0]} `;
+    const needle = ` ${entry.word} `;
     if (!wordTexts.some((t) => t.includes(needle))) continue;
-    if (best === undefined || entry[0].length > best[0].length) best = entry;
+    if (best === undefined || entry.word.length > best.word.length) best = entry;
   }
   if (best === undefined) return undefined;
-  return { category: best[1], source: 'heuristic', matchedPattern: best[0] };
+  return { category: best.category, source: 'heuristic', matchedPattern: best.word };
 }
 
-function fromSource(
-  map: ReadonlyMap<string, string>,
-  raw: string | undefined,
-): CategoryResult | undefined {
-  if (raw === undefined) return undefined;
+function fromSource(map: ReadonlyMap<string, string>, raw: unknown): CategoryResult | undefined {
+  // Dado externo: só string conta; qualquer outra coisa é tratada como ausente.
+  if (typeof raw !== 'string') return undefined;
   let key: string | undefined = map.has(raw) ? raw : undefined;
   if (key === undefined) {
     const wanted = normalizeText(raw);
