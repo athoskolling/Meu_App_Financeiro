@@ -2,7 +2,7 @@
 // Fatura (credit_card_payment), transferência casada e caixinha nunca são gasto.
 // A transação pertence ao mês da própria `date`; tudo em centavos inteiros.
 import { cents, type Cents } from '../money';
-import type { NormalizedTransaction } from '../transactions';
+import { isCivilDate, type NormalizedTransaction } from '../transactions';
 
 export interface SpendingPeriod {
   /** Datas civis inclusivas "YYYY-MM-DD". */
@@ -32,23 +32,6 @@ export interface SpendingSummary {
   alerts: SpendingAlert[];
 }
 
-const DATE_SHAPE = /^(\d{4})-(\d{2})-(\d{2})$/;
-
-function isCivilDate(value: unknown): value is string {
-  if (typeof value !== 'string') return false;
-  const m = DATE_SHAPE.exec(value);
-  if (m === null) return false;
-  const year = Number(m[1]);
-  const month = Number(m[2]);
-  const day = Number(m[3]);
-  if (year < 1 || month < 1 || month > 12 || day < 1) return false;
-  const leap = (year % 4 === 0 && year % 100 !== 0) || year % 400 === 0;
-  let last = 31;
-  if (month === 2) last = leap ? 29 : 28;
-  else if (month === 4 || month === 6 || month === 9 || month === 11) last = 30;
-  return day <= last;
-}
-
 function assertPeriod(period: SpendingPeriod): void {
   if (!isCivilDate(period.from) || !isCivilDate(period.to)) {
     throw new RangeError('período com data civil inválida');
@@ -70,6 +53,13 @@ function alertOrder(a: SpendingAlert, b: SpendingAlert): number {
   return (a.amount ?? 0) - (b.amount ?? 0);
 }
 
+/**
+ * Premissa: `validateTransaction` roda a montante (inclusive o sinal do `amount` por tipo,
+ * que não é checado aqui). Esta função só garante o que o cálculo exige: `date` civil e
+ * `amount` inteiro seguro. Os dois são validados no mesmo ponto, antes de qualquer filtro
+ * (exclusão lógica, período, transferência casada), então dado inválido lança mesmo fora do
+ * período; só itens com `isDeleted` são ignorados sem validação.
+ */
 export function spendingForPeriod(
   items: readonly SpendingTransactionInput[],
   period: SpendingPeriod,
@@ -88,12 +78,12 @@ export function spendingForPeriod(
     if (item.isDeleted === true) continue;
     const { tx } = item;
     if (!isCivilDate(tx.date)) throw new RangeError('transação com data civil inválida');
-    if (tx.date < period.from || tx.date > period.to) continue;
-    if (item.isMatchedTransfer === true) continue;
-
     if (!Number.isSafeInteger(tx.amount)) {
       throw new RangeError('transação com valor fora da faixa de centavos inteiros');
     }
+    if (tx.date < period.from || tx.date > period.to) continue;
+    if (item.isMatchedTransfer === true) continue;
+
     const amount = BigInt(tx.amount);
     switch (tx.type) {
       case 'transfer':
@@ -124,9 +114,16 @@ export function spendingForPeriod(
         if (amount < 0n) expenses -= amount;
         else income += amount;
         break;
+      default: {
+        // Exaustividade: tipo novo em TransactionType quebra o tsc aqui.
+        const unknownType: never = tx.type;
+        throw new RangeError(`tipo de transação não tratado: ${String(unknownType)}`);
+      }
     }
   }
 
+  // Heurística, não certeza: sem o conceito de fatura, pagar em outubro a fatura de setembro
+  // com poucas compras em outubro dispara alerta falso. A interface não deve tratá-lo como fato.
   if (purchases > 0n && payments > purchases) {
     alerts.push({ code: 'credit_card_overpayment', amount: toCents(payments - purchases) });
   }
