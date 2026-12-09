@@ -66,7 +66,7 @@ A **base está pronta** (núcleo de domínio e as 6 telas com dados fictícios).
 | [B3](gates/B3.md) | B | telas do Caju | `gate-B3` | #182–#185 |
 | [V](gates/V.md) | integração | dados reais, backup, README, licença, v1.0 | `v1.0` | #186–#193 |
 
-No GitHub: filtre por milestone (um por gate), por `parte:A` / `parte:B` / `parte:V` / `parte:base`, por `area:dono` (o que só você faz) e por `pronto-agora` (o que pode começar já). A lista completa com dependências está em `docs/ROADMAP.md`.
+No GitHub: filtre por milestone (um por gate), por `parte:A` / `parte:B` / `parte:V` / `parte:base`, por `area:dono` (o que só você faz) e por `pronto-agora` (o que pode começar já). A lista completa com dependências está em `docs/ROADMAP.md`. O quadro **Meu Financeiro** no GitHub Projects junta tudo isso numa tela só: como criar e manter em [`equipes/PROJETO_GITHUB.md`](equipes/PROJETO_GITHUB.md).
 
 ## Branches
 
