@@ -31,6 +31,8 @@ export type ValorExportado = string | number | boolean | null;
 export interface TabelaExportada {
   nome: string;
   colunas: string[];
+  /** Colunas jsonb/array: no JSON final voltam a ser estrutura. As demais são sempre texto. */
+  colunasJson?: string[];
   linhas: Record<string, ValorExportado>[];
 }
 
@@ -43,17 +45,56 @@ const CAMPO_PROIBIDO =
 export const ehCampoProibido = (nome: string): boolean =>
   CAMPO_PROIBIDO.test(nome.replace(/[-\s]/g, '_'));
 
-/** Remove, em qualquer profundidade, chaves proibidas de um valor JSON. */
-function limparJson(v: unknown): unknown {
-  if (Array.isArray(v)) return v.map(limparJson);
+/**
+ * Chave proibida dentro de um objeto: pelo nome, ou `id` dentro de `item` (o id do item da
+ * Pluggy pode vir como `{ item: { id } }`; o formato real do payload é [VERIFICAR]).
+ */
+const chaveProibida = (pai: string | null, k: string): boolean =>
+  ehCampoProibido(k) || (pai !== null && pai.toLowerCase() === 'item' && k.toLowerCase() === 'id');
+
+/**
+ * Limpa, em qualquer profundidade, as chaves proibidas de um valor JSON: `remover` apaga a chave;
+ * senão o valor vira "[removido]". Texto dentro do valor que é JSON válido também é limpo.
+ */
+function limparJson(v: unknown, remover: boolean, pai: string | null = null): unknown {
+  if (typeof v === 'string') return limparTexto(v);
+  if (Array.isArray(v)) return v.map((x) => limparJson(x, remover, pai));
   if (v !== null && typeof v === 'object') {
     const saida: Record<string, unknown> = {};
     for (const [k, x] of Object.entries(v)) {
-      if (!ehCampoProibido(k)) saida[k] = limparJson(x);
+      if (chaveProibida(pai, k)) {
+        if (!remover) saida[k] = '[removido]';
+      } else saida[k] = limparJson(x, remover, k);
     }
     return saida;
   }
   return v;
+}
+
+function temChaveProibida(v: unknown, pai: string | null = null): boolean {
+  if (typeof v === 'string') return limparTexto(v) !== v;
+  if (Array.isArray(v)) return v.some((x) => temChaveProibida(x, pai));
+  if (v !== null && typeof v === 'object') {
+    return Object.entries(v).some(([k, x]) => chaveProibida(pai, k) || temChaveProibida(x, k));
+  }
+  return false;
+}
+
+/**
+ * Texto livre continua texto SEMPRE. Só se for JSON válido com chave proibida é que o valor
+ * dessas chaves vira "[removido]" (e o resultado segue string). Texto que não é JSON fica como
+ * está: não se adivinha segredo.
+ */
+function limparTexto(t: string): string {
+  const c = t.trim();
+  if (!(c.startsWith('{') || c.startsWith('['))) return t;
+  let parsed: unknown;
+  try {
+    parsed = JSON.parse(c) as unknown;
+  } catch {
+    return t;
+  }
+  return temChaveProibida(parsed) ? JSON.stringify(limparJson(parsed, false)) : t;
 }
 
 function normalizar(v: ValorBruto): ValorExportado {
@@ -64,11 +105,15 @@ function normalizar(v: ValorBruto): ValorExportado {
     return n;
   }
   if (typeof v === 'number') return Number.isFinite(v) ? v : null;
-  if (typeof v === 'string' || typeof v === 'boolean') return v;
+  if (typeof v === 'string') return limparTexto(v);
+  if (typeof v === 'boolean') return v;
   if (v instanceof Date) return v.toISOString();
   // jsonb e arrays (ex.: image_hashes): vão como texto JSON, já sem campos proibidos.
-  return JSON.stringify(limparJson(v));
+  return JSON.stringify(limparJson(v, true));
 }
+
+const ehJsonb = (v: ValorBruto): boolean =>
+  v !== null && typeof v === 'object' && !(v instanceof Date);
 
 /** Aplica a limpeza e a normalização de tipos. */
 export function prepararTabelas(brutas: readonly TabelaBruta[]): TabelaExportada[] {
@@ -77,6 +122,7 @@ export function prepararTabelas(brutas: readonly TabelaBruta[]): TabelaExportada
     return {
       nome: t.nome,
       colunas,
+      colunasJson: colunas.filter((c) => t.linhas.some((l) => ehJsonb(l[c]))),
       linhas: t.linhas.map((l) => {
         const o: Record<string, ValorExportado> = {};
         for (const c of colunas) o[c] = normalizar(l[c]);
@@ -88,9 +134,9 @@ export function prepararTabelas(brutas: readonly TabelaBruta[]): TabelaExportada
 
 // JSON -----------------------------------------------------------------------------------------
 
-/** `jsonb` e arrays viram texto JSON na preparação; no JSON final voltam a ser estrutura. */
-function paraJsonFinal(v: ValorExportado): unknown {
-  if (typeof v === 'string' && (v.startsWith('{') || v.startsWith('['))) {
+/** Só colunas jsonb viram estrutura; texto nunca passa por `JSON.parse`. */
+function paraJsonFinal(v: ValorExportado, ehJson: boolean): unknown {
+  if (ehJson && typeof v === 'string') {
     try {
       return JSON.parse(v) as unknown;
     } catch {
@@ -104,7 +150,9 @@ export function serializarJson(tabelas: readonly TabelaExportada[], geradoEm: Da
   const corpo: Record<string, unknown[]> = {};
   for (const t of tabelas) {
     corpo[t.nome] = t.linhas.map((l) =>
-      Object.fromEntries(t.colunas.map((c) => [c, paraJsonFinal(l[c] ?? null)])),
+      Object.fromEntries(
+        t.colunas.map((c) => [c, paraJsonFinal(l[c] ?? null, t.colunasJson?.includes(c) ?? false)]),
+      ),
     );
   }
   return JSON.stringify(
@@ -122,7 +170,7 @@ export function serializarJson(tabelas: readonly TabelaExportada[], geradoEm: Da
 // CSV ------------------------------------------------------------------------------------------
 
 const QUEBRA = '\r\n';
-const GATILHO_FORMULA = /^[=+\-@\t\r]/;
+const GATILHO_FORMULA = /^[ \t\r\n]*[=+\-@]|^[\t\r]/;
 
 /**
  * Uma célula. Número sai cru (centavos negativos continuam números). Texto que começa com

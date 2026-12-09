@@ -167,7 +167,7 @@ describe('estabilidade', () => {
 describe('JSON: texto que parece JSON (lacuna conhecida)', () => {
   // `paraJsonFinal` faz JSON.parse em todo texto que começa com { ou [. Um texto de usuário
   // como "[10]" sai como array, e não como o texto que foi gravado.
-  it.fails('BUG (média): descrição "[10]" não pode virar array no JSON', async () => {
+  it('BUG (média): descrição "[10]" não pode virar array no JSON', async () => {
     const tabelas: TabelaBruta[] = [
       {
         nome: 'transactions',
@@ -179,7 +179,7 @@ describe('JSON: texto que parece JSON (lacuna conhecida)', () => {
     expect(t[0]!.description).toBe('[10]');
   });
 
-  it.fails('BUG (média): descrição "{}" não pode virar objeto no JSON', async () => {
+  it('BUG (média): descrição "{}" não pode virar objeto no JSON', async () => {
     const tabelas: TabelaBruta[] = [
       {
         nome: 'transactions',

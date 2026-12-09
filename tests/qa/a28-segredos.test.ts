@@ -99,27 +99,24 @@ describe('segredos em metadata: variações de nome de campo', () => {
 describe('segredos por valor, não por nome (lacunas conhecidas)', () => {
   // Leitura do código: `paraJsonFinal` faz JSON.parse em todo texto que começa com { ou [,
   // DEPOIS da limpeza. Um texto que é JSON com chave proibida volta com a chave.
-  it.fails(
-    'BUG: texto (sync_logs.error_message) que é JSON com itemId não pode sair com itemId (JSON e CSV)',
-    async () => {
-      const tabelas: TabelaBruta[] = [
-        {
-          nome: 'sync_logs',
-          colunas: ['id', 'error_message'],
-          linhas: [{ id: 's1', error_message: `{"itemId":"${S}","mensagem":"falhou"}` }],
-        },
-      ];
-      expect(await exportar(tabelas, 'json')).not.toContain(S);
-      expect(await exportar(tabelas, 'csv')).not.toContain(S);
-    },
-  );
+  it('BUG: texto (sync_logs.error_message) que é JSON com itemId não pode sair com itemId (JSON e CSV)', async () => {
+    const tabelas: TabelaBruta[] = [
+      {
+        nome: 'sync_logs',
+        colunas: ['id', 'error_message'],
+        linhas: [{ id: 's1', error_message: `{"itemId":"${S}","mensagem":"falhou"}` }],
+      },
+    ];
+    expect(await exportar(tabelas, 'json')).not.toContain(S);
+    expect(await exportar(tabelas, 'csv')).not.toContain(S);
+  });
 
-  it.fails('BUG: jsonb cujo valor é string JSON com itemId não pode sair com itemId', async () => {
+  it('BUG: jsonb cujo valor é string JSON com itemId não pode sair com itemId', async () => {
     const meta = { bruto: `{"itemId":"${S}"}` };
     expect(await exportar(tabelaTx(meta), 'json')).not.toContain(S);
   });
 
-  it.fails('BUG: itemId aninhado como item.id (sem o nome "itemId") não pode sair', async () => {
+  it('BUG: itemId aninhado como item.id (sem o nome "itemId") não pode sair', async () => {
     // [VERIFICAR] se o payload real da Pluggy tem esse formato; o teste fixa o risco.
     const meta = { item: { id: S, status: 'UPDATED' } };
     expect(await exportar(tabelaTx(meta), 'json')).not.toContain(S);

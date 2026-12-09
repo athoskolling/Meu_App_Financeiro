@@ -102,7 +102,7 @@ function textoAleatorio(rnd: () => number, max = 14): string {
 }
 
 /** Regra declarada do código: prefixo `'` se começa com = + - @ tab ou CR. */
-const esperadoComGuarda = (s: string) => (/^[=+\-@\t\r]/.test(s) ? `'${s}` : s);
+const esperadoComGuarda = (s: string) => (/^[ \t\r\n]*[=+\-@]|^[\t\r]/.test(s) ? `'${s}` : s);
 
 const tabela = (nome: string, colunas: string[], linhas: ValorExportado[][]): TabelaExportada => ({
   nome,
@@ -224,7 +224,7 @@ describe('CSV: lacunas conhecidas (documentadas)', () => {
   // Defesa contra fórmula: o Excel e o LibreOffice podem ignorar espaço inicial ao decidir
   // se a célula é fórmula. OWASP (CSV Injection) sugere checar após remover o espaço inicial.
   // [VERIFICAR] comportamento no Excel e no LibreOffice. Severidade baixa (defesa em profundidade).
-  it.fails('BUG (baixa): " =HYPERLINK(...)" com espaço antes do sinal não ganha apóstrofo', () => {
+  it('BUG (baixa): " =HYPERLINK(...)" com espaço antes do sinal não ganha apóstrofo', () => {
     const lida = lerCsv(serializarCsv([tabela('t', ['v'], [[' =HYPERLINK("http://x")']])]));
     expect(lida[2]![0]!.trimStart().startsWith("'")).toBe(true);
   });
