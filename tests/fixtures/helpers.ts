@@ -11,7 +11,7 @@ export const asCents = (n: number): Cents => n as Cents;
 export const asCentsBig = (n: bigint): Cents => Number(n) as Cents;
 
 /** Transação válida de referência. Cada teste muda só o campo que estuda. */
-export const TRANSACAO_BASE: NormalizedTransaction = {
+export const TRANSACAO_BASE: NormalizedTransaction = Object.freeze({
   source: 'manual',
   accountRef: 'conta-1',
   date: '2026-10-06',
@@ -20,7 +20,7 @@ export const TRANSACAO_BASE: NormalizedTransaction = {
   currency: 'BRL',
   type: 'expense',
   status: 'posted',
-};
+});
 
 /** TRANSACAO_BASE com os campos de `over` sobrescritos (entrada possivelmente hostil). */
 export function transacaoCom(

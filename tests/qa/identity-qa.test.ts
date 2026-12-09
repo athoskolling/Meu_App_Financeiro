@@ -487,9 +487,9 @@ describe('entradas inválidas e Unicode: casos exatos (antes no domínio)', () =
 
   it('normalizeText: NEL, tab, quebras, U+202F, U+3000 viram espaço; U+200B permanece', () => {
     expect(normalizeText('a' + String.fromCharCode(0x85) + 'b')).toBe('a b');
-    for (const input of ['a\tb', 'a\nb', 'a\r\nb', 'a b', 'a　b']) {
+    for (const input of ['a\tb', 'a\nb', 'a\r\nb', 'a\u202fb', 'a\u3000b']) {
       expect(normalizeText(input)).toBe('a b');
     }
-    expect(normalizeText('a​b')).toBe('a​b');
+    expect(normalizeText('a\u200bb')).toBe('a\u200bb');
   });
 });
