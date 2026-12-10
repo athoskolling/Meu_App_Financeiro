@@ -93,13 +93,14 @@ describe('QA r3 A32: escolhas do dev (a), (b), (c)', () => {
     },
   );
 
-  it.fails(
-    'BUG (média): cabeçalho com data null (ou vazia) não reinicia a data herdada; a linha abaixo sai com 02/12 sem aviso',
-    () => {
-      const r = parseCajuLines([...PREFIXO, vazia({ dataTexto: null as never }), LINHA_NOVA], CTX);
-      expect(diaAnteriorSemAviso(r, 3)).toBe(false);
-    },
-  );
+  // Decisão do cto na rodada 4 (10/12/2026), regra do topo de tests/domain/caju/parser.test.ts:
+  // linha sem data, sem descrição e sem valor (vazia ou null) é elemento de interface, decisão do
+  // dono na A31, e é ignorada SEM zerar a data herdada. Não há cabeçalho a perder: a linha não
+  // traz data nenhuma. Este teste era um it.fails do QA r3 que esperava o contrário.
+  it('decisão r4: linha totalmente vazia (data null) é ignorada e não zera a data herdada', () => {
+    const r = parseCajuLines([...PREFIXO, vazia({ dataTexto: null as never }), LINHA_NOVA], CTX);
+    expect(diaAnteriorSemAviso(r, 3)).toBe(true);
+  });
 
   // corrigido na A32 r4
   it('RISCO (média): item nulo no lugar de um cabeçalho deixa as linhas abaixo com o dia anterior sem aviso', () => {
