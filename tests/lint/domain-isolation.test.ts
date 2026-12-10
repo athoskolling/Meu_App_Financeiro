@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { MENSAGEM_DOMAIN, MENSAGEM_REFLEXAO, mensagensLint } from './eslint-probe';
+import { MENSAGEM_DOMAIN, mensagensLint } from './eslint-probe';
 
 const P = 'src/domain/__probe__.ts';
 const FS = 'import { readFileSync } from "fs";';
@@ -76,29 +76,8 @@ const permitidos: [string, string, string][] = [
   ['codigo puro', 'export const soma = (a: number, b: number) => a + b;', P],
 ];
 
-// T1.0a: reflexão tem mensagem própria; import.meta continua com a mensagem de I/O.
-const reflexao: [string, string][] = [
-  [
-    'this.constructor.name',
-    'export class E extends Error { constructor() { super(); this.name = this.constructor.name; } }',
-  ],
-  ['.constructor por alias', 'export const k = (() => 0).constructor;'],
-  ['new.target', 'export function F() { return new.target; }'],
-];
-
-describe('mensagens de reflexão (T1.0a)', () => {
-  it.each(reflexao)('reflexão usa MENSAGEM_REFLEXAO: %s', async (_nome, codigo) => {
-    const msgs = await mensagensLint(codigo, P);
-    expect(msgs.filter((m) => m.fatal)).toEqual([]);
-    expect(msgs.filter((m) => m.message === MENSAGEM_REFLEXAO).length).toBeGreaterThan(0);
-  });
-
-  it('import.meta continua com MENSAGEM_DOMAIN', async () => {
-    const msgs = await mensagensLint('export const u = import.meta.url;', P);
-    expect(msgs.filter((m) => m.message === MENSAGEM_DOMAIN).length).toBeGreaterThan(0);
-    expect(msgs.filter((m) => m.message === MENSAGEM_REFLEXAO)).toEqual([]);
-  });
-
+// Os casos de reflexão (T1.0a) estão em tests/lint/reflexao-lint.test.ts.
+describe('classe de erro (ADR-0017)', () => {
   it('classe de erro com nome literal passa', async () => {
     const msgs = await mensagensLint(
       "export class E extends Error { constructor() { super(); this.name = 'E'; } }",
