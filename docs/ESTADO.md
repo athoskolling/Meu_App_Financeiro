@@ -39,9 +39,8 @@ A **base está pronta** (núcleo de domínio e as 6 telas com dados fictícios).
                     ┌──────────────┴──────────────┐
    Parte A — Motor (back-end)            Parte B — Telas (front-end)
    implementa a fonte REAL               usa a fonte de PRÉVIA
-   src/domain, application,              src/app (fora de api/), components,
-   infrastructure, app/api, drizzle,     styles, public, README
-   scripts
+   (pastas em AREA_A de                  (pastas em AREA_B de
+   tools/ci/limites.ts)                  tools/ci/limites.ts)
    Gates A1 → A2 → A3 → A4 → A5          Gates B1 → B2 → B3
                     └──────────────┬──────────────┘
                        Gate V: FONTE_DADOS=real → v1.0
