@@ -16,6 +16,7 @@ A **base está pronta** (núcleo de domínio e as 6 telas com dados fictícios).
 | 6 telas com prévia (Entrar, Painel, Transações, Contas, Enviar print, Revisar print) | **aprovadas pelo dono** (Gate Base, `v0.2`) |
 | Qualidade do código na `main` | typecheck, lint e 1204 testes verdes; **o `pnpm build` falha** por um aviso de segurança do Next.js (resolvido na issue A1) |
 | Reorganização (ADR-0031) | **feita e mesclada** (X1 fechada em 02/12/2026) |
+| Gate B1 (telas ligadas ao contrato: fonte, estados, entrar e sair) | **pronto para o dono fechar** em 10/12/2026 ([`gates/B1.md`](gates/B1.md), PR `cto/gate-b1`) |
 | Divisão por equipe (Emenda 1 da ADR-0031) | rótulos `equipe:claude`, `equipe:gemini` e `equipe:dono` em todas as issues abertas; coluna "Equipe" no `ROADMAP.md` e nos gates |
 
 **Rodada atual (04/12/2026):** 5 issues para cada equipe, com modelos e ordem, em [`equipes/RODADA_10_ISSUES.md`](equipes/RODADA_10_ISSUES.md).

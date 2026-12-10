@@ -4,6 +4,13 @@ Formato baseado em [Keep a Changelog](https://keepachangelog.com/pt-BR/1.1.0/).
 
 ## [Unreleased]
 
+### Adicionado
+
+- Gate B1, telas ligadas ao contrato:
+  - todas as páginas leem `obterFonte()`; a faixa de prévia só aparece no modo prévia; navegação de mês pelos endereços do ViewModel (B1);
+  - estados de carregando, erro, vazio e 404 com mensagens úteis (B2);
+  - botão Sair no cabeçalho e na barra do celular, sempre por POST, e mensagens fixas de erro na tela Entrar (B3).
+
 ## [0.2] - 2026-12-08
 
 Gate Base: núcleo de domínio e as 6 telas com prévia, assinados pelo dono (ADR-0031).
