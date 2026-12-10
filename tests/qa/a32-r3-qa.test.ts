@@ -79,7 +79,8 @@ describe('QA r3 A32: escolhas do dev (a), (b), (c)', () => {
     expect(r.lancamentos.find((l) => l.description === NOVA)?.date).toBe('2026-12-02');
   });
 
-  it.fails.each([
+  // corrigido na A32 r4
+  it.each([
     ['valorTexto número', vazia({ dataTexto: '03/12', valorTexto: 5 as never })],
     ['valorTexto objeto', vazia({ dataTexto: '03/12', valorTexto: {} as never })],
     ['descricao número', vazia({ dataTexto: '03/12', descricao: 5 as never })],
@@ -100,13 +101,11 @@ describe('QA r3 A32: escolhas do dev (a), (b), (c)', () => {
     },
   );
 
-  it.fails(
-    'RISCO (média): item nulo no lugar de um cabeçalho deixa as linhas abaixo com o dia anterior sem aviso',
-    () => {
-      const r = parseCajuLines([...PREFIXO, null as unknown as LinhaCandidata, LINHA_NOVA], CTX);
-      expect(diaAnteriorSemAviso(r, 3)).toBe(false);
-    },
-  );
+  // corrigido na A32 r4
+  it('RISCO (média): item nulo no lugar de um cabeçalho deixa as linhas abaixo com o dia anterior sem aviso', () => {
+    const r = parseCajuLines([...PREFIXO, null as unknown as LinhaCandidata, LINHA_NOVA], CTX);
+    expect(diaAnteriorSemAviso(r, 3)).toBe(false);
+  });
 });
 
 describe('QA r3 A32: reticências com invisíveis e espaços antes', () => {
@@ -149,11 +148,9 @@ describe('QA r3 A32: reticências com invisíveis e espaços antes', () => {
     expect(r.lancamentos[0]?.description).toBe('PADA​RIA');
   });
 
-  it.fails(
-    'BUG (baixa): caractere de formato fora do BMP (U+E0020) antes de "…" fica na descrição',
-    () => {
-      const r = parseCajuLines([LINHA('X\u{E0020}…')], CTX);
-      expect(r.lancamentos[0]?.description).toBe('X');
-    },
-  );
+  // corrigido na A32 r4
+  it('BUG (baixa): caractere de formato fora do BMP (U+E0020) antes de "…" fica na descrição', () => {
+    const r = parseCajuLines([LINHA('X\u{E0020}…')], CTX);
+    expect(r.lancamentos[0]?.description).toBe('X');
+  });
 });

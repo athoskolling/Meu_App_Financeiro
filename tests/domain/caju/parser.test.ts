@@ -36,6 +36,26 @@
  *   - Print rolado começa sem cabeçalho (o do dia ficou no print anterior): as primeiras linhas
  *     sem data própria viram `data-nao-reconhecida`. A A32 confirma com os prints reais da A30.
  *
+ * Rodada 4 (cto, 10/12/2026). Estende a regra acima ("cabeçalho que o parser não entende zera a
+ * data herdada"). Uma linha **zera** a data herdada (as linhas de baixo sem data própria viram
+ * `data-nao-reconhecida`) quando vale qualquer um destes:
+ * 1. O item não é objeto (null, número...).
+ * 2. `dataTexto` não é texto (número, objeto...).
+ * 3. A linha parece um cabeçalho que falhou: `dataTexto` preenchida E a descrição vazia (depois de
+ *    tirar invisíveis) ou que não é texto, E o valor não é um valor legível (vazio vale como
+ *    cabeçalho válido, mas texto lixo, número ou objeto não). Data sem descrição e com valor que
+ *    não lê é cabeçalho não reconhecido, não lançamento.
+ * O resto não muda:
+ * - Cabeçalho válido (data, sem descrição, sem valor) passa a data adiante.
+ * - null/undefined em descrição ou valor se comporta como "".
+ * - Linha com data própria, descrição preenchida e valor ruim vira `valor-invalido` e NÃO muda a
+ *   data herdada (linha com data própria não mexe na herdada).
+ * - Linha de saldo não muda a data herdada.
+ * - Linha totalmente vazia (sem data, descrição nem valor, ou tudo null) é elemento de interface:
+ *   ignorada, sem zerar.
+ * - Data, sem descrição e com valor VÁLIDO continua `descricao-vazia` e não muda a data herdada.
+ * A linha que zera ainda registra o próprio problema (o que ela já recebia).
+ *
  * Rodada 1 do revisor (cto, 08/12/2026). Propostas do cto marcadas com [DONO APROVA]:
  * - Saldo vem **antes** de qualquer regra de data. Uma linha é saldo se, e só se, a descrição
  *   (sem espaços nas pontas, sem diferença de maiúsculas) for **exatamente** um rótulo da lista

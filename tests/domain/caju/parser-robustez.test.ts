@@ -142,3 +142,100 @@ describe('A32 r3: cabeçalho de dia com campo não-texto e item nulo', () => {
     expect(r.lancamentos[0]?.descriptionTruncated).toBe(true);
   });
 });
+
+describe('A32 r4: regra de cabeçalho que zera a data herdada', () => {
+  const CAB = { dataTexto: '02/12', descricao: '', valorTexto: '', confianca: 0.9 };
+  const NOVA = { ...BASE, dataTexto: '', descricao: 'NOVA', valorTexto: '-R$ 2,00' };
+  const campos = (o: Record<string, unknown>): LinhaCandidata => ({ ...CAB, ...o });
+  const inv = String.fromCodePoint(0x200b);
+
+  /** Roda [cabeçalho do dia, linha X, NOVA] e devolve a data que NOVA recebeu (ou undefined). */
+  function dataDaNova(x: unknown) {
+    const r = parseCajuLines([CAB, x as LinhaCandidata, NOVA], CTX);
+    return { data: r.lancamentos.find((l) => l.description === 'NOVA')?.date, r };
+  }
+
+  it.each([
+    ['1: item nulo', null],
+    ['1: item número', 5],
+    ['2: data número', campos({ dataTexto: 7 })],
+    ['2: data objeto', campos({ dataTexto: {} })],
+    ['3: data, sem descrição, valor lixo', campos({ dataTexto: '03/12', valorTexto: 'lixo' })],
+    ['3: data, sem descrição, valor número', campos({ dataTexto: '03/12', valorTexto: 5 })],
+    ['3: data, sem descrição, valor objeto', campos({ dataTexto: '03/12', valorTexto: {} })],
+    [
+      '3: data, descrição só invisível, valor lixo',
+      campos({ dataTexto: '03/12', descricao: inv, valorTexto: 'lixo' }),
+    ],
+    ['3: data, descrição número, sem valor', campos({ dataTexto: '03/12', descricao: 5 })],
+    [
+      '3: data, descrição número, valor lixo',
+      campos({ dataTexto: '03/12', descricao: 5, valorTexto: 'x' }),
+    ],
+  ])('zera: %s', (_nome, x) => {
+    const { data, r } = dataDaNova(x);
+    expect(data).toBeUndefined();
+    expect(r.problemas.at(-1)).toEqual({ indice: 2, codigo: 'data-nao-reconhecida' });
+    expect(r.problemas.length).toBe(2);
+  });
+
+  it('a linha que zera registra o próprio problema', () => {
+    const { r } = dataDaNova(campos({ dataTexto: '03/12', valorTexto: 'lixo' }));
+    expect(r.problemas[0]).toEqual({ indice: 1, codigo: 'valor-invalido' });
+  });
+
+  it.each([
+    ['cabeçalho válido troca a data', campos({ dataTexto: '03/12' }), '2026-12-03'],
+    [
+      'null em descrição e valor vale vazio',
+      campos({ dataTexto: '03/12', descricao: null, valorTexto: null }),
+      '2026-12-03',
+    ],
+    [
+      'data própria, descrição e valor ruim',
+      { ...BASE, dataTexto: '03/12', valorTexto: 'lixo' },
+      '2026-12-02',
+    ],
+    [
+      'saldo',
+      { dataTexto: '03/12', descricao: 'Saldo', valorTexto: 'R$ 10,00', confianca: 1 },
+      '2026-12-02',
+    ],
+    ['linha totalmente vazia', campos({ dataTexto: '' }), '2026-12-02'],
+    [
+      'tudo null',
+      { dataTexto: null, descricao: null, valorTexto: null, confianca: 0 },
+      '2026-12-02',
+    ],
+    [
+      'data, sem descrição, valor válido',
+      campos({ dataTexto: '03/12', valorTexto: '-R$ 1,00' }),
+      '2026-12-02',
+    ],
+    [
+      'data, descrição número, valor válido',
+      campos({ dataTexto: '03/12', descricao: 5, valorTexto: '-R$ 1,00' }),
+      '2026-12-02',
+    ],
+  ])('não zera: %s', (_nome, x, esperada) => {
+    expect(dataDaNova(x).data).toBe(esperada);
+  });
+
+  it('data, sem descrição e valor válido segue descricao-vazia', () => {
+    const { r } = dataDaNova(campos({ dataTexto: '03/12', valorTexto: '-R$ 1,00' }));
+    expect(r.problemas).toEqual([{ indice: 1, codigo: 'descricao-vazia' }]);
+  });
+
+  it('caractere de formato fora do BMP antes de "…" sai da descrição', () => {
+    const r = parseCajuLines(
+      [{ ...BASE, descricao: 'X' + String.fromCodePoint(0xe0020) + '…' }],
+      CTX,
+    );
+    expect(r.lancamentos[0]?.description).toBe('X');
+  });
+
+  it('emoji antes de "…" não é partido ao meio', () => {
+    const r = parseCajuLines([{ ...BASE, descricao: 'X\u{1F600}…' }], CTX);
+    expect(r.lancamentos[0]?.description).toBe('X\u{1F600}');
+  });
+});

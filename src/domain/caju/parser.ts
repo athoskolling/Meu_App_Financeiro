@@ -286,7 +286,14 @@ function lerDescricao(texto: string): { descricao: string; truncada: boolean } {
   if (truncada) {
     // Só no truncado: tira espaços e invisíveis colados antes das reticências.
     let fim = d.length;
-    while (fim > 0 && /[\s\p{Cf}]/u.test(d.charAt(fim - 1))) fim -= 1;
+    while (fim > 0) {
+      const ultimo = d.codePointAt(fim - 1) ?? 0;
+      const baixo = ultimo >= 0xdc00 && ultimo <= 0xdfff && fim >= 2;
+      const ponto = baixo ? (d.codePointAt(fim - 2) ?? 0) : ultimo;
+      const passo = ponto > 0xffff ? 2 : 1;
+      if (!/[\s\p{Cf}]/u.test(String.fromCodePoint(ponto))) break;
+      fim -= passo;
+    }
     d = d.slice(0, fim);
   }
   return { descricao: d, truncada };
@@ -312,30 +319,40 @@ export function parseCajuLines(
     const problema = (codigo: CodigoProblema): void => {
       problemas.push({ indice, codigo });
     };
-    // O extrator pode entregar `null`/ausente (tratado como texto vazio, igual ao cabeçalho de
-    // dia) ou outro tipo (vira o problema do campo, sem lançar).
-    if (linha === null || typeof linha !== 'object') return problema('data-nao-reconhecida');
+    // Item que não é objeto: zera a data herdada (regra 1 da rodada 4).
+    if (linha === null || typeof linha !== 'object') {
+      herdada = undefined;
+      return problema('data-nao-reconhecida');
+    }
+    // `null`/ausente vale texto vazio (como o cabeçalho de dia); outro tipo vira o problema do campo.
     const texto = (v: unknown): unknown => (v === null || v === undefined ? '' : v);
     const dataCampo = texto(linha.dataTexto);
     const valorCampo = texto(linha.valorTexto);
     const descCampo = texto(linha.descricao);
+
+    // Zera a data herdada (as linhas de baixo sem data viram `data-nao-reconhecida`) quando:
+    // (2) a data não é texto; (3) a linha parece um cabeçalho que falhou: data preenchida, sem
+    // descrição legível e sem valor legível. Rodada 4 (cto), em tests/domain/caju/parser.test.ts.
+    if (typeof dataCampo !== 'string') {
+      herdada = undefined;
+    } else if (dataCampo.trim() !== '') {
+      const descVazia =
+        typeof descCampo === 'string' && descCampo.replace(INVISIVEIS, '').trim() === '';
+      const valorVazio = typeof valorCampo === 'string' && valorCampo.trim() === '';
+      const valorLegivel = typeof valorCampo === 'string' && lerValor(valorCampo.trim()) !== null;
+      const falhou =
+        typeof descCampo !== 'string' ? !valorLegivel : descVazia && !valorVazio && !valorLegivel;
+      if (falhou) herdada = undefined;
+    }
+
     if (
       typeof dataCampo !== 'string' ||
       typeof valorCampo !== 'string' ||
       typeof descCampo !== 'string'
     ) {
-      const codigo: CodigoProblema =
-        typeof dataCampo !== 'string'
-          ? 'data-nao-reconhecida'
-          : typeof valorCampo !== 'string'
-            ? 'valor-invalido'
-            : 'descricao-vazia';
-      // Com o formato de cabeçalho de dia (os outros textos vazios), não deixa as linhas seguintes
-      // herdarem uma data velha: elas saem com `data-nao-reconhecida`.
-      const vazio = (v: unknown): boolean => typeof v === 'string' && v.trim() === '';
-      const outros = [dataCampo, valorCampo, descCampo].filter((v) => typeof v === 'string');
-      if (outros.length === 2 && outros.every(vazio)) herdada = undefined;
-      return problema(codigo);
+      if (typeof dataCampo !== 'string') return problema('data-nao-reconhecida');
+      if (typeof valorCampo !== 'string') return problema('valor-invalido');
+      return problema('descricao-vazia');
     }
     const descBruta = descCampo.trim();
     const valorBruto = valorCampo.trim();
