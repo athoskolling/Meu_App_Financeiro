@@ -288,9 +288,11 @@ function maxCardinalityPairs(outs: Leg[], ins: Leg[], windowDays: number): Pair[
  * Acima de MAX_OPTIMAL_COMPONENT_SIDE por lado, a cardinalidade continua máxima, mas esse critério
  * secundário é só melhor esforço.
  * O resultado sai ordenado de forma canônica.
+ * Exclusão lógica: itens com `isDeleted === true` são ignorados no pareamento (nunca viram perna
+ * de par); os índices devolvidos continuam sendo os do array original.
  */
 export function detectTransfers(
-  txs: readonly NormalizedTransaction[],
+  txs: readonly (NormalizedTransaction & { isDeleted?: boolean })[],
   opts: DetectTransfersOptions,
 ): TransferMatch[] {
   const windowDays: unknown = opts?.windowDays;
@@ -303,6 +305,7 @@ export function detectTransfers(
 
   const groups = new Map<number, { outs: Leg[]; ins: Leg[] }>();
   txs.forEach((t, index) => {
+    if (t.isDeleted === true) return;
     if (!validateTransaction(t).ok || t.amount === 0 || INELIGIBLE_TYPES.has(t.type)) return;
     const leg: Leg = {
       index,

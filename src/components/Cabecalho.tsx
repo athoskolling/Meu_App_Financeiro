@@ -1,4 +1,5 @@
 import Link from 'next/link';
+import { BotaoSair } from './BotaoSair';
 import { Logo } from './Logo';
 import { NavegacaoAtual } from './NavegacaoAtual';
 
@@ -29,6 +30,9 @@ export function Cabecalho({ statusSincronizacao, emPrevia = false }: CabecalhoPr
           </button>
         </div>
       ) : null}
+      <div className="ml-auto hidden sm:flex">
+        <BotaoSair className="inline-flex min-h-[44px] items-center rounded-lg border-[1.5px] border-borda px-[18px] text-[14px] font-semibold" />
+      </div>
     </header>
   );
 }

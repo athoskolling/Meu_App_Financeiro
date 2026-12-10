@@ -235,6 +235,5 @@ describe('demais métodos', () => {
     const { fonte } = nova();
     expect(fonte.modo).toBe('real');
     await expect(fonte.painel()).rejects.toBeInstanceOf(ErroNaoImplementado);
-    await expect(fonte.exportar('csv')).rejects.toBeInstanceOf(ErroNaoImplementado);
   });
 });

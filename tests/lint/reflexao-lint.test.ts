@@ -1,6 +1,6 @@
 // QA do T1.0a: variações de reflexão e de import.meta no lint de domain/. Dados sintéticos.
 import { describe, expect, it } from 'vitest';
-import { MENSAGEM_DOMAIN, MENSAGEM_REFLEXAO, mensagensLint } from '../lint/eslint-probe';
+import { MENSAGEM_DOMAIN, MENSAGEM_REFLEXAO, mensagensLint } from './eslint-probe';
 
 const P = 'src/domain/__probe__.ts';
 
@@ -101,6 +101,21 @@ const casos: [string, string, string, string][] = [
   ['constructor em interface TS', 'export interface I { constructor: number }', P, 'NENHUMA'],
   ['constructor em tipo literal', 'export type T = { constructor: string };', P, 'NENHUMA'],
   ['identificador constructorName', 'export const constructorName = "x";', P, 'NENHUMA'],
+  // Casos que antes ficavam em domain-isolation.test.ts (bloco de reflexão, T1.0a)
+  [
+    'this.constructor.name em classe de erro (arquivo de domínio)',
+    'export class E extends Error { constructor() { super(); this.name = this.constructor.name; } }',
+    P,
+    'REFLEXAO',
+  ],
+  ['.constructor por alias (const)', 'export const k = (() => 0).constructor;', P, 'REFLEXAO'],
+  [
+    'new.target em função (arquivo de domínio)',
+    'export function F() { return new.target; }',
+    P,
+    'REFLEXAO',
+  ],
+  ['import.meta.url', 'export const u = import.meta.url;', P, 'DOMAIN'],
 ];
 
 describe('QA T1.0a: classificação das mensagens do lint em domain/', () => {

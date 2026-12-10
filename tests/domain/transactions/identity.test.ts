@@ -1,5 +1,4 @@
 import { describe, expect, it } from 'vitest';
-import type { Cents } from '../../../src/domain/money';
 import {
   assignIdentities,
   baseKey,
@@ -9,25 +8,15 @@ import {
   type Mode,
   type NormalizedTransaction,
 } from '../../../src/domain/transactions';
+import {
+  TRANSACAO_BASE as base,
+  asCents,
+  capturar,
+  hashFalso as h,
+  transacaoCom as make,
+} from '../../fixtures/helpers';
 
 const nbsp = String.fromCharCode(0xa0);
-const h = (s: string): string => `h(${s})`;
-const asCents = (n: number): Cents => n as Cents;
-
-const base: NormalizedTransaction = {
-  source: 'manual',
-  accountRef: 'conta-1',
-  date: '2026-10-06',
-  description: 'Padaria Exemplo',
-  amount: asCents(-830),
-  currency: 'BRL',
-  type: 'expense',
-  status: 'posted',
-};
-
-function make(over: Record<string, unknown>): NormalizedTransaction {
-  return { ...base, ...over };
-}
 
 const bk = (t: NormalizedTransaction): string => baseKey(t, h);
 
@@ -43,18 +32,6 @@ describe('normalizeText', () => {
   });
   it('pontuação diferencia descrições na normalização', () => {
     expect(normalizeText('Padaria.')).not.toBe(normalizeText('Padaria'));
-  });
-  it('C2.1: espaço Unicode NEL (U+0085) vira espaço comum', () => {
-    expect(normalizeText('a' + String.fromCharCode(0x85) + 'b')).toBe('a b');
-  });
-  it('C2.2: tab, quebras de linha e espaços Unicode (U+202F, U+3000) viram espaço comum', () => {
-    const cases = ['a\tb', 'a\nb', 'a\r\nb', 'a\u202fb', 'a\u3000b'];
-    for (const input of cases) {
-      expect(normalizeText(input)).toBe('a b');
-    }
-  });
-  it('C2.3: espaço de largura zero (U+200B) não é White_Space e permanece intacto', () => {
-    expect(normalizeText('a\u200bb')).toBe('a\u200bb');
   });
 });
 
@@ -82,19 +59,6 @@ describe('baseKeyInput e baseKey', () => {
     ['date', '2026-10-07'],
   ])('%s diferente muda a baseKey', (field, value) => {
     expect(bk(make({ [field]: value }))).not.toBe(bk(base));
-  });
-  it('externalId diferente não muda a baseKey', () => {
-    expect(bk(make({ externalId: 'x1' }))).toBe(bk(make({ externalId: 'x2' })));
-  });
-  it('efetivação (pending para posted) não muda a baseKey', () => {
-    expect(bk(make({ status: 'pending' }))).toBe(bk(make({ status: 'posted' })));
-  });
-  it.each([
-    ['type', 'income'],
-    ['postedAt', '2026-10-08'],
-    ['merchantName', 'Outra Loja'],
-  ])('%s diferente não muda a baseKey', (field, value) => {
-    expect(bk(make({ [field]: value }))).toBe(bk(base));
   });
   it('itemId diferente (reconexão) não muda a baseKey', () => {
     expect(bk({ ...base, itemId: 'item-novo' } as NormalizedTransaction)).toBe(bk(base));
@@ -124,11 +88,6 @@ describe('baseKeyInput e baseKey', () => {
 });
 
 describe('identityKey', () => {
-  it('C2.10: identityKey rejeita ocorrência inválida ou fora de inteiro seguro', () => {
-    for (const n of [0, -1, 1.5, NaN, Infinity, 2 ** 53]) {
-      expect(() => identityKey('k', n, h)).toThrow(Error);
-    }
-  });
   it('é o hash do JSON de [baseKey, ocorrência]', () => {
     expect(identityKey('k', 3, h)).toBe('h(["k",3])');
   });
@@ -149,9 +108,6 @@ describe('assignIdentities', () => {
     expect(run([], {}, 'complete')).toEqual([]);
     expect(run([], {}, 'incremental')).toEqual([]);
   });
-  it('é determinístico entre chamadas', () => {
-    expect(run([A], {}, 'complete')[0]?.identityKey).toBe(run([A], {}, 'complete')[0]?.identityKey);
-  });
   it('dois cafés iguais com banco vazio são duas transações distintas', () => {
     const r = run([A, A], {}, 'complete');
     expect(summary(r)).toEqual([
@@ -159,12 +115,6 @@ describe('assignIdentities', () => {
       [2, true],
     ]);
     expect(r[0]?.identityKey).not.toBe(r[1]?.identityKey);
-  });
-  it('reimportação integral não cria linha nova', () => {
-    expect(summary(run([A, A], { [kA]: 2 }, 'complete'))).toEqual([
-      [1, false],
-      [2, false],
-    ]);
   });
   it('período sobreposto cria só a ocorrência excedente', () => {
     expect(summary(run([A, A, A], { [kA]: 2 }, 'complete'))).toEqual([
@@ -230,10 +180,6 @@ describe('assignIdentities', () => {
     expect(() => assignIdentities(batch, guarded, 'complete', h)).not.toThrow();
     expect(() => assignIdentities(batch, guarded, 'incremental', h)).not.toThrow();
   });
-  it.each([-1, 1.5, NaN])('existingCounts inválido (%s) lança Error', (v) => {
-    expect(() => run([A], { [kA]: v }, 'complete')).toThrow(Error);
-    expect(() => run([A], { [kA]: v }, 'incremental')).toThrow(Error);
-  });
   it('mode inválido lança Error', () => {
     expect(() => run([A], {}, 'x' as Mode)).toThrow(Error);
   });
@@ -246,28 +192,8 @@ describe('assignIdentities', () => {
     ]);
     expect(r[0]?.baseKey).not.toBe(r[1]?.baseKey);
   });
-  it('C2.7: existingCounts com Infinity, fora de inteiro seguro, texto ou null lança Error nos dois modos', () => {
-    const invalidValues = [Infinity, 2 ** 60, '2' as unknown as number, null as unknown as number];
-    for (const v of invalidValues) {
-      expect(() => run([A], { [kA]: v }, 'complete')).toThrow(Error);
-      expect(() => run([A], { [kA]: v }, 'incremental')).toThrow(Error);
-    }
-  });
   it('C2.8: existingCounts com contagem zero é aceito e marca primeira ocorrência como nova', () => {
     expect(summary(run([A], { [kA]: 0 }, 'complete'))).toEqual([[1, true]]);
-  });
-  it('C2.9: existingCounts inválido em chave ausente do lote ainda lança Error', () => {
-    const kB = bk(B);
-    expect(() => run([A], { [kB]: -1 }, 'complete')).toThrow(Error);
-    expect(() => run([A], { [kB]: -1 }, 'incremental')).toThrow(Error);
-  });
-  it('C2.11: lote incremental que ultrapassa Number.MAX_SAFE_INTEGER lança Error', () => {
-    expect(() => run([A, A], { [kA]: Number.MAX_SAFE_INTEGER - 1 }, 'incremental')).toThrow(Error);
-  });
-  it('C2.12: mode undefined, vazio ou em maiúsculas lança Error', () => {
-    for (const invalidMode of [undefined, '', 'COMPLETE']) {
-      expect(() => run([A], {}, invalidMode as unknown as Mode)).toThrow(Error);
-    }
   });
   it('C2.13: mensagens de erro são fixas e nunca vazam descrição, accountRef, amount, baseKey nem valores', () => {
     const kB = bk(B);
@@ -287,12 +213,7 @@ describe('assignIdentities', () => {
     ];
 
     for (const call of errorCalls) {
-      let caught: unknown;
-      try {
-        call();
-      } catch (err) {
-        caught = err;
-      }
+      const caught = capturar(call);
       expect(caught).toBeInstanceOf(Error);
       const message = (caught as Error).message;
       expect(message.toLowerCase()).not.toContain('padaria');

@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { renderToStaticMarkup } from 'react-dom/server';
+import { ROTAS } from '../../src/contrato';
 import PaginaEntrar, { metadata } from '../../src/app/entrar/page';
 import { extrairTags, obterAtributo, textoLimpo } from './html';
 
@@ -23,7 +24,7 @@ describe('PaginaEntrar', () => {
     expect(extrairTags(html, 'header')).toHaveLength(0);
     expect(form).toBeDefined();
     expect(obterAtributo(form!.attrs, 'method')?.toLowerCase()).toBe('post');
-    expect(obterAtributo(form!.attrs, 'action')).toBe('/api/auth/login');
+    expect(obterAtributo(form!.attrs, 'action')).toBe(ROTAS.entrar);
     expect(botaoSubmit).toBeDefined();
     expect(obterAtributo(botaoSubmit!.attrs, 'type')).toBe('submit');
     expect(html).not.toContain('role="alert"');
