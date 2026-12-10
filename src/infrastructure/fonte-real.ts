@@ -22,6 +22,8 @@ import { env } from './env';
 import { log } from './log';
 import type { Hash } from '../domain/transactions';
 import { formatBRL } from '../domain/money';
+import type { RepositorioTransacoes } from '../application/transacoes';
+import { criarMetodosTransacoes } from './fonte-transacoes';
 
 export class ErroNaoImplementado extends Error {
   constructor(metodo: string, issue: string) {
@@ -36,6 +38,7 @@ const falta = (metodo: string, issue: string) => () =>
 /** Dependências substituíveis em teste; em produção vêm do banco e do node:crypto. */
 export interface DependenciasFonteReal {
   repositorio?: () => RepositorioLancamentos;
+  repositorioTransacoes?: () => RepositorioTransacoes;
   hash?: Hash;
   agora?: () => Date;
   exportacao?: () => RepositorioExportacao;
@@ -88,11 +91,18 @@ export function criarFonteReal(deps: DependenciasFonteReal = {}): FonteDeDados {
     return cache;
   };
 
+  const transacoes = criarMetodosTransacoes({
+    ...(deps.repositorioTransacoes !== undefined
+      ? { repositorioTransacoes: deps.repositorioTransacoes }
+      : {}),
+    hoje: () => hojeSaoPaulo(agora()),
+  });
+
   return {
     modo: 'real',
     cabecalho: falta('cabecalho', 'A23'),
     painel: falta('painel', 'A25'),
-    transacoes: falta('transacoes', 'A26'),
+    transacoes: transacoes.transacoes,
     contas: falta('contas', 'A27'),
     formularioLancamento: async (): Promise<FormularioLancamentoVM> => {
       const repo = repositorio();
@@ -128,8 +138,8 @@ export function criarFonteReal(deps: DependenciasFonteReal = {}): FonteDeDados {
       if (!r.ok) return { ok: false, mensagem: r.mensagem, campos: r.campos };
       return { ok: true, mensagem: r.mensagem, redirecionarPara: '/transacoes' };
     },
-    recategorizar: falta('recategorizar', 'A26'),
-    excluirTransacao: falta('excluirTransacao', 'A26'),
+    recategorizar: transacoes.recategorizar,
+    excluirTransacao: transacoes.excluirTransacao,
     receberPrint: falta('receberPrint', 'A35'),
     editarLinhaImportada: falta('editarLinhaImportada', 'A35'),
     adicionarLinhaImportada: falta('adicionarLinhaImportada', 'A35'),
