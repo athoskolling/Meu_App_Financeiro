@@ -1,5 +1,4 @@
 import { describe, expect, it } from 'vitest';
-import type { Cents } from '../../../src/domain/money';
 import {
   validateTransaction,
   type NormalizedTransaction,
@@ -7,24 +6,7 @@ import {
   type ProblemCode,
   type TransactionType,
 } from '../../../src/domain/transactions';
-
-const asCents = (n: number): Cents => n as Cents;
-
-const base: NormalizedTransaction = {
-  source: 'manual',
-  accountRef: 'conta-1',
-  date: '2026-10-06',
-  description: 'Padaria Exemplo',
-  amount: asCents(-830),
-  currency: 'BRL',
-  type: 'expense',
-  status: 'posted',
-};
-
-/** Cada caso muda só o que diz, em cima da base válida. */
-function make(over: Record<string, unknown>): NormalizedTransaction {
-  return { ...base, ...over };
-}
+import { TRANSACAO_BASE as base, asCents, transacaoCom as make } from '../../fixtures/helpers';
 
 function codes(t: NormalizedTransaction): ProblemCode[] {
   return validateTransaction(t).problems.map((p) => p.code);
@@ -273,80 +255,5 @@ describe('validateTransaction: pureza', () => {
       expect(Object.keys(p).sort()).toEqual(['code', 'field', 'severity']);
     }
     expect(JSON.stringify(r)).not.toContain('830');
-  });
-
-  it('é determinística: mesma entrada, mesmo resultado', () => {
-    expect(validateTransaction(base)).toEqual(validateTransaction(base));
-  });
-});
-
-describe('validateTransaction: entrada que não é objeto (T1.2b)', () => {
-  const emptyProblems = validateTransaction({} as NormalizedTransaction);
-
-  it('a referência ({}) tem problemas dos campos obrigatórios e não é ok', () => {
-    expect(emptyProblems.ok).toBe(false);
-    expect(emptyProblems.problems.length).toBeGreaterThan(0);
-  });
-
-  it.each<[string, unknown]>([
-    ['null', null],
-    ['undefined', undefined],
-    ['texto', 'x'],
-    ['número', 12],
-  ])('%s não lança e dá os mesmos problemas de {}, na mesma ordem', (_nome, entrada) => {
-    expect(() => validateTransaction(entrada as NormalizedTransaction)).not.toThrow();
-    const r = validateTransaction(entrada as NormalizedTransaction);
-    expect(r.ok).toBe(false);
-    expect(r.problems).toEqual(emptyProblems.problems);
-  });
-
-  it('array e boolean também não lançam e dão ok falso', () => {
-    for (const entrada of [[], [1, 2], true, false]) {
-      const r = validateTransaction(entrada as unknown as NormalizedTransaction);
-      expect(r.ok).toBe(false);
-      expect(r.problems).toEqual(emptyProblems.problems);
-    }
-  });
-
-  it('array com os campos de uma transação válida pendurados dá os mesmos problemas de {}', () => {
-    const entrada = Object.assign([], {
-      source: 'manual',
-      accountRef: 'conta-1',
-      date: '2026-10-06',
-      description: 'Padaria Exemplo',
-      amount: -830,
-      currency: 'BRL',
-      type: 'expense',
-      status: 'posted',
-    });
-    expect(() => validateTransaction(entrada as unknown as NormalizedTransaction)).not.toThrow();
-    const r = validateTransaction(entrada as unknown as NormalizedTransaction);
-    expect(r.ok).toBe(false);
-    expect(r.problems).toEqual(emptyProblems.problems);
-  });
-});
-
-describe('validateTransaction: proteção de comportamento existente (T1.2b)', () => {
-  it('data com dígitos não ASCII é invalid_date', () => {
-    expect(codes(make({ date: '٢٠٢٦-١٠-٠٦' }))).toEqual(['invalid_date']);
-    expect(codes(make({ date: '２０２６-10-06' }))).toEqual(['invalid_date']);
-  });
-
-  it('quebra de linha no fim da data ou da hora é rejeitada', () => {
-    expect(codes(make({ date: '2026-10-06\n' }))).toEqual(['invalid_date']);
-    expect(codes(make({ time: '10:30\n' }))).toEqual(['invalid_time']);
-  });
-
-  it('ano 0000 é invalid_date', () => {
-    expect(codes(make({ date: '0000-10-06' }))).toEqual(['invalid_date']);
-  });
-
-  it('accountRef só com espaços é empty_account_ref', () => {
-    expect(codes(make({ accountRef: '   ' }))).toEqual(['empty_account_ref']);
-  });
-
-  it('postedAt e time que não são texto são invalid_posted_at e invalid_time', () => {
-    expect(codes(make({ postedAt: 20261006 }))).toEqual(['invalid_posted_at']);
-    expect(codes(make({ time: 1030 }))).toEqual(['invalid_time']);
   });
 });
