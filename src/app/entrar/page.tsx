@@ -1,4 +1,5 @@
 import type { Metadata } from 'next';
+import { ROTAS } from '../../contrato';
 import { Logo } from '../../components/Logo';
 
 export const metadata: Metadata = {
@@ -56,7 +57,7 @@ export default async function PaginaEntrar({ searchParams }: PaginaEntrarProps) 
             </p>
           ) : null}
 
-          <form method="post" action="/api/auth/login" className="mt-5">
+          <form method="post" action={ROTAS.entrar} className="mt-5">
             <button
               type="submit"
               className="min-h-[48px] w-full cursor-pointer rounded-[8px] border-0 bg-primaria px-4 text-[16px] font-semibold text-sobre-primaria transition-opacity hover:opacity-95"
