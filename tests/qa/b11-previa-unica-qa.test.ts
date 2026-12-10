@@ -1,6 +1,19 @@
 import { readdirSync, readFileSync } from 'node:fs';
 import path from 'node:path';
 import { describe, expect, it } from 'vitest';
+import {
+  CONFERENCIA_PRINT_DADOS,
+  CONTAS_DADOS_PREVIA,
+  CAIXINHAS_DADOS_PREVIA,
+  LANCAMENTOS_OUTUBRO_DADOS,
+  LANCAMENTOS_SETEMBRO_DADOS,
+  PAINEL_OUTUBRO_DADOS,
+  PAINEL_SETEMBRO_DADOS,
+  PRINT_CAJU_DADOS_PREVIA,
+  TOTAIS_CONTAS_PREVIA,
+  LANCAMENTO_PADARIA_PREVIA,
+  LANCAMENTO_RESTAURANTE_PREVIA,
+} from '../../src/components/previa/dados';
 import { fontePrevia } from '../../src/components/previa/fonte-previa';
 import { formatarMoedaPrevia } from '../../src/components/previa/formatar';
 import { ROTAS_PREVIA } from '../../src/components/previa/rotas';
@@ -106,7 +119,7 @@ describe('QA B11: Coerência entre telas da prévia a partir da fonte única', (
     }
   });
 
-  it('deriva os totais por filtro de conta e categoria a partir das linhas de cada mês', async () => {
+  it('confere que os totais prontos por filtro batem com as linhas de cada mês (só o teste soma)', async () => {
     for (const mes of ['2026-10', '2026-09']) {
       const base = await fontePrevia.transacoes({ mes });
 
@@ -183,6 +196,60 @@ describe('QA B11: Coerência entre telas da prévia a partir da fonte única', (
   });
 });
 
+describe('QA B11: números fictícios prontos são coerentes entre si (a soma é só do teste)', () => {
+  const soma = (v: readonly number[]) => v.reduce((a, b) => a + b, 0);
+
+  it('contas, caixinhas e patrimônio', () => {
+    const { santander, nubankConta } = CONTAS_DADOS_PREVIA;
+    const totalContas = santander.saldoCentavos + nubankConta.saldoCentavos;
+    const totalCaixinhas = soma(CAIXINHAS_DADOS_PREVIA.map((c) => c.valorCentavos));
+    expect(TOTAIS_CONTAS_PREVIA.totalContasCentavos).toBe(totalContas);
+    expect(TOTAIS_CONTAS_PREVIA.totalCaixinhasCentavos).toBe(totalCaixinhas);
+    expect(TOTAIS_CONTAS_PREVIA.patrimonioCentavos).toBe(totalContas + totalCaixinhas);
+    expect(TOTAIS_CONTAS_PREVIA.percentualContas + TOTAIS_CONTAS_PREVIA.percentualCaixinhas).toBe(
+      100,
+    );
+    expect(TOTAIS_CONTAS_PREVIA.percentualContas).toBe(
+      Math.round((totalContas * 100) / (totalContas + totalCaixinhas)),
+    );
+  });
+
+  it('resumos do painel de outubro e setembro', () => {
+    const casos = [
+      [PAINEL_OUTUBRO_DADOS, LANCAMENTOS_OUTUBRO_DADOS],
+      [PAINEL_SETEMBRO_DADOS, LANCAMENTOS_SETEMBRO_DADOS],
+    ] as const;
+    for (const [painel, lancamentos] of casos) {
+      expect(painel.entrouCentavos).toBe(
+        soma(lancamentos.filter((l) => l.tipo === 'receita').map((l) => l.valorCentavos)),
+      );
+      expect(painel.guardadoCentavos).toBe(
+        -soma(lancamentos.filter((l) => l.categoria === 'Guardado').map((l) => l.valorCentavos)),
+      );
+      expect(painel.saiuCentavos).toBe(-soma(painel.categorias.map((c) => c.valorCentavos)));
+      expect(painel.sobrouCentavos).toBe(painel.entrouCentavos + painel.saiuCentavos);
+    }
+  });
+
+  it('conferência do print do Caju', () => {
+    const { caju } = CONTAS_DADOS_PREVIA;
+    const novas =
+      -LANCAMENTO_PADARIA_PREVIA.valorCentavos -
+      LANCAMENTO_RESTAURANTE_PREVIA.valorCentavos -
+      soma(PRINT_CAJU_DADOS_PREVIA.linhasNovasExtra.map((l) => l.valorCentavos));
+    expect(CONFERENCIA_PRINT_DADOS.totalNovasCentavos).toBe(novas);
+    expect(caju.saldoSetembroCentavos - novas).toBe(CONFERENCIA_PRINT_DADOS.saldoConfereCentavos);
+    const comErro =
+      novas +
+      LANCAMENTO_RESTAURANTE_PREVIA.valorCentavos +
+      PRINT_CAJU_DADOS_PREVIA.valorDestaqueErroCentavos;
+    expect(caju.saldoSetembroCentavos - comErro).toBe(CONFERENCIA_PRINT_DADOS.saldoErroCentavos);
+    expect(CONFERENCIA_PRINT_DADOS.saldoErroCentavos - caju.saldoCentavos).toBe(
+      CONFERENCIA_PRINT_DADOS.diferencaErroCentavos,
+    );
+  });
+});
+
 describe('QA B11: Auditoria estática de fonte única em src/components/previa/', () => {
   it('não repete horário, saldos formatados, data antiga, ids mov- nem rotas escritas à mão', () => {
     const arquivos = lerArquivosPrevia();
@@ -207,6 +274,14 @@ describe('QA B11: Auditoria estática de fonte única em src/components/previa/'
         expect(conteudo, `${arquivo} não deve conter "${literal}"`).not.toContain(literal);
       }
       expect(conteudo, `${arquivo} não deve usar Intl`).not.toContain('Intl.');
+      expect(conteudo, `${arquivo} não deve somar valores`).not.toMatch(
+        /somarCentavos|percentualInteiroPrevia|\.reduce\(/,
+      );
+      if (!arquivo.endsWith('/dados.ts')) {
+        expect(conteudo, `${arquivo} não deve repetir literais de dados.ts`).not.toMatch(
+          /'Fechado em 30 set'|'Print de 30 set'/,
+        );
+      }
     }
   });
 });

@@ -1,8 +1,10 @@
 import type { EnviarPrintVM, LinhaExtraidaVM, RevisarPrintVM } from '../../contrato';
 import {
+  CONFERENCIA_PRINT_DADOS,
   CONTAS_DADOS_PREVIA,
   DATA_HOJE_PREVIA,
-  LANCAMENTOS_OUTUBRO_DADOS,
+  LANCAMENTO_PADARIA_PREVIA,
+  LANCAMENTO_RESTAURANTE_PREVIA,
   PRINT_CAJU_DADOS_PREVIA,
 } from './dados';
 import {
@@ -10,37 +12,16 @@ import {
   formatarDataCurtaPrevia,
   formatarDecimalPrevia,
   formatarMoedaPrevia,
-  somarCentavos,
 } from './formatar';
 import { type CodigoEstadoRevisaoPrevia, ROTAS_PREVIA } from './rotas';
 
 const { caju } = CONTAS_DADOS_PREVIA;
 const COBERTURA_TEXTO = `${diaDaDataPrevia(caju.coberturaInicioData)} a ${formatarDataCurtaPrevia(caju.ultimoPrintData)}`;
 
-const LINHA_PADARIA = LANCAMENTOS_OUTUBRO_DADOS.find((l) => l.id === 'tx-3')!;
-const LINHA_DESTAQUE = LANCAMENTOS_OUTUBRO_DADOS.find((l) => l.id === 'tx-4')!;
+const LINHA_PADARIA = LANCAMENTO_PADARIA_PREVIA;
+const LINHA_DESTAQUE = LANCAMENTO_RESTAURANTE_PREVIA;
 const VALOR_DESTAQUE_CORRETO_CENTAVOS = -LINHA_DESTAQUE.valorCentavos;
 const VALOR_DESTAQUE_ERRO_CENTAVOS = PRINT_CAJU_DADOS_PREVIA.valorDestaqueErroCentavos;
-
-const TOTAL_NOVAS_EXTRAS_CENTAVOS = -somarCentavos(
-  PRINT_CAJU_DADOS_PREVIA.linhasNovasExtra.map((l) => l.valorCentavos),
-);
-const TOTAL_NOVAS_CORRETO_CENTAVOS = somarCentavos([
-  -LINHA_PADARIA.valorCentavos,
-  VALOR_DESTAQUE_CORRETO_CENTAVOS,
-  TOTAL_NOVAS_EXTRAS_CENTAVOS,
-]);
-const TOTAL_NOVAS_ERRO_CENTAVOS = somarCentavos([
-  -LINHA_PADARIA.valorCentavos,
-  VALOR_DESTAQUE_ERRO_CENTAVOS,
-  TOTAL_NOVAS_EXTRAS_CENTAVOS,
-]);
-const SALDO_CONFERIDO_CENTAVOS = somarCentavos([
-  caju.saldoSetembroCentavos,
-  -TOTAL_NOVAS_CORRETO_CENTAVOS,
-]);
-const SALDO_ERRO_CENTAVOS = somarCentavos([caju.saldoSetembroCentavos, -TOTAL_NOVAS_ERRO_CENTAVOS]);
-const DIFERENCA_ERRO_CENTAVOS = somarCentavos([SALDO_ERRO_CENTAVOS, -caju.saldoCentavos]);
 
 export const ENVIAR_PRINT_PREVIA: EnviarPrintVM = {
   ultimoPrintTexto: `Último print: ${formatarDataCurtaPrevia(caju.ultimoPrintData)}, cobre ${COBERTURA_TEXTO}. O próximo precisa chegar até ${formatarDataCurtaPrevia(caju.proximoPrintData)}.`,
@@ -132,7 +113,7 @@ const BASE_REVISAR_PRINT = {
   barrasPrevia: BARRAS_PREVIA_RECORTE,
 } as const;
 
-const MENSAGEM_SALDO_CONFERE = `Saldo anterior ${formatarMoedaPrevia(caju.saldoSetembroCentavos)}, menos ${formatarMoedaPrevia(TOTAL_NOVAS_CORRETO_CENTAVOS)} em lançamentos novos, dá ${formatarMoedaPrevia(SALDO_CONFERIDO_CENTAVOS)}. Esse é o saldo que aparece no print.`;
+const MENSAGEM_SALDO_CONFERE = `Saldo anterior ${formatarMoedaPrevia(caju.saldoSetembroCentavos)}, menos ${formatarMoedaPrevia(CONFERENCIA_PRINT_DADOS.totalNovasCentavos)} em lançamentos novos, dá ${formatarMoedaPrevia(CONFERENCIA_PRINT_DADOS.saldoConfereCentavos)}. Esse é o saldo que aparece no print.`;
 
 interface CenarioRevisar {
   codigo: CodigoEstadoRevisaoPrevia;
@@ -168,7 +149,7 @@ const CENARIOS_REVISAR: readonly [CenarioRevisar, ...CenarioRevisar[]] = [
       ...BASE_REVISAR_PRINT,
       estado: 'nao_confere',
       estadoSelo: 'nao_confere',
-      mensagemConferencia: `A conta dá ${formatarMoedaPrevia(SALDO_ERRO_CENTAVOS)}, mas o print mostra ${formatarMoedaPrevia(caju.saldoCentavos)}. Diferença de ${formatarMoedaPrevia(DIFERENCA_ERRO_CENTAVOS)}. Revise o valor em destaque.`,
+      mensagemConferencia: `A conta dá ${formatarMoedaPrevia(CONFERENCIA_PRINT_DADOS.saldoErroCentavos)}, mas o print mostra ${formatarMoedaPrevia(caju.saldoCentavos)}. Diferença de ${formatarMoedaPrevia(CONFERENCIA_PRINT_DADOS.diferencaErroCentavos)}. Revise o valor em destaque.`,
       linhas: montarLinhasPrevia(
         'erro',
         false,

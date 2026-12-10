@@ -12,6 +12,8 @@ import {
   LANCAMENTOS_SETEMBRO_DADOS,
   MES_ANTERIOR_PREVIA,
   MES_ATUAL_PREVIA,
+  PAINEL_OUTUBRO_DADOS,
+  PAINEL_SETEMBRO_DADOS,
   type LancamentoDadoPrevia,
 } from './dados';
 import {
@@ -21,7 +23,6 @@ import {
   formatarMesTituloPrevia,
   formatarMoedaPrevia,
   nomeMesMinusculoPrevia,
-  somarCentavos,
 } from './formatar';
 import { ROTAS_PREVIA } from './rotas';
 
@@ -102,31 +103,8 @@ function paraMovimentacaoPainel(lancamento: LancamentoDadoPrevia): MovimentacaoR
   };
 }
 
-function somarEntradasMes(lancamentos: readonly LancamentoDadoPrevia[]): number {
-  return somarCentavos(lancamentos.filter((l) => l.tipo === 'receita').map((l) => l.valorCentavos));
-}
-
-function somarGuardadoMes(lancamentos: readonly LancamentoDadoPrevia[]): number {
-  return -somarCentavos(
-    lancamentos.filter((l) => l.categoria === 'Guardado').map((l) => l.valorCentavos),
-  );
-}
-
-// Totais mensais da prévia (ADR-0028: painel mostra o resumo mensal pré-definido).
-const CATEGORIAS_OUTUBRO_DADOS = [
-  { nome: 'Mercado', percentualLargura: 100.0, valorCentavos: 61240 },
-  { nome: 'Alimentação fora', percentualLargura: 65.5, valorCentavos: 40115 },
-  { nome: 'Lazer', percentualLargura: 40.4, valorCentavos: 24727 },
-  { nome: 'Transporte', percentualLargura: 38.9, valorCentavos: 23800 },
-  { nome: 'Assinaturas', percentualLargura: 31.0, valorCentavos: 18970 },
-  { nome: 'Outros', percentualLargura: 30.4, valorCentavos: 18600 },
-] as const;
-
-const ENTROU_OUTUBRO_CENTAVOS = somarEntradasMes(LANCAMENTOS_OUTUBRO_DADOS);
-const SAIU_OUTUBRO_CENTAVOS = -somarCentavos(CATEGORIAS_OUTUBRO_DADOS.map((c) => c.valorCentavos));
-const SOBROU_OUTUBRO_CENTAVOS = somarCentavos([ENTROU_OUTUBRO_CENTAVOS, SAIU_OUTUBRO_CENTAVOS]);
-const GUARDADO_OUTUBRO_CENTAVOS = somarGuardadoMes(LANCAMENTOS_OUTUBRO_DADOS);
-const MAIOR_GASTO_OUTUBRO = { dia: 7, valorCentavos: 41200 };
+// Totais mensais da prévia: textos e centavos prontos em dados.ts (ADR-0028, nada é somado aqui).
+const OUTUBRO = PAINEL_OUTUBRO_DADOS;
 const DIAS_OUTUBRO = diasNoMesPrevia(MES_ATUAL_PREVIA);
 
 export const PAINEL_PREVIA: ResumoPainelVM = {
@@ -135,15 +113,15 @@ export const PAINEL_PREVIA: ResumoPainelVM = {
   podeVoltarMes: true,
   podeAvancarMes: false,
   hrefMesAnterior: ROTAS_PREVIA.painel(MES_ANTERIOR_PREVIA),
-  sobrouFormatado: formatarMoedaPrevia(SOBROU_OUTUBRO_CENTAVOS),
-  entrouFormatado: formatarMoedaPrevia(ENTROU_OUTUBRO_CENTAVOS, { comSinal: true }),
-  saiuFormatado: formatarMoedaPrevia(SAIU_OUTUBRO_CENTAVOS, { comSinal: true }),
-  notaCaixinhas: `Você guardou ${formatarMoedaPrevia(GUARDADO_OUTUBRO_CENTAVOS)} em caixinhas neste mês. Esse valor não entra nos gastos.`,
+  sobrouFormatado: formatarMoedaPrevia(OUTUBRO.sobrouCentavos),
+  entrouFormatado: formatarMoedaPrevia(OUTUBRO.entrouCentavos, { comSinal: true }),
+  saiuFormatado: formatarMoedaPrevia(OUTUBRO.saiuCentavos, { comSinal: true }),
+  notaCaixinhas: `Você guardou ${formatarMoedaPrevia(OUTUBRO.guardadoCentavos)} em caixinhas neste mês. Esse valor não entra nos gastos.`,
   hrefCaixinhas: ROTAS_PREVIA.contas(),
-  maiorGastoTexto: `Maior gasto: dia ${MAIOR_GASTO_OUTUBRO.dia}, ${formatarMoedaPrevia(MAIOR_GASTO_OUTUBRO.valorCentavos)}`,
-  descricaoGraficoDiario: `Gasto por dia em ${nomeMesMinusculoPrevia(MES_ATUAL_PREVIA)}. O maior gasto foi no dia ${MAIOR_GASTO_OUTUBRO.dia}, ${formatarMoedaPrevia(MAIOR_GASTO_OUTUBRO.valorCentavos)}. Os dias ${DIA_HOJE + 1} a ${DIAS_OUTUBRO} ainda não aconteceram.`,
+  maiorGastoTexto: `Maior gasto: dia ${OUTUBRO.maiorGasto.dia}, ${formatarMoedaPrevia(OUTUBRO.maiorGasto.valorCentavos)}`,
+  descricaoGraficoDiario: `Gasto por dia em ${nomeMesMinusculoPrevia(MES_ATUAL_PREVIA)}. O maior gasto foi no dia ${OUTUBRO.maiorGasto.dia}, ${formatarMoedaPrevia(OUTUBRO.maiorGasto.valorCentavos)}. Os dias ${DIA_HOJE + 1} a ${DIAS_OUTUBRO} ainda não aconteceram.`,
   diasGasto: montarDiasGasto(ALTURAS_OUTUBRO, ROTULOS_OUTUBRO, DIA_HOJE),
-  categorias: montarCategorias(CATEGORIAS_OUTUBRO_DADOS),
+  categorias: montarCategorias(OUTUBRO.categorias),
   ultimasMovimentacoes: LANCAMENTOS_OUTUBRO_DADOS.filter((l) => l.noPainel).map(
     paraMovimentacaoPainel,
   ),
@@ -199,22 +177,7 @@ export const PAINEL_PREVIA: ResumoPainelVM = {
   ],
 };
 
-const CATEGORIAS_SETEMBRO_DADOS = [
-  { nome: 'Mercado', percentualLargura: 100.0, valorCentavos: 68520 },
-  { nome: 'Alimentação fora', percentualLargura: 64.6, valorCentavos: 44250 },
-  { nome: 'Lazer', percentualLargura: 45.2, valorCentavos: 31000 },
-  { nome: 'Transporte', percentualLargura: 38.5, valorCentavos: 26400 },
-  { nome: 'Assinaturas', percentualLargura: 27.7, valorCentavos: 18970 },
-  { nome: 'Outros', percentualLargura: 18.7, valorCentavos: 12830 },
-] as const;
-
-const ENTROU_SETEMBRO_CENTAVOS = somarEntradasMes(LANCAMENTOS_SETEMBRO_DADOS);
-const SAIU_SETEMBRO_CENTAVOS = -somarCentavos(
-  CATEGORIAS_SETEMBRO_DADOS.map((c) => c.valorCentavos),
-);
-const SOBROU_SETEMBRO_CENTAVOS = somarCentavos([ENTROU_SETEMBRO_CENTAVOS, SAIU_SETEMBRO_CENTAVOS]);
-const GUARDADO_SETEMBRO_CENTAVOS = somarGuardadoMes(LANCAMENTOS_SETEMBRO_DADOS);
-const MAIOR_GASTO_SETEMBRO = { dia: 18, valorCentavos: 38900 };
+const SETEMBRO = PAINEL_SETEMBRO_DADOS;
 const DIAS_SETEMBRO = diasNoMesPrevia(MES_ANTERIOR_PREVIA);
 
 const PAINEL_SETEMBRO_PREVIA: ResumoPainelVM = {
@@ -223,15 +186,15 @@ const PAINEL_SETEMBRO_PREVIA: ResumoPainelVM = {
   podeVoltarMes: false,
   podeAvancarMes: true,
   hrefMesSeguinte: ROTAS_PREVIA.painel(MES_ATUAL_PREVIA),
-  sobrouFormatado: formatarMoedaPrevia(SOBROU_SETEMBRO_CENTAVOS),
-  entrouFormatado: formatarMoedaPrevia(ENTROU_SETEMBRO_CENTAVOS, { comSinal: true }),
-  saiuFormatado: formatarMoedaPrevia(SAIU_SETEMBRO_CENTAVOS, { comSinal: true }),
-  notaCaixinhas: `Você guardou ${formatarMoedaPrevia(GUARDADO_SETEMBRO_CENTAVOS)} em caixinhas neste mês. Esse valor não entra nos gastos.`,
+  sobrouFormatado: formatarMoedaPrevia(SETEMBRO.sobrouCentavos),
+  entrouFormatado: formatarMoedaPrevia(SETEMBRO.entrouCentavos, { comSinal: true }),
+  saiuFormatado: formatarMoedaPrevia(SETEMBRO.saiuCentavos, { comSinal: true }),
+  notaCaixinhas: `Você guardou ${formatarMoedaPrevia(SETEMBRO.guardadoCentavos)} em caixinhas neste mês. Esse valor não entra nos gastos.`,
   hrefCaixinhas: ROTAS_PREVIA.contas(),
-  maiorGastoTexto: `Maior gasto: dia ${MAIOR_GASTO_SETEMBRO.dia}, ${formatarMoedaPrevia(MAIOR_GASTO_SETEMBRO.valorCentavos)}`,
-  descricaoGraficoDiario: `Gasto por dia em ${nomeMesMinusculoPrevia(MES_ANTERIOR_PREVIA)}. O maior gasto foi no dia ${MAIOR_GASTO_SETEMBRO.dia}, ${formatarMoedaPrevia(MAIOR_GASTO_SETEMBRO.valorCentavos)}. Todos os ${DIAS_SETEMBRO} dias fechados.`,
+  maiorGastoTexto: `Maior gasto: dia ${SETEMBRO.maiorGasto.dia}, ${formatarMoedaPrevia(SETEMBRO.maiorGasto.valorCentavos)}`,
+  descricaoGraficoDiario: `Gasto por dia em ${nomeMesMinusculoPrevia(MES_ANTERIOR_PREVIA)}. O maior gasto foi no dia ${SETEMBRO.maiorGasto.dia}, ${formatarMoedaPrevia(SETEMBRO.maiorGasto.valorCentavos)}. Todos os ${DIAS_SETEMBRO} dias fechados.`,
   diasGasto: montarDiasGasto(ALTURAS_SETEMBRO, ROTULOS_SETEMBRO),
-  categorias: montarCategorias(CATEGORIAS_SETEMBRO_DADOS),
+  categorias: montarCategorias(SETEMBRO.categorias),
   ultimasMovimentacoes: LANCAMENTOS_SETEMBRO_DADOS.filter((l) => l.noPainel).map(
     paraMovimentacaoPainel,
   ),
@@ -242,7 +205,7 @@ const PAINEL_SETEMBRO_PREVIA: ResumoPainelVM = {
       tipo: santander.tipoPainel,
       saldoFormatado: formatarMoedaPrevia(santander.saldoSetembroCentavos),
       estadoSelo: 'confere',
-      nota: 'Fechado em 30 set',
+      nota: SETEMBRO.notaFechadoContas,
     },
     {
       id: nubankConta.id,
@@ -250,7 +213,7 @@ const PAINEL_SETEMBRO_PREVIA: ResumoPainelVM = {
       tipo: nubankConta.tipoPainel,
       saldoFormatado: formatarMoedaPrevia(nubankConta.saldoSetembroCentavos),
       estadoSelo: 'confere',
-      nota: 'Fechado em 30 set',
+      nota: SETEMBRO.notaFechadoContas,
     },
     {
       id: nubankCartao.id,
@@ -266,7 +229,7 @@ const PAINEL_SETEMBRO_PREVIA: ResumoPainelVM = {
       tipo: caju.tipoPainel,
       saldoFormatado: formatarMoedaPrevia(caju.saldoSetembroCentavos),
       estadoSelo: 'confere',
-      nota: 'Print de 30 set',
+      nota: SETEMBRO.notaPrintCaju,
     },
   ],
   pendencias: [],

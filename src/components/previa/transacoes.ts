@@ -1,18 +1,14 @@
 import type { AlertaDivergenciaVM, LinhaTransacaoVM, TransacoesVM } from '../../contrato';
 import {
   CONTAS_DADOS_PREVIA,
+  GASTOS_FILTRO_DADOS,
   LANCAMENTOS_OUTUBRO_DADOS,
   LANCAMENTOS_SETEMBRO_DADOS,
   MES_ANTERIOR_PREVIA,
   MES_ATUAL_PREVIA,
   type LancamentoDadoPrevia,
 } from './dados';
-import {
-  formatarDataCurtaPrevia,
-  formatarMesTituloPrevia,
-  formatarMoedaPrevia,
-  somarCentavos,
-} from './formatar';
+import { formatarDataCurtaPrevia, formatarMesTituloPrevia, formatarMoedaPrevia } from './formatar';
 import { ROTAS_PREVIA } from './rotas';
 
 const TODAS = 'Todas';
@@ -64,9 +60,9 @@ function paraLinhaTransacao(lancamento: LancamentoDadoPrevia): LinhaTransacaoVM 
 }
 
 interface CenarioMesTransacoes {
+  mes: string;
   mesTitulo: string;
   alertaDivergencia?: AlertaDivergenciaVM;
-  dadosLancamentos: readonly LancamentoDadoPrevia[];
   linhas: readonly LinhaTransacaoVM[];
   rotuloMesAnterior: string;
   hrefMesAnterior?: string;
@@ -74,17 +70,17 @@ interface CenarioMesTransacoes {
 }
 
 const CENARIO_OUTUBRO: CenarioMesTransacoes = {
+  mes: MES_ATUAL_PREVIA,
   mesTitulo: formatarMesTituloPrevia(MES_ATUAL_PREVIA),
   alertaDivergencia: ALERTA_DIVERGENCIA_PREVIA,
-  dadosLancamentos: LANCAMENTOS_OUTUBRO_DADOS,
   linhas: LANCAMENTOS_OUTUBRO_DADOS.map(paraLinhaTransacao),
   rotuloMesAnterior: 'Carregar lançamentos de setembro',
   hrefMesAnterior: ROTAS_PREVIA.transacoes({ mes: MES_ANTERIOR_PREVIA }),
 };
 
 const CENARIO_SETEMBRO: CenarioMesTransacoes = {
+  mes: MES_ANTERIOR_PREVIA,
   mesTitulo: formatarMesTituloPrevia(MES_ANTERIOR_PREVIA),
-  dadosLancamentos: LANCAMENTOS_SETEMBRO_DADOS,
   linhas: LANCAMENTOS_SETEMBRO_DADOS.map(paraLinhaTransacao),
   rotuloMesAnterior: '',
   hrefMesSeguinte: ROTAS_PREVIA.transacoes({ mes: MES_ATUAL_PREVIA }),
@@ -106,17 +102,14 @@ function resolverGastosFiltroTexto(
     return formatarMoedaPrevia(0);
   }
   if (!busca && (categoria === TODAS || conta === TODAS)) {
-    const gastos = somarCentavos(
-      cenario.dadosLancamentos
-        .filter(
-          (l) =>
-            l.tipo === 'despesa' &&
-            (conta === TODAS || l.conta === conta) &&
-            (categoria === TODAS || l.categoria === categoria),
-        )
-        .map((l) => l.valorCentavos),
-    );
-    return formatarMoedaPrevia(gastos, { comSinal: true });
+    const tabela = GASTOS_FILTRO_DADOS[cenario.mes];
+    const gastos =
+      categoria === TODAS
+        ? tabela?.conta[conta]
+        : conta === TODAS
+          ? tabela?.categoria[categoria]
+          : undefined;
+    if (gastos !== undefined) return formatarMoedaPrevia(gastos, { comSinal: true });
   }
   return TOTAL_NO_SERVIDOR;
 }

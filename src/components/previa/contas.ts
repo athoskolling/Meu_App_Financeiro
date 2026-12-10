@@ -5,33 +5,28 @@ import {
   CONEXAO_ATUALIZADA_HOJE_TEXTO,
   CONEXOES_DADOS_PREVIA,
   CONTAS_DADOS_PREVIA,
+  TOTAIS_CONTAS_PREVIA,
 } from './dados';
-import {
-  formatarDataCurtaPrevia,
-  formatarMoedaPrevia,
-  percentualInteiroPrevia,
-  somarCentavos,
-} from './formatar';
+import { formatarDataCurtaPrevia, formatarMoedaPrevia } from './formatar';
 
 const { santander, nubankConta, nubankCartao, caju } = CONTAS_DADOS_PREVIA;
 
-const TOTAL_CONTAS_CENTAVOS = somarCentavos([santander.saldoCentavos, nubankConta.saldoCentavos]);
-const TOTAL_CAIXINHAS_CENTAVOS = somarCentavos(
-  CAIXINHAS_DADOS_PREVIA.map((caixinha) => caixinha.valorCentavos),
-);
-const PATRIMONIO_CENTAVOS = somarCentavos([TOTAL_CONTAS_CENTAVOS, TOTAL_CAIXINHAS_CENTAVOS]);
+const {
+  totalContasCentavos,
+  totalCaixinhasCentavos,
+  patrimonioCentavos,
+  percentualContas,
+  percentualCaixinhas,
+} = TOTAIS_CONTAS_PREVIA;
 
-const PERCENTUAL_CONTAS = percentualInteiroPrevia(TOTAL_CONTAS_CENTAVOS, PATRIMONIO_CENTAVOS);
-const PERCENTUAL_CAIXINHAS = 100 - PERCENTUAL_CONTAS;
-
-const TOTAL_CONTAS_FORMATADO = formatarMoedaPrevia(TOTAL_CONTAS_CENTAVOS);
-const TOTAL_CAIXINHAS_FORMATADO = formatarMoedaPrevia(TOTAL_CAIXINHAS_CENTAVOS);
+const TOTAL_CONTAS_FORMATADO = formatarMoedaPrevia(totalContasCentavos);
+const TOTAL_CAIXINHAS_FORMATADO = formatarMoedaPrevia(totalCaixinhasCentavos);
 
 export const CONTAS_PREVIA: ContasPatrimonioVM = {
-  patrimonioFormatado: formatarMoedaPrevia(PATRIMONIO_CENTAVOS),
-  percentualContas: PERCENTUAL_CONTAS,
-  percentualCaixinhas: PERCENTUAL_CAIXINHAS,
-  descricaoBarra: `Contas: ${TOTAL_CONTAS_FORMATADO}, ${PERCENTUAL_CONTAS} por cento. Caixinhas: ${TOTAL_CAIXINHAS_FORMATADO}, ${PERCENTUAL_CAIXINHAS} por cento.`,
+  patrimonioFormatado: formatarMoedaPrevia(patrimonioCentavos),
+  percentualContas,
+  percentualCaixinhas,
+  descricaoBarra: `Contas: ${TOTAL_CONTAS_FORMATADO}, ${percentualContas} por cento. Caixinhas: ${TOTAL_CAIXINHAS_FORMATADO}, ${percentualCaixinhas} por cento.`,
   totalContasFormatado: TOTAL_CONTAS_FORMATADO,
   totalCaixinhasFormatado: TOTAL_CAIXINHAS_FORMATADO,
   ressalva: `A fatura aberta (${formatarMoedaPrevia(nubankCartao.saldoCentavos)}) e o saldo do Caju (${formatarMoedaPrevia(caju.saldoCentavos)}) ficam de fora desta soma.`,

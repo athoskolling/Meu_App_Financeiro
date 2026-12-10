@@ -40,14 +40,6 @@ export function garantirInteiro(valor: number): number {
   return valor === 0 ? 0 : valor;
 }
 
-export function somarCentavos(valores: readonly number[]): number {
-  let total = 0;
-  for (const valor of valores) {
-    total = garantirInteiro(total + garantirInteiro(valor));
-  }
-  return total;
-}
-
 function agruparMilhar(digitos: string): string {
   let saida = '';
   for (let i = 0; i < digitos.length; i += 1) {
@@ -72,13 +64,6 @@ export function formatarDecimalPrevia(centavos: number): string {
   const abs = seguro < 0 ? -seguro : seguro;
   const digitos = String(abs).padStart(3, '0');
   return `${digitos.slice(0, -2)},${digitos.slice(-2)}`;
-}
-
-export function percentualInteiroPrevia(parteCentavos: number, totalCentavos: number): number {
-  const parte = garantirInteiro(parteCentavos);
-  const total = garantirInteiro(totalCentavos);
-  if (total <= 0) return 0;
-  return Math.trunc((parte * 200 + total) / (2 * total));
 }
 
 function parsearDataIso(dataIso: string): { ano: number; mes: number; dia: number } {
