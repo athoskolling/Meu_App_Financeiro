@@ -262,41 +262,37 @@ describe('QA r2 A32: campos que não são texto', () => {
     expect(r.lancamentos[0]?.amount).toBe(-1280);
   });
 
-  it.fails(
-    'BUG (média): cabeçalho de dia com valorTexto null não aplica a data, e a linha seguinte herda o dia anterior',
-    () => {
-      const linhas: LinhaCandidata[] = [
-        { ...BASE, dataTexto: '02/12', descricao: 'ANTIGA', valorTexto: '-R$ 1,00' },
-        {
-          dataTexto: '03/12',
-          descricao: '',
-          valorTexto: null as unknown as string,
-          confianca: 0.9,
-        },
-        { ...BASE, dataTexto: '', descricao: 'NOVA', valorTexto: '-R$ 2,00' },
-      ];
-      const r = parseCajuLines(linhas, CTX);
-      expect(r.lancamentos.find((l) => l.description === 'NOVA')?.date).toBe('2026-12-03');
-    },
-  );
+  // corrigido na A32 r3
+  it('BUG (média): cabeçalho de dia com valorTexto null não aplica a data, e a linha seguinte herda o dia anterior', () => {
+    const linhas: LinhaCandidata[] = [
+      { ...BASE, dataTexto: '02/12', descricao: 'ANTIGA', valorTexto: '-R$ 1,00' },
+      {
+        dataTexto: '03/12',
+        descricao: '',
+        valorTexto: null as unknown as string,
+        confianca: 0.9,
+      },
+      { ...BASE, dataTexto: '', descricao: 'NOVA', valorTexto: '-R$ 2,00' },
+    ];
+    const r = parseCajuLines(linhas, CTX);
+    expect(r.lancamentos.find((l) => l.description === 'NOVA')?.date).toBe('2026-12-03');
+  });
 
-  it.fails(
-    'BUG (média): cabeçalho de dia com descricao null não aplica a data, e a linha seguinte herda o dia anterior',
-    () => {
-      const linhas: LinhaCandidata[] = [
-        { ...BASE, dataTexto: '02/12', descricao: 'ANTIGA', valorTexto: '-R$ 1,00' },
-        {
-          dataTexto: '03/12',
-          descricao: null as unknown as string,
-          valorTexto: '',
-          confianca: 0.9,
-        },
-        { ...BASE, dataTexto: '', descricao: 'NOVA', valorTexto: '-R$ 2,00' },
-      ];
-      const r = parseCajuLines(linhas, CTX);
-      expect(r.lancamentos.find((l) => l.description === 'NOVA')?.date).toBe('2026-12-03');
-    },
-  );
+  // corrigido na A32 r3
+  it('BUG (média): cabeçalho de dia com descricao null não aplica a data, e a linha seguinte herda o dia anterior', () => {
+    const linhas: LinhaCandidata[] = [
+      { ...BASE, dataTexto: '02/12', descricao: 'ANTIGA', valorTexto: '-R$ 1,00' },
+      {
+        dataTexto: '03/12',
+        descricao: null as unknown as string,
+        valorTexto: '',
+        confianca: 0.9,
+      },
+      { ...BASE, dataTexto: '', descricao: 'NOVA', valorTexto: '-R$ 2,00' },
+    ];
+    const r = parseCajuLines(linhas, CTX);
+    expect(r.lancamentos.find((l) => l.description === 'NOVA')?.date).toBe('2026-12-03');
+  });
 
   it('controle: o mesmo cabeçalho com texto vazio em vez de null aplica a data', () => {
     const linhas: LinhaCandidata[] = [
@@ -308,7 +304,8 @@ describe('QA r2 A32: campos que não são texto', () => {
     expect(r.lancamentos.find((l) => l.description === 'NOVA')?.date).toBe('2026-12-03');
   });
 
-  it.fails('BUG (baixa): item nulo na lista lança TypeError em vez de virar problema', () => {
+  // corrigido na A32 r3
+  it('BUG (baixa): item nulo na lista lança TypeError em vez de virar problema', () => {
     expect(() => parseCajuLines([BASE, null as unknown as LinhaCandidata], CTX)).not.toThrow();
   });
 });

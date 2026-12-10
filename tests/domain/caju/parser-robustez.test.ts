@@ -92,3 +92,53 @@ describe('A32 r2: campos que não são texto não derrubam o print', () => {
     expect(r.problemas).toEqual([{ indice: 1, codigo }]);
   });
 });
+
+describe('A32 r3: cabeçalho de dia com campo não-texto e item nulo', () => {
+  const NOVA = { ...BASE, dataTexto: '', descricao: 'NOVA', valorTexto: '-R$ 2,00' };
+  const ANTIGA = { ...BASE, dataTexto: '02/12', descricao: 'ANTIGA', valorTexto: '-R$ 1,00' };
+  const comoTexto = (x: unknown): string => x as string;
+
+  it.each([
+    ['valorTexto null', { dataTexto: '03/12', descricao: '', valorTexto: comoTexto(null) }],
+    ['descricao null', { dataTexto: '03/12', descricao: comoTexto(null), valorTexto: '' }],
+    ['valorTexto ausente', { dataTexto: '03/12', descricao: '', valorTexto: comoTexto(undefined) }],
+  ])('cabeçalho com %s aplica a data', (_nome, campos) => {
+    const r = parseCajuLines([ANTIGA, { confianca: 0.9, ...campos }, NOVA], CTX);
+    expect(r.problemas).toEqual([]);
+    expect(r.lancamentos[1]?.date).toBe('2026-12-03');
+  });
+
+  it('cabeçalho com campo de outro tipo vira problema e não deixa a data velha passar', () => {
+    const cab = { dataTexto: '03/12', descricao: '', valorTexto: comoTexto(7), confianca: 0.9 };
+    const r = parseCajuLines([ANTIGA, cab, NOVA], CTX);
+    expect(r.lancamentos.map((l) => l.description)).toEqual(['ANTIGA']);
+    expect(r.problemas).toEqual([
+      { indice: 1, codigo: 'valor-invalido' },
+      { indice: 2, codigo: 'data-nao-reconhecida' },
+    ]);
+  });
+
+  it('linha comum com campo de outro tipo não apaga a data herdada', () => {
+    const ruim = { ...BASE, dataTexto: '', valorTexto: comoTexto(7) };
+    const cab = { dataTexto: '02/12', descricao: '', valorTexto: '', confianca: 0.9 };
+    const r = parseCajuLines([cab, ruim, NOVA], CTX);
+    expect(r.lancamentos[0]?.date).toBe('2026-12-02');
+    expect(r.problemas).toEqual([{ indice: 1, codigo: 'valor-invalido' }]);
+  });
+
+  it('item nulo ou que não é objeto vira problema sem lançar', () => {
+    const r = parseCajuLines([BASE, comoTexto(null) as never, 5 as never, BASE], CTX);
+    expect(r.lancamentos).toHaveLength(2);
+    expect(r.problemas).toEqual([
+      { indice: 1, codigo: 'data-nao-reconhecida' },
+      { indice: 2, codigo: 'data-nao-reconhecida' },
+    ]);
+  });
+
+  it('invisível colado antes das reticências sai da descrição truncada', () => {
+    const inv = String.fromCodePoint(0x200b);
+    const r = parseCajuLines([{ ...BASE, descricao: 'PADARIA' + inv + '…' }], CTX);
+    expect(r.lancamentos[0]?.description).toBe('PADARIA');
+    expect(r.lancamentos[0]?.descriptionTruncated).toBe(true);
+  });
+});

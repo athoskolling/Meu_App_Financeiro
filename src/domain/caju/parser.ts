@@ -283,7 +283,13 @@ function lerDescricao(texto: string): { descricao: string; truncada: boolean } {
     d = d.slice(0, -3);
     truncada = true;
   }
-  return { descricao: truncada ? d.trimEnd() : d, truncada };
+  if (truncada) {
+    // Só no truncado: tira espaços e invisíveis colados antes das reticências.
+    let fim = d.length;
+    while (fim > 0 && /[\s\p{Cf}]/u.test(d.charAt(fim - 1))) fim -= 1;
+    d = d.slice(0, fim);
+  }
+  return { descricao: d, truncada };
 }
 
 // ---------- print inteiro ----------
@@ -306,13 +312,34 @@ export function parseCajuLines(
     const problema = (codigo: CodigoProblema): void => {
       problemas.push({ indice, codigo });
     };
-    // O extrator pode entregar `null` ou outro tipo: vira o problema do campo, sem lançar.
-    if (typeof linha.dataTexto !== 'string') return problema('data-nao-reconhecida');
-    if (typeof linha.valorTexto !== 'string') return problema('valor-invalido');
-    if (typeof linha.descricao !== 'string') return problema('descricao-vazia');
-    const descBruta = linha.descricao.trim();
-    const valorBruto = linha.valorTexto.trim();
-    const dataBruta = linha.dataTexto.trim();
+    // O extrator pode entregar `null`/ausente (tratado como texto vazio, igual ao cabeçalho de
+    // dia) ou outro tipo (vira o problema do campo, sem lançar).
+    if (linha === null || typeof linha !== 'object') return problema('data-nao-reconhecida');
+    const texto = (v: unknown): unknown => (v === null || v === undefined ? '' : v);
+    const dataCampo = texto(linha.dataTexto);
+    const valorCampo = texto(linha.valorTexto);
+    const descCampo = texto(linha.descricao);
+    if (
+      typeof dataCampo !== 'string' ||
+      typeof valorCampo !== 'string' ||
+      typeof descCampo !== 'string'
+    ) {
+      const codigo: CodigoProblema =
+        typeof dataCampo !== 'string'
+          ? 'data-nao-reconhecida'
+          : typeof valorCampo !== 'string'
+            ? 'valor-invalido'
+            : 'descricao-vazia';
+      // Com o formato de cabeçalho de dia (os outros textos vazios), não deixa as linhas seguintes
+      // herdarem uma data velha: elas saem com `data-nao-reconhecida`.
+      const vazio = (v: unknown): boolean => typeof v === 'string' && v.trim() === '';
+      const outros = [dataCampo, valorCampo, descCampo].filter((v) => typeof v === 'string');
+      if (outros.length === 2 && outros.every(vazio)) herdada = undefined;
+      return problema(codigo);
+    }
+    const descBruta = descCampo.trim();
+    const valorBruto = valorCampo.trim();
+    const dataBruta = dataCampo.trim();
 
     // Saldo vem antes de qualquer regra de data e não mexe na data herdada.
     if (ROTULOS_SALDO_MINUSCULOS.has(descBruta.toLowerCase())) {
