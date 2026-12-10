@@ -219,6 +219,11 @@ const FORMATO_VALOR = /^(?:([+-])\s*)?(?:R\$\s*)?(?:([+-])\s*)?(\S+)$/;
 const TAMANHO_MAXIMO_VALOR = 64;
 /** Caracteres de formato (largura zero, marcas de direção, U+FEFF etc.): invisíveis. */
 const INVISIVEIS = /\p{Cf}/gu;
+
+/** Texto sem invisíveis nem espaços nas pontas: a única medida de "descrição vazia" (cabeçalho, regra 3 e `descricao-vazia`). */
+function visivel(texto: string): string {
+  return texto.replace(INVISIVEIS, '').trim();
+}
 const COM_CENTAVOS = /^(?:[1-9]\d{0,2}(?:\.\d{3})+|0|[1-9]\d*),(\d{2})$/;
 const SEM_CENTAVOS = /^[1-9]\d?$/;
 
@@ -336,8 +341,7 @@ export function parseCajuLines(
     if (typeof dataCampo !== 'string') {
       herdada = undefined;
     } else if (dataCampo.trim() !== '') {
-      const descVazia =
-        typeof descCampo === 'string' && descCampo.replace(INVISIVEIS, '').trim() === '';
+      const descVazia = typeof descCampo === 'string' && visivel(descCampo) === '';
       const valorVazio = typeof valorCampo === 'string' && valorCampo.trim() === '';
       const valorLegivel = typeof valorCampo === 'string' && lerValor(valorCampo.trim()) !== null;
       const falhou =
@@ -368,7 +372,7 @@ export function parseCajuLines(
     }
 
     // Cabeçalho do dia (ou elemento de interface): sem descrição nem valor.
-    if (descBruta === '' && valorBruto === '') {
+    if (visivel(descBruta) === '' && valorBruto === '') {
       if (dataBruta === '') return;
       const r = resolverData(dataBruta, captura);
       if (r.tipo === 'data') {
@@ -410,7 +414,7 @@ export function parseCajuLines(
     }
 
     const { descricao, truncada } = lerDescricao(descBruta);
-    if (descricao.replace(INVISIVEIS, '').trim() === '') return problema('descricao-vazia');
+    if (visivel(descricao) === '') return problema('descricao-vazia');
 
     const status = lerEstado(linha.statusTexto);
     if (status === null) return problema('estado-desconhecido');

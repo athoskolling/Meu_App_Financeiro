@@ -239,3 +239,17 @@ describe('A32 r4: regra de cabeçalho que zera a data herdada', () => {
     expect(r.lancamentos[0]?.description).toBe('X\u{1F600}');
   });
 });
+
+describe('A32 r5: cabeçalho com descrição só invisível', () => {
+  it('data, descrição só invisível e valor vazio é cabeçalho válido e passa a data adiante', () => {
+    const inv = String.fromCodePoint(0x200b);
+    const linhas: LinhaCandidata[] = [
+      { dataTexto: '02/12', descricao: '', valorTexto: '', confianca: 0.9 },
+      { dataTexto: '03/12', descricao: inv, valorTexto: '', confianca: 0.9 },
+      { ...BASE, dataTexto: '', descricao: 'NOVA', valorTexto: '-R$ 2,00' },
+    ];
+    const r = parseCajuLines(linhas, CTX);
+    expect(r.problemas).toEqual([]);
+    expect(r.lancamentos[0]?.date).toBe('2026-12-03');
+  });
+});

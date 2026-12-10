@@ -101,19 +101,17 @@ describe('QA r4 A32: combinações da regra de cabeçalho', () => {
     expect(valido.problemas).toEqual([]);
   });
 
-  it.fails(
-    'BUG (média): cabeçalho com data e descrição só invisível e valor vazio (regra 3 trata como vazia) não passa a data adiante; a linha de baixo sai com 02/12 sem aviso',
-    () => {
-      const r = parseCajuLines(
-        [...PREFIXO, vazia({ dataTexto: '03/12', descricao: '​' }), NOVA],
-        CTX,
-      );
-      // Esperado: a linha NOVA (índice 3) ou sai com 03/12, ou sai com problema próprio. Sair com 02/12 sem aviso é o bug.
-      const sairiaNoDiaAnterior =
-        dataDe(r, 'NOVA') === '2026-12-02' && !r.problemas.some((p) => p.indice === 3);
-      expect(sairiaNoDiaAnterior).toBe(false);
-    },
-  );
+  // corrigido na A32 r5
+  it('BUG (média): cabeçalho com data e descrição só invisível e valor vazio (regra 3 trata como vazia) não passa a data adiante; a linha de baixo sai com 02/12 sem aviso', () => {
+    const r = parseCajuLines(
+      [...PREFIXO, vazia({ dataTexto: '03/12', descricao: '​' }), NOVA],
+      CTX,
+    );
+    // Esperado: a linha NOVA (índice 3) ou sai com 03/12, ou sai com problema próprio. Sair com 02/12 sem aviso é o bug.
+    const sairiaNoDiaAnterior =
+      dataDe(r, 'NOVA') === '2026-12-02' && !r.problemas.some((p) => p.indice === 3);
+    expect(sairiaNoDiaAnterior).toBe(false);
+  });
 });
 
 describe('QA r4 A32: reticências por code point', () => {

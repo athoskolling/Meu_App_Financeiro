@@ -55,6 +55,8 @@
  *   ignorada, sem zerar.
  * - Data, sem descrição e com valor VÁLIDO continua `descricao-vazia` e não muda a data herdada.
  * A linha que zera ainda registra o próprio problema (o que ela já recebia).
+ * Descrição que não é texto, com data e valor vazio, também zera (o lado seguro, confirmado pelo cto).
+ * "Descrição vazia" é sempre medida sem invisíveis (cabeçalho, regra 3 e `descricao-vazia`).
  *
  * Rodada 1 do revisor (cto, 08/12/2026). Propostas do cto marcadas com [DONO APROVA]:
  * - Saldo vem **antes** de qualquer regra de data. Uma linha é saldo se, e só se, a descrição
