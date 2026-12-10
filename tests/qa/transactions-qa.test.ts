@@ -1,7 +1,6 @@
 // QA independente de NormalizedTransaction e validateTransaction.
 // Dados sintéticos. Sem Date.now(), sem Math.random(): o fuzz usa um PRNG de semente fixa.
 import { describe, expect, it } from 'vitest';
-import type { Cents } from '../../src/domain/money';
 import {
   validateTransaction,
   type NormalizedTransaction,
@@ -9,24 +8,13 @@ import {
   type TransactionType,
   type ValidationResult,
 } from '../../src/domain/transactions';
+import {
+  TRANSACAO_BASE as BASE,
+  mulberry32 as prng,
+  transacaoCom as tx,
+} from '../fixtures/helpers';
 
 const MAX = Number.MAX_SAFE_INTEGER;
-
-const BASE: NormalizedTransaction = {
-  source: 'manual',
-  accountRef: 'conta-1',
-  date: '2026-10-06',
-  description: 'Padaria Exemplo',
-  amount: -830 as Cents,
-  currency: 'BRL',
-  type: 'expense',
-  status: 'posted',
-};
-
-/** Base válida com os campos de `over` sobrescritos (entrada possivelmente hostil). */
-function tx(over: Record<string, unknown>): NormalizedTransaction {
-  return { ...BASE, ...over };
-}
 
 function resultado(entrada: unknown): ValidationResult {
   return validateTransaction(entrada as NormalizedTransaction);
@@ -126,18 +114,7 @@ function oraculoHora(s: string): boolean {
   return Number(s.slice(0, 2)) <= 23 && Number(s.slice(3, 5)) <= 59;
 }
 
-/** PRNG mulberry32: mesma semente, mesma sequência, em qualquer execução. */
 type Rnd = () => number;
-function prng(semente: number): Rnd {
-  let a = semente >>> 0;
-  return () => {
-    a = (a + 0x6d2b79f5) >>> 0;
-    let t = a;
-    t = Math.imul(t ^ (t >>> 15), t | 1);
-    t ^= t + Math.imul(t ^ (t >>> 7), t | 61);
-    return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
-  };
-}
 
 function escolhe<T>(rnd: Rnd, opcoes: readonly T[]): T {
   return opcoes[Math.floor(rnd() * opcoes.length)] as T;
@@ -207,6 +184,9 @@ const DATAS_INVALIDAS = [
   '2026-١٠-06',
   '',
   ' ',
+  '２０２６-10-06',
+  '٢٠٢٦-١٠-٠٦',
+  '0000-10-06',
 ];
 
 const HORAS_VALIDAS = ['00:00', '09:05', '12:00', '23:59'];
@@ -229,6 +209,7 @@ const HORAS_INVALIDAS = [
   '09:05\u0000',
   '',
   'ab:cd',
+  '10:30\n',
 ];
 
 /** Valores que não são inteiro seguro: todos devem dar só invalid_amount. */
@@ -286,6 +267,7 @@ const TEXTOS_EM_BRANCO: [string, string][] = [
   ['espaço ideográfico U+3000', '\u3000'],
   ['espaço em quad U+2003', '\u2003'],
   ['BOM U+FEFF', '\ufeff'],
+  ['tr\u00eas espa\u00e7os', '   '],
 ];
 
 // --- Testes ------------------------------------------------------------------
@@ -383,6 +365,11 @@ describe('QA T1.2: hora e postedAt', () => {
     expect(codigos(tx({ time: undefined }))).toEqual([]);
     expect(codigos(tx({ time: null }))).toEqual(['invalid_time']);
     expect(codigos(tx({ time: 905 }))).toEqual(['invalid_time']);
+  });
+
+  it('postedAt e time que não são texto viram invalid_posted_at e invalid_time (número)', () => {
+    expect(codigos(tx({ postedAt: 20261006 }))).toEqual(['invalid_posted_at']);
+    expect(codigos(tx({ time: 1030 }))).toEqual(['invalid_time']);
   });
 
   it('postedAt segue a mesma regra de data civil e é opcional', () => {
@@ -756,6 +743,17 @@ describe('QA T1.2b: leitura de cada campo no máximo uma vez', () => {
       }
     }
     expect(falhas).toEqual([]);
+  });
+});
+
+describe('QA: chaves de protótipo em type, source e status são rejeitadas', () => {
+  const CHAVES_PROTO = ['__proto__', 'constructor', 'toString', 'valueOf', 'hasOwnProperty'];
+
+  it.each(CHAVES_PROTO)('chave de protótipo "%s" é rejeitada sem sign_mismatch', (chave) => {
+    expect(codigos(tx({ type: chave, amount: -500 }))).toEqual(['invalid_type']);
+    expect(codigos(tx({ type: chave, amount: 500 }))).toEqual(['invalid_type']);
+    expect(codigos(tx({ source: chave }))).toEqual(['invalid_source']);
+    expect(codigos(tx({ status: chave }))).toEqual(['invalid_status']);
   });
 });
 
