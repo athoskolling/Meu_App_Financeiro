@@ -90,7 +90,7 @@ describe('Cabecalho', () => {
     const linkHome = extrairLinks(html).find((link) => link.href === '/');
 
     expect(linkHome?.texto).toContain('Meu Financeiro');
-    expect(extrairTags(html, 'button')).toHaveLength(0);
+    expect(extrairTags(html, 'button').map((b) => b.conteudo.trim())).toEqual(['Sair']);
     expect(html).not.toContain('Sincronizar');
     expect(html).not.toContain('Sincronizado');
   });
