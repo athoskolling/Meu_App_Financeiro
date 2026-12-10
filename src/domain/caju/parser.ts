@@ -212,13 +212,20 @@ interface ValorLido {
 }
 
 const MENOS = /[−–—]/g;
-const FORMATO_VALOR = /^([+-])?\s*(?:R\$)?\s*([+-])?\s*(\S+)$/;
+// Cada \s* fica preso ao grupo que o segue (sem quantificadores opcionais em sequência sobre \s),
+// para não haver backtracking cúbico (corrigido na A32 r2).
+const FORMATO_VALOR = /^(?:([+-])\s*)?(?:R\$\s*)?(?:([+-])\s*)?(\S+)$/;
+/** Um valor em reais legível cabe folgado em 64 caracteres; mais que isso é lixo do extrator. */
+const TAMANHO_MAXIMO_VALOR = 64;
+/** Caracteres de formato (largura zero, marcas de direção, U+FEFF etc.): invisíveis. */
+const INVISIVEIS = /\p{Cf}/gu;
 const COM_CENTAVOS = /^(?:[1-9]\d{0,2}(?:\.\d{3})+|0|[1-9]\d*),(\d{2})$/;
 const SEM_CENTAVOS = /^[1-9]\d?$/;
 
 /** `null` quando o texto não é um valor em reais que se possa ler sem adivinhar. */
 function lerValor(textoCru: string): ValorLido | null {
   const texto = textoCru.replace(MENOS, '-').trim();
+  if (texto.length > TAMANHO_MAXIMO_VALOR) return null;
   const m = FORMATO_VALOR.exec(texto);
   if (m === null) return null;
   const antes = m[1];
@@ -245,7 +252,8 @@ function lerValor(textoCru: string): ValorLido | null {
 
 // ---------- demais campos ----------
 
-function lerHora(texto: string | undefined): { ok: true; hora?: string } | { ok: false } {
+function lerHora(texto: unknown): { ok: true; hora?: string } | { ok: false } {
+  if (texto !== undefined && typeof texto !== 'string') return { ok: false };
   const t = texto?.trim() ?? '';
   if (t === '') return { ok: true };
   const m = /^(\d{1,2}):(\d{2})$/.exec(t);
@@ -256,7 +264,8 @@ function lerHora(texto: string | undefined): { ok: true; hora?: string } | { ok:
   return { ok: true, hora: `${pad(h, 2)}:${pad(min, 2)}` };
 }
 
-function lerEstado(texto: string | undefined): TransactionStatus | null {
+function lerEstado(texto: unknown): TransactionStatus | null {
+  if (texto !== undefined && typeof texto !== 'string') return null;
   const t = (texto ?? '').trim().toLowerCase();
   if (t === '') return 'posted';
   if (t === 'pendente') return 'pending';
@@ -297,6 +306,10 @@ export function parseCajuLines(
     const problema = (codigo: CodigoProblema): void => {
       problemas.push({ indice, codigo });
     };
+    // O extrator pode entregar `null` ou outro tipo: vira o problema do campo, sem lançar.
+    if (typeof linha.dataTexto !== 'string') return problema('data-nao-reconhecida');
+    if (typeof linha.valorTexto !== 'string') return problema('valor-invalido');
+    if (typeof linha.descricao !== 'string') return problema('descricao-vazia');
     const descBruta = linha.descricao.trim();
     const valorBruto = linha.valorTexto.trim();
     const dataBruta = linha.dataTexto.trim();
@@ -353,7 +366,7 @@ export function parseCajuLines(
     }
 
     const { descricao, truncada } = lerDescricao(descBruta);
-    if (descricao === '') return problema('descricao-vazia');
+    if (descricao.replace(INVISIVEIS, '').trim() === '') return problema('descricao-vazia');
 
     const status = lerEstado(linha.statusTexto);
     if (status === null) return problema('estado-desconhecido');

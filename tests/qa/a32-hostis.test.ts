@@ -45,14 +45,12 @@ describe('A32-QA: ReDoS em valorTexto (reprodução do bug)', () => {
   // sinal + espaços + "1 2" leva ~18 ms com 500 espaços, ~130 ms com 1.000, ~960 ms com 2.000,
   // ~58 s com 8.000. Cresce ao cubo do tamanho: 100 mil caracteres levariam dezenas de horas.
   // Por isso o teste usa 2.000 espaços (não 100 mil, que travaria o worker sem como interromper).
-  it.fails(
-    'BUG (alta): sinal, 2.000 espaços e "1 2" em valorTexto saem em menos de 200 ms (hoje ~960 ms e crescendo ao cubo)',
-    () => {
-      const entrada = { ...BASE, valorTexto: '-' + ' '.repeat(2000) + '1 2' };
-      const { ms } = medir(() => parseCajuLines([entrada], CTX));
-      expect(ms).toBeLessThan(200);
-    },
-  );
+  // corrigido na A32 r2
+  it('BUG (alta): sinal, 2.000 espaços e "1 2" em valorTexto saem em menos de 200 ms (hoje ~960 ms e crescendo ao cubo)', () => {
+    const entrada = { ...BASE, valorTexto: '-' + ' '.repeat(2000) + '1 2' };
+    const { ms } = medir(() => parseCajuLines([entrada], CTX));
+    expect(ms).toBeLessThan(200);
+  });
 
   it('controle: a mesma forma sem sinal no início sai rápido (o problema é a combinação sinal + espaços + palavras)', () => {
     const entrada = { ...BASE, valorTexto: '1' + ' '.repeat(2000) + '2 3' };
@@ -234,14 +232,12 @@ describe('A32-QA: Unicode e caracteres estranhos', () => {
     expect(r.problemas).toEqual([{ indice: 0, codigo: 'descricao-vazia' }]);
   });
 
-  it.fails(
-    'BUG (baixa): descrição feita só de caractere invisível (U+200B) não pode virar lançamento com descrição em branco',
-    () => {
-      const r = parseCajuLines([{ ...BASE, descricao: '​' }], CTX);
-      expect(r.problemas).toEqual([{ indice: 0, codigo: 'descricao-vazia' }]);
-      expect(r.lancamentos).toEqual([]);
-    },
-  );
+  // corrigido na A32 r2
+  it('BUG (baixa): descrição feita só de caractere invisível (U+200B) não pode virar lançamento com descrição em branco', () => {
+    const r = parseCajuLines([{ ...BASE, descricao: '​' }], CTX);
+    expect(r.problemas).toEqual([{ indice: 0, codigo: 'descricao-vazia' }]);
+    expect(r.lancamentos).toEqual([]);
+  });
 });
 
 describe('A32-QA: hora (bordas e Unicode)', () => {
