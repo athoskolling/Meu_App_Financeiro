@@ -79,7 +79,7 @@ describe('T5.6a: Tela Enviar print do Caju (/importar)', () => {
       ultimoPrintTexto: 'Último print: 20 out, cobre 13 a 19 out.',
       passos: ['Passo A', 'Passo B'],
       avisoPrivacidade: 'Aviso customizado de privacidade.',
-      hrefDestino: '/importar/revisar?estado=confere',
+      hrefDestino: '/importar/revisar?importId=confere',
       rotuloBotao: 'Selecionar imagem',
     };
 
@@ -90,7 +90,7 @@ describe('T5.6a: Tela Enviar print do Caju (/importar)', () => {
     expect(html).toContain('Passo A');
     expect(html).toContain('Passo B');
     expect(html).toContain('Aviso customizado de privacidade.');
-    expect(cta?.href).toBe('/importar/revisar?estado=confere');
+    expect(cta?.href).toBe('/importar/revisar?importId=confere');
   });
 
   it('5. não quebra com lista de passos vazia, textos vazios ou textos longos sintéticos', () => {

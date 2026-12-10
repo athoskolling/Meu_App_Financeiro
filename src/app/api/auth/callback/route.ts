@@ -4,6 +4,7 @@ import { ehDono, urlEntrar } from '../../../../infrastructure/auth/acesso';
 import { criarClienteAuth } from '../../../../infrastructure/auth/cliente';
 import { configAuth } from '../../../../infrastructure/auth/config';
 import { log } from '../../../../infrastructure/log';
+import { hrefPainel } from '../../../../contrato';
 
 const SEM_CACHE = { 'cache-control': 'no-store' };
 
@@ -41,7 +42,7 @@ export async function GET(request: NextRequest): Promise<NextResponse> {
       return encerrou ? aplicar(recusada) : recusada;
     }
     // Destino fixo (nunca um parâmetro da URL): sem redirecionamento aberto.
-    return aplicar(NextResponse.redirect(new URL('/', request.url), { status: 303 }));
+    return aplicar(NextResponse.redirect(new URL(hrefPainel(), request.url), { status: 303 }));
   } catch (e) {
     log.error('auth.callback', e, { stage: 'troca' });
     return falha();

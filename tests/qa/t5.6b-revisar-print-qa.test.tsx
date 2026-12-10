@@ -39,7 +39,7 @@ describe('QA T5.6b: PaginaRevisarPrint (searchParams inválidos e segurança)', 
     async ({ entrada }) => {
       const html = renderToStaticMarkup(
         await PaginaRevisarPrint({
-          searchParams: Promise.resolve({ estado: entrada }),
+          searchParams: Promise.resolve({ importId: entrada }),
         }),
       );
       const botaoConfirmar = extrairTags(html, 'button').find(
@@ -66,7 +66,7 @@ describe('QA T5.6b: PaginaRevisarPrint (searchParams inválidos e segurança)', 
 describe('QA T5.6b: Acessibilidade e semântica de TelaRevisarPrint', () => {
   it('renderiza seletor dos 4 estados com aria-current="page" no ativo, <figure> com role="img" e <figcaption>', async () => {
     const html = renderToStaticMarkup(
-      await PaginaRevisarPrint({ searchParams: Promise.resolve({ estado: 'aguardando' }) }),
+      await PaginaRevisarPrint({ searchParams: Promise.resolve({ importId: 'aguardando' }) }),
     );
 
     const nav = extrairTags(html, 'nav').find(
@@ -76,10 +76,10 @@ describe('QA T5.6b: Acessibilidade e semântica de TelaRevisarPrint', () => {
 
     const linksNav = extrairLinks(nav!.conteudo);
     expect(linksNav.map((l) => l.href)).toEqual([
-      '/importar/revisar?estado=aguardando',
-      '/importar/revisar?estado=erro',
-      '/importar/revisar?estado=confere',
-      '/importar/revisar?estado=confirmado',
+      '/importar/revisar?importId=aguardando',
+      '/importar/revisar?importId=erro',
+      '/importar/revisar?importId=confere',
+      '/importar/revisar?importId=confirmado',
     ]);
     expect(linksNav.map((l) => l.ariaCurrent)).toEqual(['page', null, null, null]);
 
@@ -98,7 +98,7 @@ describe('QA T5.6b: Acessibilidade e semântica de TelaRevisarPrint', () => {
 
   it('renderiza <section aria-label="Conferência de saldo">, tabela com 4 <th scope="col">, input decimal e 2 linhas duplicadas', async () => {
     const html = renderToStaticMarkup(
-      await PaginaRevisarPrint({ searchParams: Promise.resolve({ estado: 'aguardando' }) }),
+      await PaginaRevisarPrint({ searchParams: Promise.resolve({ importId: 'aguardando' }) }),
     );
 
     const secaoConferencia = extrairTags(html, 'section').find(
@@ -137,7 +137,6 @@ describe('QA T5.6b: Bordas dos componentes com ViewModel sintético', () => {
       totalNovas: 0,
       totalIgnoradas: 0,
       linhas: [],
-      barrasPrevia: [],
       confirmacao: {
         status: 'pendente',
         podeConfirmar: false,
@@ -162,8 +161,8 @@ describe('QA T5.6b: Bordas dos componentes com ViewModel sintético', () => {
 
   it('omite <nav aria-label="Estados da prévia"> quando estadosPrevia está ausente ou vazio (cenário real de produção)', () => {
     for (const estadosPrevia of [undefined, [] as const]) {
-      const vm = criarVmRevisar({ estadosPrevia });
-      const html = renderToStaticMarkup(<TelaRevisarPrint vm={vm} />);
+      const vm = criarVmRevisar({});
+      const html = renderToStaticMarkup(<TelaRevisarPrint vm={vm} estadosPrevia={estadosPrevia} />);
       const navPrevia = extrairTags(html, 'nav').find(
         (n) => obterAtributo(n.attrs, 'aria-label') === 'Estados da prévia',
       );
@@ -202,6 +201,7 @@ describe('QA T5.6b: Bordas dos componentes com ViewModel sintético', () => {
             valorFormatado: '−R$ 99,99',
             edicao: {
               chave: 'k1',
+              prefixo: '−R$',
               valorInicial: '31,5',
               rotuloCampo: 'Valor de Restaurante A em 12 out',
             },
@@ -215,6 +215,7 @@ describe('QA T5.6b: Bordas dos componentes com ViewModel sintético', () => {
             descricao: 'Padaria B',
             edicao: {
               chave: 'k2',
+              prefixo: '−R$',
               valorInicial: '14,20',
               rotuloCampo: 'Valor de Padaria B em 11 out',
             },

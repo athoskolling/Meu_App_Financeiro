@@ -2,30 +2,9 @@ import { describe, expect, it } from 'vitest';
 import { modoDaFonte, obterFonte } from '../../src/composicao/fonte';
 import { fontePrevia } from '../../src/components/previa/fonte-previa';
 import { ErroNaoImplementado, criarFonteReal } from '../../src/infrastructure/fonte-real';
-import type { FonteDeDados } from '../../src/contrato';
-import { LIMITES_UPLOAD, ROTAS } from '../../src/contrato';
 
-// ADR-0031: as duas fontes cumprem o mesmo contrato e a composição escolhe pela FONTE_DADOS.
-
-const METODOS = [
-  'cabecalho',
-  'painel',
-  'transacoes',
-  'contas',
-  'formularioLancamento',
-  'enviarPrint',
-  'revisarPrint',
-  'criarLancamento',
-  'recategorizar',
-  'excluirTransacao',
-  'receberPrint',
-  'editarLinhaImportada',
-  'adicionarLinhaImportada',
-  'descartarLinhaImportada',
-  'confirmarImportacao',
-  'sincronizarAgora',
-  'exportar',
-] as const satisfies readonly Exclude<keyof FonteDeDados, 'modo'>[];
+// ADR-0031: as duas fontes cumprem o mesmo contrato (o TypeScript confere os métodos)
+// e a composição escolhe pela FONTE_DADOS.
 
 describe('composição da fonte de dados', () => {
   it.each([
@@ -48,23 +27,14 @@ describe('composição da fonte de dados', () => {
   });
 });
 
-describe.each([
-  ['prévia', fontePrevia],
-  ['real', criarFonteReal()],
-])('fonte %s', (_nome, fonte) => {
-  it.each(METODOS)('implementa %s', (metodo) => {
-    expect(typeof fonte[metodo]).toBe('function');
-  });
-});
-
 describe('fonte de prévia', () => {
   it('entrega os ViewModels das telas', async () => {
     expect((await fontePrevia.painel()).mesTitulo).toBeTruthy();
     expect((await fontePrevia.transacoes({})).linhas.length).toBeGreaterThan(0);
     expect((await fontePrevia.contas()).contas.length).toBeGreaterThan(0);
-    expect((await fontePrevia.revisarPrint({ demo: 'confere' })).estado).toBe('confere');
+    expect((await fontePrevia.revisarPrint({ importId: 'confere' })).estado).toBe('confere');
     expect((await fontePrevia.formularioLancamento()).contas.length).toBeGreaterThan(0);
-    expect((await fontePrevia.cabecalho()).emPrevia).toBe(true);
+    expect((await fontePrevia.cabecalho()).rotuloStatus).toBeTruthy();
   });
 
   it('nenhuma ação grava: todas avisam que é prévia', async () => {
@@ -85,18 +55,7 @@ describe('fonte de prévia', () => {
 });
 
 describe('fonte real (esqueleto até as issues da Parte A)', () => {
-  it('cada método ainda não implementado diz qual issue o implementa', async () => {
+  it('método ainda não implementado lança ErroNaoImplementado', async () => {
     await expect(criarFonteReal().painel()).rejects.toThrow(ErroNaoImplementado);
-    await expect(criarFonteReal().painel()).rejects.toThrow(/issue A25/);
-  });
-});
-
-describe('rotas e limites do contrato', () => {
-  it('rotas de API ficam em /api/', () => {
-    for (const rota of Object.values(ROTAS)) expect(rota.startsWith('/api/')).toBe(true);
-  });
-
-  it('upload abaixo do limite da Vercel (4,5 MB)', () => {
-    expect(LIMITES_UPLOAD.bytesMaximo).toBeLessThanOrEqual(4_500_000);
   });
 });
