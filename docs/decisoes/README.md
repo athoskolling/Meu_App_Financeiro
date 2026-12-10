@@ -44,6 +44,7 @@ Cada decisão relevante vira um arquivo `NNNN-titulo.md` com contexto, decisão 
 | 0033 | Atualização de segurança do Next.js (`16.4.1` → `^16.5.0`) fechando 7 advisories do `pnpm audit` | `0033-atualizacao-seguranca-nextjs.md` (#132 `A1`) |
 | 0034 | Ponte Claude → Gemini por MCP | `0034-ponte-claude-gemini.md` (branch `cto/ponte-gemini`) |
 | 0035 | Como medir o extrator dos prints do Caju: caminho extrator + parser, taxa de linhas erradas, barreira de privacidade e desempate pelo OCR local | `0035-medicao-do-extrator-caju.md` (#166 `A31`) |
+| 0037 | Dependências do extrator do Caju: `@anthropic-ai/sdk` (`vision`) e `tesseract.js` (`local`), só no servidor; OpenAI fora até emenda (proposta) | `0037-dependencias-do-extrator-caju.md` (#168 `A33`) |
 
 ## Adiadas, com prazo
 
