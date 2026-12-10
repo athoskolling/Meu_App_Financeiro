@@ -14,12 +14,16 @@ import {
   type LancamentoGravado,
   type RepositorioLancamentos,
 } from '../application/lancamento-manual';
+import { exportarDados, type RepositorioExportacao } from '../application/exportar';
+import { criarRepositorioExportacao } from './database/exportacao';
 import { banco } from './database/client';
 import { criarRepositorioLancamentos } from './database/repositorio-lancamentos';
 import { env } from './env';
 import { log } from './log';
 import type { Hash } from '../domain/transactions';
 import { formatBRL } from '../domain/money';
+import type { RepositorioTransacoes } from '../application/transacoes';
+import { criarMetodosTransacoes } from './fonte-transacoes';
 
 export class ErroNaoImplementado extends Error {
   constructor(metodo: string, issue: string) {
@@ -34,8 +38,10 @@ const falta = (metodo: string, issue: string) => () =>
 /** Dependências substituíveis em teste; em produção vêm do banco e do node:crypto. */
 export interface DependenciasFonteReal {
   repositorio?: () => RepositorioLancamentos;
+  repositorioTransacoes?: () => RepositorioTransacoes;
   hash?: Hash;
   agora?: () => Date;
+  exportacao?: () => RepositorioExportacao;
 }
 
 export const sha256: Hash = (entrada) => createHash('sha256').update(entrada, 'utf8').digest('hex');
@@ -85,11 +91,18 @@ export function criarFonteReal(deps: DependenciasFonteReal = {}): FonteDeDados {
     return cache;
   };
 
+  const transacoes = criarMetodosTransacoes({
+    ...(deps.repositorioTransacoes !== undefined
+      ? { repositorioTransacoes: deps.repositorioTransacoes }
+      : {}),
+    hoje: () => hojeSaoPaulo(agora()),
+  });
+
   return {
     modo: 'real',
     cabecalho: falta('cabecalho', 'A23'),
     painel: falta('painel', 'A25'),
-    transacoes: falta('transacoes', 'A26'),
+    transacoes: transacoes.transacoes,
     contas: falta('contas', 'A27'),
     formularioLancamento: async (): Promise<FormularioLancamentoVM> => {
       const repo = repositorio();
@@ -125,15 +138,26 @@ export function criarFonteReal(deps: DependenciasFonteReal = {}): FonteDeDados {
       if (!r.ok) return { ok: false, mensagem: r.mensagem, campos: r.campos };
       return { ok: true, mensagem: r.mensagem, redirecionarPara: '/transacoes' };
     },
-    recategorizar: falta('recategorizar', 'A26'),
-    excluirTransacao: falta('excluirTransacao', 'A26'),
+    recategorizar: transacoes.recategorizar,
+    excluirTransacao: transacoes.excluirTransacao,
     receberPrint: falta('receberPrint', 'A35'),
     editarLinhaImportada: falta('editarLinhaImportada', 'A35'),
     adicionarLinhaImportada: falta('adicionarLinhaImportada', 'A35'),
     descartarLinhaImportada: falta('descartarLinhaImportada', 'A35'),
     confirmarImportacao: falta('confirmarImportacao', 'A35'),
     sincronizarAgora: falta('sincronizarAgora', 'A23'),
-    exportar: falta('exportar', 'A28'),
+    exportar: (formato) =>
+      exportarDados(
+        {
+          repositorio:
+            deps.exportacao?.() ?? criarRepositorioExportacao(banco(), env().OWNER_EMAIL),
+          agora,
+        },
+        formato,
+      ).catch((e: unknown) => {
+        log.error('exportar_falhou', e);
+        throw new Error('Não foi possível gerar a exportação agora. Tente de novo em instantes.');
+      }),
   };
 }
 

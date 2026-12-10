@@ -1,5 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { renderToStaticMarkup } from 'react-dom/server';
+import { ROTAS } from '../../src/contrato';
+import { Cabecalho } from '../../src/components/Cabecalho';
 import { Navegacao, NavegacaoMobile } from '../../src/components/Navegacao';
 import { extrairLinks, extrairTags, obterAtributo } from './html';
 
@@ -39,6 +41,34 @@ describe('Navegacao', () => {
       expect(links.map((l) => l.ariaCurrent)).toEqual(esperado);
     },
   );
+});
+
+describe('Botão Sair', () => {
+  it('a navegação do celular tem formulário POST para ROTAS.sair', () => {
+    const html = renderToStaticMarkup(<NavegacaoMobile atual="/" />);
+    const form = extrairTags(html, 'form')[0];
+    const botao = extrairTags(html, 'button')[0];
+
+    expect(form).toBeDefined();
+    expect(obterAtributo(form!.attrs, 'method')?.toLowerCase()).toBe('post');
+    expect(obterAtributo(form!.attrs, 'action')).toBe(ROTAS.sair);
+    expect(obterAtributo(botao!.attrs, 'type')).toBe('submit');
+    expect(botao!.conteudo.trim()).toBe('Sair');
+  });
+
+  it('o cabeçalho tem formulário POST para ROTAS.sair', () => {
+    const html = renderToStaticMarkup(<Cabecalho />);
+    const form = extrairTags(html, 'form')[0];
+
+    expect(form).toBeDefined();
+    expect(obterAtributo(form!.attrs, 'method')?.toLowerCase()).toBe('post');
+    expect(obterAtributo(form!.attrs, 'action')).toBe(ROTAS.sair);
+    expect(html).toContain('Sair');
+  });
+
+  it('a navegação do desktop não duplica o botão', () => {
+    expect(extrairTags(renderToStaticMarkup(<Navegacao atual="/" />), 'form')).toHaveLength(0);
+  });
 });
 
 describe('NavegacaoMobile', () => {
