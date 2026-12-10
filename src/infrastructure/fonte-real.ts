@@ -14,6 +14,8 @@ import {
   type LancamentoGravado,
   type RepositorioLancamentos,
 } from '../application/lancamento-manual';
+import { exportarDados, type RepositorioExportacao } from '../application/exportar';
+import { criarRepositorioExportacao } from './database/exportacao';
 import { banco } from './database/client';
 import { criarRepositorioLancamentos } from './database/repositorio-lancamentos';
 import { env } from './env';
@@ -39,6 +41,7 @@ export interface DependenciasFonteReal {
   repositorioTransacoes?: () => RepositorioTransacoes;
   hash?: Hash;
   agora?: () => Date;
+  exportacao?: () => RepositorioExportacao;
 }
 
 export const sha256: Hash = (entrada) => createHash('sha256').update(entrada, 'utf8').digest('hex');
@@ -143,7 +146,18 @@ export function criarFonteReal(deps: DependenciasFonteReal = {}): FonteDeDados {
     descartarLinhaImportada: falta('descartarLinhaImportada', 'A35'),
     confirmarImportacao: falta('confirmarImportacao', 'A35'),
     sincronizarAgora: falta('sincronizarAgora', 'A23'),
-    exportar: falta('exportar', 'A28'),
+    exportar: (formato) =>
+      exportarDados(
+        {
+          repositorio:
+            deps.exportacao?.() ?? criarRepositorioExportacao(banco(), env().OWNER_EMAIL),
+          agora,
+        },
+        formato,
+      ).catch((e: unknown) => {
+        log.error('exportar_falhou', e);
+        throw new Error('Não foi possível gerar a exportação agora. Tente de novo em instantes.');
+      }),
   };
 }
 
