@@ -1,13 +1,15 @@
 /**
  * Casos extras do parser de linhas do Caju (issue #166 `A31`), escritos pelo QA sobre
- * `tests/domain/caju/parser.test.ts`. Mesma forma: entrada → esperado, em `it.todo`.
+ * `tests/domain/caju/parser.test.ts`. Mesma forma: entrada → esperado.
  * Spec 5.2, 5.4 e 9.3; método de medição na ADR-0035.
  *
  * Tudo aqui é sintético. Nada depende do relógio do sistema: a captura é sempre passada.
  * Os antigos "(a decidir)" foram decididos pelo dono em 04/12/2026; as regras valem como estão no
  * topo de tests/domain/caju/parser.test.ts.
  */
-import { describe, it } from 'vitest';
+import { describe, expect, it } from 'vitest';
+import { parseCajuLines, type ResultadoCaju } from '../../src/domain/caju';
+import type { Cents } from '../../src/domain/money';
 
 type Cor = 'vermelho' | 'verde' | 'neutro';
 
@@ -262,38 +264,67 @@ const CASOS_INTERFACE_QA: readonly Caso[] = [
   ),
 ];
 
+function saidaEsperada(e: Esperado): ResultadoCaju {
+  const saida: ResultadoCaju = { lancamentos: [], problemas: [] };
+  if (e.tipo === 'lancamento') {
+    saida.lancamentos.push({ ...e.linha, amount: e.linha.amount as Cents });
+  }
+  if (e.tipo === 'problema') saida.problemas.push({ indice: 0, codigo: e.codigo });
+  if (e.tipo === 'saldo') saida.saldoInformado = e.saldoInformado as Cents;
+  return saida;
+}
+
+function conferirCaso(c: Caso): void {
+  expect(parseCajuLines([c.entrada], { capturadoEm: c.capturadoEm })).toEqual(
+    saidaEsperada(c.esperado),
+  );
+}
+
 describe('parser de linhas do Caju (A31-QA): datas, fronteiras e formatos', () => {
-  for (const c of CASOS_DATAS_QA) it.todo(c.nome);
+  for (const c of CASOS_DATAS_QA) it(c.nome, () => conferirCaso(c));
 });
 
 describe('parser de linhas do Caju (A31-QA): valor, sinal e limites', () => {
-  for (const c of CASOS_VALOR_QA) it.todo(c.nome);
+  for (const c of CASOS_VALOR_QA) it(c.nome, () => conferirCaso(c));
 });
 
 describe('parser de linhas do Caju (A31-QA): descrição', () => {
-  for (const c of CASOS_DESCRICAO_QA) it.todo(c.nome);
+  for (const c of CASOS_DESCRICAO_QA) it(c.nome, () => conferirCaso(c));
 });
 
 describe('parser de linhas do Caju (A31-QA): estado e confiança', () => {
-  for (const c of CASOS_ESTADO_QA) it.todo(c.nome);
+  for (const c of CASOS_ESTADO_QA) it(c.nome, () => conferirCaso(c));
 });
 
 describe('parser de linhas do Caju (A31-QA): elementos de interface', () => {
-  for (const c of CASOS_INTERFACE_QA) it.todo(c.nome);
+  for (const c of CASOS_INTERFACE_QA) it(c.nome, () => conferirCaso(c));
 });
 
 describe('parser de linhas do Caju (A31-QA): o print inteiro', () => {
-  it.todo('lista vazia devolve zero lançamentos, zero problemas e nenhum saldo');
-  it.todo(
-    'duas linhas iguais (mesma data, descrição e valor) saem as duas: o parser não deduplica (spec 5.4)',
-  );
-  it.todo(
-    'linha com a data do cabeçalho do dia ("Ontem" em cima, dataTexto vazio embaixo) herda a data do cabeçalho (decidido pelo cto na rodada 1: ver o topo de tests/domain/caju/parser.test.ts)',
-  );
-  it.todo(
-    'capturadoEm com formato certo mas data que não existe ("2026-02-30") lança: não é data civil válida, então é entrada fora do tipo',
-  );
-  it.todo(
-    'problema de uma linha leva o índice dela mesmo quando a linha anterior foi ignorada (cabeçalho), sem deslocar o índice',
-  );
+  const ctx = { capturadoEm: CAPTURA };
+  const cab: LinhaCandidata = { ...BASE, dataTexto: 'Ontem', descricao: '', valorTexto: '' };
+  const filha: LinhaCandidata = { ...BASE, dataTexto: '' };
+
+  it('lista vazia devolve zero lançamentos, zero problemas e nenhum saldo', () => {
+    const r = parseCajuLines([], ctx);
+    expect(r.lancamentos).toEqual([]);
+    expect(r.problemas).toEqual([]);
+    expect(r.saldoInformado).toBeUndefined();
+  });
+  it('duas linhas iguais (mesma data, descrição e valor) saem as duas: o parser não deduplica (spec 5.4)', () => {
+    const r = parseCajuLines([BASE, { ...BASE }], ctx);
+    expect(r.lancamentos).toHaveLength(2);
+    expect(r.lancamentos[0]).toEqual(r.lancamentos[1]);
+  });
+  it('linha com a data do cabeçalho do dia ("Ontem" em cima, dataTexto vazio embaixo) herda a data do cabeçalho (decidido pelo cto na rodada 1: ver o topo de tests/domain/caju/parser.test.ts)', () => {
+    const r = parseCajuLines([cab, filha], ctx);
+    expect(r.lancamentos.map((l) => l.date)).toEqual(['2026-12-03']);
+  });
+  it('capturadoEm com formato certo mas data que não existe ("2026-02-30") lança: não é data civil válida, então é entrada fora do tipo', () => {
+    expect(() => parseCajuLines([BASE], { capturadoEm: '2026-02-30' })).toThrow();
+  });
+  it('problema de uma linha leva o índice dela mesmo quando a linha anterior foi ignorada (cabeçalho), sem deslocar o índice', () => {
+    const r = parseCajuLines([cab, { ...filha, valorTexto: 'R$ 45,90' }], ctx);
+    expect(r.problemas).toEqual([{ indice: 1, codigo: 'sinal-indefinido' }]);
+  });
 });
