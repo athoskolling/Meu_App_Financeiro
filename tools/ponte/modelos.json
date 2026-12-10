@@ -1,1 +1,292 @@
-{ "modelos": [] }
+{
+  "modelos": [
+    {
+      "id": "neon-low",
+      "executor": "agy",
+      "modelo": "gemini-4-neon-low",
+      "papel": "trabalho"
+    },
+    {
+      "id": "rev-neon-low",
+      "executor": "agy",
+      "modelo": "gemini-4-neon-low",
+      "papel": "revisao"
+    },
+    {
+      "id": "neon-medium",
+      "executor": "agy",
+      "modelo": "gemini-4-neon-medium",
+      "papel": "trabalho"
+    },
+    {
+      "id": "rev-neon-medium",
+      "executor": "agy",
+      "modelo": "gemini-4-neon-medium",
+      "papel": "revisao"
+    },
+    {
+      "id": "neon-high",
+      "executor": "agy",
+      "modelo": "gemini-4-neon-high",
+      "papel": "trabalho"
+    },
+    {
+      "id": "rev-neon-high",
+      "executor": "agy",
+      "modelo": "gemini-4-neon-high",
+      "papel": "revisao"
+    },
+    {
+      "id": "neon-xhigh",
+      "executor": "agy",
+      "modelo": "gemini-4-neon-xhigh",
+      "papel": "trabalho"
+    },
+    {
+      "id": "rev-neon-xhigh",
+      "executor": "agy",
+      "modelo": "gemini-4-neon-xhigh",
+      "papel": "revisao"
+    },
+    {
+      "id": "hydrogen-low",
+      "executor": "agy",
+      "modelo": "gemini-4-hydrogen-low",
+      "papel": "trabalho"
+    },
+    {
+      "id": "rev-hydrogen-low",
+      "executor": "agy",
+      "modelo": "gemini-4-hydrogen-low",
+      "papel": "revisao"
+    },
+    {
+      "id": "hydrogen-medium",
+      "executor": "agy",
+      "modelo": "gemini-4-hydrogen-medium",
+      "papel": "trabalho"
+    },
+    {
+      "id": "rev-hydrogen-medium",
+      "executor": "agy",
+      "modelo": "gemini-4-hydrogen-medium",
+      "papel": "revisao"
+    },
+    {
+      "id": "hydrogen-high",
+      "executor": "agy",
+      "modelo": "gemini-4-hydrogen-high",
+      "papel": "trabalho"
+    },
+    {
+      "id": "rev-hydrogen-high",
+      "executor": "agy",
+      "modelo": "gemini-4-hydrogen-high",
+      "papel": "revisao"
+    },
+    {
+      "id": "hydrogen-xhigh",
+      "executor": "agy",
+      "modelo": "gemini-4-hydrogen-xhigh",
+      "papel": "trabalho"
+    },
+    {
+      "id": "rev-hydrogen-xhigh",
+      "executor": "agy",
+      "modelo": "gemini-4-hydrogen-xhigh",
+      "papel": "revisao"
+    },
+    {
+      "id": "carbon-medium",
+      "executor": "agy",
+      "modelo": "gemini-4-carbon-medium",
+      "papel": "trabalho"
+    },
+    {
+      "id": "rev-carbon-medium",
+      "executor": "agy",
+      "modelo": "gemini-4-carbon-medium",
+      "papel": "revisao"
+    },
+    {
+      "id": "carbon-high",
+      "executor": "agy",
+      "modelo": "gemini-4-carbon-high",
+      "papel": "trabalho"
+    },
+    {
+      "id": "rev-carbon-high",
+      "executor": "agy",
+      "modelo": "gemini-4-carbon-high",
+      "papel": "revisao"
+    },
+    {
+      "id": "nv-kimi-k3_1-pro",
+      "executor": "opencode",
+      "modelo": "nvidia/moonshotai/kimi-k3.1-pro",
+      "papel": "trabalho"
+    },
+    {
+      "id": "rev-nv-kimi-k3_1-pro",
+      "executor": "opencode",
+      "modelo": "nvidia/moonshotai/kimi-k3.1-pro",
+      "papel": "revisao"
+    },
+    {
+      "id": "nv-glm-5_3-flash",
+      "executor": "opencode",
+      "modelo": "nvidia/z-ai/glm-5.3-flash",
+      "papel": "trabalho"
+    },
+    {
+      "id": "rev-nv-glm-5_3-flash",
+      "executor": "opencode",
+      "modelo": "nvidia/z-ai/glm-5.3-flash",
+      "papel": "revisao"
+    },
+    {
+      "id": "nv-minimax-m3_1-flash",
+      "executor": "opencode",
+      "modelo": "nvidia/minimaxai/minimax-m3.1-flash",
+      "papel": "trabalho"
+    },
+    {
+      "id": "rev-nv-minimax-m3_1-flash",
+      "executor": "opencode",
+      "modelo": "nvidia/minimaxai/minimax-m3.1-flash",
+      "papel": "revisao"
+    },
+    {
+      "id": "nv-inkling-2-small",
+      "executor": "opencode",
+      "modelo": "nvidia/thinkingmachines/inkling-2-small",
+      "papel": "trabalho"
+    },
+    {
+      "id": "rev-nv-inkling-2-small",
+      "executor": "opencode",
+      "modelo": "nvidia/thinkingmachines/inkling-2-small",
+      "papel": "revisao"
+    },
+    {
+      "id": "nv-nemotron-3-ultra",
+      "executor": "opencode",
+      "modelo": "nvidia/nvidia/nemotron-3-ultra-550b-a55b",
+      "papel": "trabalho"
+    },
+    {
+      "id": "rev-nv-nemotron-3-ultra",
+      "executor": "opencode",
+      "modelo": "nvidia/nvidia/nemotron-3-ultra-550b-a55b",
+      "papel": "revisao"
+    },
+    {
+      "id": "nv-nemotron-3_5-super-vl",
+      "executor": "opencode",
+      "modelo": "nvidia/nvidia/nemotron-3.5-super-vl-120b-a12b",
+      "papel": "trabalho"
+    },
+    {
+      "id": "rev-nv-nemotron-3_5-super-vl",
+      "executor": "opencode",
+      "modelo": "nvidia/nvidia/nemotron-3.5-super-vl-120b-a12b",
+      "papel": "revisao"
+    },
+    {
+      "id": "nv-nemotron-3_5-lightning",
+      "executor": "opencode",
+      "modelo": "nvidia/nvidia/nemotron-3.5-lightning-30b-a3b",
+      "papel": "trabalho"
+    },
+    {
+      "id": "rev-nv-nemotron-3_5-lightning",
+      "executor": "opencode",
+      "modelo": "nvidia/nvidia/nemotron-3.5-lightning-30b-a3b",
+      "papel": "revisao"
+    },
+    {
+      "id": "or-gemma-4-31b",
+      "executor": "opencode",
+      "modelo": "openrouter/google/gemma-4-31b-it:free",
+      "papel": "trabalho"
+    },
+    {
+      "id": "rev-or-gemma-4-31b",
+      "executor": "opencode",
+      "modelo": "openrouter/google/gemma-4-31b-it:free",
+      "papel": "revisao"
+    },
+    {
+      "id": "or-gemma-4-26b",
+      "executor": "opencode",
+      "modelo": "openrouter/google/gemma-4-26b-a4b-it:free",
+      "papel": "trabalho"
+    },
+    {
+      "id": "rev-or-gemma-4-26b",
+      "executor": "opencode",
+      "modelo": "openrouter/google/gemma-4-26b-a4b-it:free",
+      "papel": "revisao"
+    },
+    {
+      "id": "or-nemotron-3-ultra",
+      "executor": "opencode",
+      "modelo": "openrouter/nvidia/nemotron-3-ultra-550b-a55b:free",
+      "papel": "trabalho"
+    },
+    {
+      "id": "rev-or-nemotron-3-ultra",
+      "executor": "opencode",
+      "modelo": "openrouter/nvidia/nemotron-3-ultra-550b-a55b:free",
+      "papel": "revisao"
+    },
+    {
+      "id": "or-nemotron-3_5-super-vl",
+      "executor": "opencode",
+      "modelo": "openrouter/nvidia/nemotron-3.5-super-vl:free",
+      "papel": "trabalho"
+    },
+    {
+      "id": "rev-or-nemotron-3_5-super-vl",
+      "executor": "opencode",
+      "modelo": "openrouter/nvidia/nemotron-3.5-super-vl:free",
+      "papel": "revisao"
+    },
+    {
+      "id": "or-nemotron-3_5-lightning",
+      "executor": "opencode",
+      "modelo": "openrouter/nvidia/nemotron-3.5-lightning:free",
+      "papel": "trabalho"
+    },
+    {
+      "id": "rev-or-nemotron-3_5-lightning",
+      "executor": "opencode",
+      "modelo": "openrouter/nvidia/nemotron-3.5-lightning:free",
+      "papel": "revisao"
+    },
+    {
+      "id": "oc-deepseek-v4_1-flash",
+      "executor": "opencode",
+      "modelo": "opencode/deepseek-v4.1-flash-free",
+      "papel": "trabalho"
+    },
+    {
+      "id": "rev-oc-deepseek-v4_1-flash",
+      "executor": "opencode",
+      "modelo": "opencode/deepseek-v4.1-flash-free",
+      "papel": "revisao"
+    },
+    {
+      "id": "oc-mimo-v2_6-flash",
+      "executor": "opencode",
+      "modelo": "opencode/mimo-v2.6-flash-free",
+      "papel": "trabalho"
+    },
+    {
+      "id": "rev-oc-mimo-v2_6-flash",
+      "executor": "opencode",
+      "modelo": "opencode/mimo-v2.6-flash-free",
+      "papel": "revisao"
+    }
+  ]
+}
