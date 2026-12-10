@@ -2,7 +2,6 @@
 // Dados sempre sintéticos. Sem Date, sem Math.random: fuzz/embaralhamento usam PRNG determinístico.
 // Caracteres Unicode invisíveis escritos exclusivamente via escape (\uXXXX / String.fromCharCode).
 import { describe, expect, it } from 'vitest';
-import type { Cents } from '../../src/domain/money';
 import {
   assignIdentities,
   baseKey,
@@ -15,37 +14,13 @@ import {
   type TransactionStatus,
   type TransactionType,
 } from '../../src/domain/transactions';
-
-const asCents = (n: number): Cents => n as Cents;
-const h: Hash = (s) => `h(${s})`;
-
-const BASE: NormalizedTransaction = {
-  source: 'manual',
-  accountRef: 'conta-1',
-  date: '2026-10-06',
-  description: 'Padaria Exemplo',
-  amount: asCents(-830),
-  currency: 'BRL',
-  type: 'expense',
-  status: 'posted',
-};
-
-function makeTx(
-  over: Partial<NormalizedTransaction> | Record<string, unknown> = {},
-): NormalizedTransaction {
-  return { ...BASE, ...over };
-}
-
-/** PRNG determinístico (xorshift32) para embaralhamentos e fuzz sem Math.random. */
-function makeRng(seed: number): () => number {
-  let s = seed | 0 || 1;
-  return () => {
-    s ^= s << 13;
-    s ^= s >>> 17;
-    s ^= s << 5;
-    return (s >>> 0) / 0x1_0000_0000;
-  };
-}
+import {
+  TRANSACAO_BASE as BASE,
+  asCents,
+  hashFalso as h,
+  transacaoCom as makeTx,
+  xorshift32 as makeRng,
+} from '../fixtures/helpers';
 
 function shuffle<T>(items: readonly T[], rng: () => number): T[] {
   const arr = [...items];
@@ -479,5 +454,42 @@ describe('QA T1.3: bordas de normalizeText e baseKeyInput', () => {
         expect(baseKeyInput(varied)).toBe(baseCanonical);
       }
     }
+  });
+});
+
+describe('entradas inválidas e Unicode: casos exatos (antes no domínio)', () => {
+  it('identityKey rejeita ocorrência 0, -1, 1.5, NaN, Infinity e 2 ** 53', () => {
+    for (const n of [0, -1, 1.5, NaN, Infinity, 2 ** 53]) {
+      expect(() => identityKey('k', n, h)).toThrow(Error);
+    }
+  });
+
+  it.each(['complete', 'incremental'] as const)(
+    'existingCounts inválido com a chave presente no lote lança Error (%s)',
+    (mode) => {
+      const tx = makeTx();
+      const bk = baseKey(tx, h);
+      for (const v of [-1, 1.5, NaN, Infinity, 2 ** 60, '2', null]) {
+        expect(() => assignIdentities([tx], new Map([[bk, v as number]]), mode, h)).toThrow(Error);
+      }
+    },
+  );
+
+  it('lote incremental que ultrapassa Number.MAX_SAFE_INTEGER lança Error', () => {
+    const tx = makeTx();
+    const counts = new Map([[baseKey(tx, h), Number.MAX_SAFE_INTEGER - 1]]);
+    expect(() => assignIdentities([tx, tx], counts, 'incremental', h)).toThrow(Error);
+  });
+
+  it.each([undefined, '', 'COMPLETE'])('mode %j inválido lança Error', (mode) => {
+    expect(() => assignIdentities([makeTx()], new Map(), mode as never, h)).toThrow(Error);
+  });
+
+  it('normalizeText: NEL, tab, quebras, U+202F, U+3000 viram espaço; U+200B permanece', () => {
+    expect(normalizeText('a' + String.fromCharCode(0x85) + 'b')).toBe('a b');
+    for (const input of ['a\tb', 'a\nb', 'a\r\nb', 'a\u202fb', 'a\u3000b']) {
+      expect(normalizeText(input)).toBe('a b');
+    }
+    expect(normalizeText('a\u200bb')).toBe('a\u200bb');
   });
 });
