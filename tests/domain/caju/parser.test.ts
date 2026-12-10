@@ -74,6 +74,9 @@
  * tipos do módulo real em vez dos daqui, e `amount` e `saldoInformado` passam a ser `Cents`.
  */
 import { describe, expect, it } from 'vitest';
+import { linhaParaTransacao, parseCajuLines, type ResultadoCaju } from '../../../src/domain/caju';
+import type { Cents } from '../../../src/domain/money';
+import { validateTransaction } from '../../../src/domain/transactions';
 
 type Cor = 'vermelho' | 'verde' | 'neutro';
 
@@ -582,52 +585,134 @@ const CASOS_PRINT: readonly CasoPrint[] = [
   },
 ];
 
+/** Monta a saída esperada de um print: um `Esperado` por linha de entrada, no mesmo índice. */
+function saidaEsperada(esperados: readonly Esperado[]): ResultadoCaju {
+  const saida: ResultadoCaju = { lancamentos: [], problemas: [] };
+  esperados.forEach((e, indice) => {
+    if (e.tipo === 'lancamento') {
+      saida.lancamentos.push({ ...e.linha, amount: e.linha.amount as Cents });
+    }
+    if (e.tipo === 'problema') saida.problemas.push({ indice, codigo: e.codigo });
+    if (e.tipo === 'saldo') saida.saldoInformado = e.saldoInformado as Cents;
+  });
+  return saida;
+}
+
+function conferirCaso(c: Caso): void {
+  const saida = parseCajuLines([c.entrada], { capturadoEm: c.capturadoEm });
+  expect(saida).toEqual(saidaEsperada([c.esperado]));
+  for (const l of saida.lancamentos) {
+    expect(validateTransaction(linhaParaTransacao(l, 'caju-teste')).ok).toBe(true);
+  }
+}
+
+function conferirPrint(c: CasoPrint): void {
+  const saida = parseCajuLines(c.entradas, { capturadoEm: c.capturadoEm });
+  expect(saida).toEqual(saidaEsperada(c.esperados));
+  for (const l of saida.lancamentos) {
+    expect(validateTransaction(linhaParaTransacao(l, 'caju-teste')).ok).toBe(true);
+  }
+}
+
+const CTX = { capturadoEm: CAPTURA };
+const linha = (campos: Partial<LinhaCandidata> = {}): LinhaCandidata => ({ ...BASE, ...campos });
+const saldo = (valorTexto: string): LinhaCandidata =>
+  linha({ dataTexto: '', descricao: 'Saldo disponível', valorTexto });
+
 describe('parser de linhas do Caju (A32): datas relativas e ano inferido', () => {
-  for (const c of CASOS_DATAS) it.todo(c.nome);
+  for (const c of CASOS_DATAS) it(c.nome, () => conferirCaso(c));
 });
 
 describe('parser de linhas do Caju (A32): valor e sinal pelo prefixo ou pela cor', () => {
-  for (const c of CASOS_VALOR_E_SINAL) it.todo(c.nome);
+  for (const c of CASOS_VALOR_E_SINAL) it(c.nome, () => conferirCaso(c));
 });
 
 describe('parser de linhas do Caju (A32): descrição e truncamento', () => {
-  for (const c of CASOS_DESCRICAO) it.todo(c.nome);
+  for (const c of CASOS_DESCRICAO) it(c.nome, () => conferirCaso(c));
 });
 
 describe('parser de linhas do Caju (A32): pendente, efetivado e confiança', () => {
-  for (const c of CASOS_ESTADO) it.todo(c.nome);
+  for (const c of CASOS_ESTADO) it(c.nome, () => conferirCaso(c));
 });
 
 describe('parser de linhas do Caju (A32): elementos de interface', () => {
-  for (const c of CASOS_INTERFACE) it.todo(c.nome);
+  for (const c of CASOS_INTERFACE) it(c.nome, () => conferirCaso(c));
 });
 
 describe('parser de linhas do Caju (A32): um problema por linha, na ordem fixa', () => {
-  for (const c of CASOS_PRECEDENCIA) it.todo(c.nome);
+  for (const c of CASOS_PRECEDENCIA) it(c.nome, () => conferirCaso(c));
 });
 
 describe('parser de linhas do Caju (A32): herança do cabeçalho do dia', () => {
-  for (const c of CASOS_PRINT) it.todo(c.nome);
+  for (const c of CASOS_PRINT) it(c.nome, () => conferirPrint(c));
 });
 
 describe('parser de linhas do Caju (A32): esperam os prints reais da A30', () => {
-  it.todo('ano com dois dígitos ("02/12/26") vale 2026-12-02');
-  it.todo('meses por extenso abreviados e completos ("fev", "mar", "março")');
-  it.todo('mês por extenso em maiúsculas ("02 DEZ") vale o mesmo que "02 dez"');
-  it.todo('reticências com espaço antes ("CENT …") saem com o espaço: "CENT", truncada');
+  it('ano com dois dígitos ("02/12/26") vale 2026-12-02', () => {
+    conferirCaso(caso('x', { dataTexto: '02/12/26' }, gasto({ date: '2026-12-02' })));
+  });
+  it('meses por extenso abreviados e completos ("fev", "mar", "março")', () => {
+    conferirCaso(caso('x', { dataTexto: '10 fev' }, gasto({ date: '2026-02-10' }), '2026-02-20'));
+    conferirCaso(caso('x', { dataTexto: '10 mar' }, gasto({ date: '2026-03-10' }), '2026-03-20'));
+    conferirCaso(caso('x', { dataTexto: '10 março' }, gasto({ date: '2026-03-10' }), '2026-03-20'));
+  });
+  it('mês por extenso em maiúsculas ("02 DEZ") vale o mesmo que "02 dez"', () => {
+    conferirCaso(caso('x', { dataTexto: '02 DEZ' }, gasto({ date: '2026-12-02' })));
+  });
+  it('reticências com espaço antes ("CENT …") saem com o espaço: "CENT", truncada', () => {
+    conferirCaso(
+      caso(
+        'x',
+        { descricao: 'MERCADO CENT …' },
+        gasto({ description: 'MERCADO CENT', descriptionTruncated: true }),
+      ),
+    );
+  });
 });
 
 describe('parser de linhas do Caju (A32): bordas que ficam para a A32 (revisor, rodada 2)', () => {
-  it.todo('hora "9:5" (minuto com uma casa) é hora-invalida');
-  it.todo('hora "24:00" e "23:60" são hora-invalida; "00:00" e "23:59" valem');
-  it.todo('hora com segundos ("14:05:30") é hora-invalida; hora vazia conta como ausente');
-  it.todo(
-    'cabeçalho com data reconhecida mas rejeitada ("31/11", fora da janela, "Amanhã") zera a herança, e o problema dele aparece na revisão',
-  );
-  it.todo('"Efetivada" (feminino) vira posted');
-  it.todo(
-    'data com ano explícito no mesmo ano e depois da captura ("20/12/2026") é data-depois-da-captura',
-  );
+  it('hora "9:5" (minuto com uma casa) é hora-invalida', () => {
+    conferirCaso(caso('x', { horaTexto: '9:5' }, problema('hora-invalida')));
+  });
+  it('hora "24:00" e "23:60" são hora-invalida; "00:00" e "23:59" valem', () => {
+    conferirCaso(caso('x', { horaTexto: '24:00' }, problema('hora-invalida')));
+    conferirCaso(caso('x', { horaTexto: '23:60' }, problema('hora-invalida')));
+    conferirCaso(caso('x', { horaTexto: '00:00' }, gasto({ time: '00:00' })));
+    conferirCaso(caso('x', { horaTexto: '23:59' }, gasto({ time: '23:59' })));
+  });
+  it('hora com segundos ("14:05:30") é hora-invalida; hora vazia conta como ausente', () => {
+    conferirCaso(caso('x', { horaTexto: '14:05:30' }, problema('hora-invalida')));
+    conferirCaso(caso('x', { horaTexto: '' }, gasto({})));
+    conferirCaso(caso('x', { horaTexto: '  ' }, gasto({})));
+  });
+  it('cabeçalho com data reconhecida mas rejeitada ("31/11", fora da janela, "Amanhã") zera a herança, e o problema dele aparece na revisão', () => {
+    const corpo = { descricao: '', valorTexto: '' };
+    const filha = linha({ dataTexto: '', descricao: 'PADARIA EXEMPLO', valorTexto: '-R$ 12,80' });
+    for (const [rejeitada, codigo] of [
+      ['31/11', 'data-invalida'],
+      ['20/12', 'data-fora-da-janela'],
+      ['Amanhã', 'data-depois-da-captura'],
+    ] as const) {
+      const entradas = [
+        linha({ dataTexto: 'Ontem', ...corpo }),
+        linha({ dataTexto: rejeitada, ...corpo }),
+        filha,
+      ];
+      expect(parseCajuLines(entradas, CTX)).toEqual({
+        lancamentos: [],
+        problemas: [
+          { indice: 1, codigo },
+          { indice: 2, codigo: 'data-nao-reconhecida' },
+        ],
+      });
+    }
+  });
+  it('"Efetivada" (feminino) vira posted', () => {
+    conferirCaso(caso('x', { statusTexto: 'Efetivada' }, gasto({ status: 'posted' })));
+  });
+  it('data com ano explícito no mesmo ano e depois da captura ("20/12/2026") é data-depois-da-captura', () => {
+    conferirCaso(caso('x', { dataTexto: '20/12/2026' }, problema('data-depois-da-captura')));
+  });
 });
 
 /** Sanidade das tabelas: pega erro de digitação nos esperados antes de a A32 existir. */
@@ -681,12 +766,46 @@ describe('casos do parser do Caju: as tabelas são coerentes', () => {
 });
 
 describe('parser de linhas do Caju (A32): o print inteiro', () => {
-  it.todo('mantém a ordem das linhas de entrada na saída (spec 5.4, regra 1)');
-  it.todo('o mesmo saldo repetido no print vale uma vez só');
-  it.todo('dois saldos diferentes no mesmo print viram saldo-conflitante');
-  it.todo('uma linha com problema não derruba as outras: cada problema leva o índice da linha');
-  it.todo('mesma entrada dá sempre a mesma saída (função pura, sem relógio do sistema)');
-  it.todo(
-    'lança só por entrada fora do tipo (capturadoEm que não é uma data civil YYYY-MM-DD válida), nunca por regra',
-  );
+  it('mantém a ordem das linhas de entrada na saída (spec 5.4, regra 1)', () => {
+    const entradas = [
+      linha({ descricao: 'C', valorTexto: '-R$ 3,00' }),
+      linha({ descricao: 'A', valorTexto: '-R$ 1,00' }),
+      linha({ descricao: 'B', valorTexto: '-R$ 2,00' }),
+    ];
+    const saida = parseCajuLines(entradas, CTX);
+    expect(saida.lancamentos.map((l) => l.description)).toEqual(['C', 'A', 'B']);
+  });
+  it('o mesmo saldo repetido no print vale uma vez só', () => {
+    const saida = parseCajuLines([saldo('R$ 230,00'), linha(), saldo('R$ 230,00')], CTX);
+    expect(saida.saldoInformado).toBe(23000);
+    expect(saida.problemas).toEqual([]);
+    expect(saida.lancamentos).toHaveLength(1);
+  });
+  it('dois saldos diferentes no mesmo print viram saldo-conflitante', () => {
+    const saida = parseCajuLines([saldo('R$ 230,00'), linha(), saldo('R$ 100,00')], CTX);
+    expect(saida.saldoInformado).toBeUndefined();
+    expect(saida.problemas).toEqual([{ indice: 2, codigo: 'saldo-conflitante' }]);
+  });
+  it('uma linha com problema não derruba as outras: cada problema leva o índice da linha', () => {
+    const saida = parseCajuLines(
+      [linha(), linha({ valorTexto: 'R$ 45,90' }), linha({ descricao: 'OUTRA' })],
+      CTX,
+    );
+    expect(saida.lancamentos.map((l) => l.description)).toEqual(['PADARIA EXEMPLO', 'OUTRA']);
+    expect(saida.problemas).toEqual([{ indice: 1, codigo: 'sinal-indefinido' }]);
+  });
+  it('mesma entrada dá sempre a mesma saída (função pura, sem relógio do sistema)', () => {
+    const entradas = [linha({ dataTexto: 'Hoje' }), linha({ dataTexto: 'Ontem' })];
+    const a = parseCajuLines(entradas, CTX);
+    const b = parseCajuLines(entradas, CTX);
+    expect(b).toEqual(a);
+    expect(a.lancamentos.map((l) => l.date)).toEqual(['2026-12-04', '2026-12-03']);
+  });
+  it('lança só por entrada fora do tipo (capturadoEm que não é uma data civil YYYY-MM-DD válida), nunca por regra', () => {
+    expect(() => parseCajuLines([linha()], { capturadoEm: '2026-02-30' })).toThrow();
+    expect(() => parseCajuLines([linha()], { capturadoEm: '04/12/2026' })).toThrow();
+    expect(() =>
+      parseCajuLines([linha({ valorTexto: 'lixo', confianca: NaN })], CTX),
+    ).not.toThrow();
+  });
 });
