@@ -18,6 +18,8 @@ import {
   type Cents,
 } from '../../src/domain/money';
 import { formatarMoedaPrevia } from '../../src/components/previa/formatar';
+import { FILTRO_TODAS_PREVIA, GASTOS_FILTRO_DADOS } from '../../src/components/previa/dados';
+import { fontePrevia } from '../../src/components/previa/fonte-previa';
 import { asCents, mulberry32 } from '../fixtures/helpers';
 
 const MAX = Number.MAX_SAFE_INTEGER;
@@ -474,4 +476,136 @@ describe('A37 (QA): VM real (listarTransacoes) usa o mesmo texto da prévia nas 
     expect(vm.gastosFiltroTexto).toBe('\u2212R$ 12,80');
     expect(vm.gastosFiltroTexto).toBe(formatarMoedaPrevia(-1280, { comSinal: true }));
   });
+});
+
+describe('A37 (QA) rodada 2: F1 é igual à prévia filtro a filtro (valores da própria tabela da prévia)', () => {
+  const MESES = Object.keys(GASTOS_FILTRO_DADOS);
+
+  function lancamento(
+    n: number,
+    valor: number,
+    conta: { id: string; nome: string },
+    data = '2026-10-13',
+  ): TransacaoArmazenada {
+    return {
+      id: `00000000-0000-4000-8000-${String(n).padStart(12, '0')}`,
+      data,
+      descricao: `Lançamento sintético ${n}`,
+      valor: asCents(valor),
+      tipo: 'expense',
+      contaId: conta.id,
+      contaNome: conta.nome,
+      categoriaId: '00000000-0000-4000-8000-000000000901',
+      categoriaNome: 'Sintética',
+      transferenciaCasada: false,
+      categoriaManual: false,
+    };
+  }
+
+  function depsComContas(
+    linhas: TransacaoArmazenada[],
+    contas: { id: string; nome: string }[],
+  ): DependenciasTransacoes {
+    const repositorio: RepositorioTransacoes = {
+      listarContas: () => Promise.resolve(contas),
+      listarCategorias: () =>
+        Promise.resolve([{ id: '00000000-0000-4000-8000-000000000901', nome: 'Sintética' }]),
+      listarPeriodo: () => Promise.resolve(linhas),
+      listarTodas: () => Promise.resolve(linhas),
+      obter: () => Promise.resolve(undefined),
+      definirCategoria: () => Promise.resolve(),
+      salvarRegra: () => Promise.reject(new Error('não usado')),
+      listarRegras: () => Promise.resolve([]),
+      excluir: () => Promise.resolve(false),
+      emTransacao: <T>(fn: (r: RepositorioTransacoes) => Promise<T>) => fn(repositorio),
+    };
+    return { repositorio, hoje: '2026-10-15' };
+  }
+
+  it('cada conta da tabela de prévia: fonte real (um lançamento do mesmo valor) = prévia', async () => {
+    const comparados: string[] = [];
+    for (const mes of MESES) {
+      const base = await fontePrevia.transacoes({ mes });
+      const tabela = GASTOS_FILTRO_DADOS[mes];
+      for (const op of base.opcoesConta) {
+        const valor = tabela?.conta[op.rotulo];
+        if (valor === undefined) continue;
+        const conta = { id: op.valor, nome: op.rotulo };
+        const previa = (await fontePrevia.transacoes({ mes, conta: op.valor })).gastosFiltroTexto;
+        const real = await listarTransacoes(
+          depsComContas([lancamento(1, valor, conta, `${mes}-13`)], [conta]),
+          { mes, conta: op.valor },
+        );
+        comparados.push(`${mes}/${op.rotulo}`);
+        expect(real.gastosFiltroTexto, `${mes} ${op.rotulo} (valor ${valor})`).toBe(previa);
+      }
+    }
+    expect(comparados.length).toBeGreaterThan(0);
+  });
+
+  it('sem filtro (TODAS): fonte real = prévia para o total da tabela', async () => {
+    for (const mes of MESES) {
+      const valor = GASTOS_FILTRO_DADOS[mes]?.conta[FILTRO_TODAS_PREVIA];
+      if (valor === undefined) continue;
+      const conta = { id: 'conta-todas-qa', nome: 'Conta única' };
+      const previa = (await fontePrevia.transacoes({ mes })).gastosFiltroTexto;
+      const real = await listarTransacoes(
+        depsComContas([lancamento(1, valor, conta, `${mes}-13`)], [conta]),
+        { mes },
+      );
+      expect(real.gastosFiltroTexto, `${mes} todas (valor ${valor})`).toBe(previa);
+    }
+  });
+
+  it('zero: sem lançamentos, com zero e com -0, a fonte real escreve R$ 0,00 e nunca −R$ 0,00', async () => {
+    const conta = { id: 'conta-zero-qa', nome: 'Conta zero' };
+    const semLinhas = await listarTransacoes(depsComContas([], [conta]), { mes: '2026-10' });
+    const comZero = await listarTransacoes(depsComContas([lancamento(1, 0, conta)], [conta]), {
+      mes: '2026-10',
+    });
+    const comMenosZero = await listarTransacoes(
+      depsComContas([lancamento(1, -0, conta)], [conta]),
+      { mes: '2026-10' },
+    );
+    expect(semLinhas.gastosFiltroTexto).toBe('R$ 0,00');
+    expect(comZero.gastosFiltroTexto).toBe('R$ 0,00');
+    expect(comMenosZero.gastosFiltroTexto).toBe('R$ 0,00');
+    expect(comMenosZero.gastosFiltroTexto).toBe(formatarMoedaPrevia(0, { comSinal: true }));
+  });
+
+  it('a prévia com total zero também escreve R$ 0,00 (nunca −R$ 0,00)', async () => {
+    for (const mes of MESES) {
+      const tabela = GASTOS_FILTRO_DADOS[mes];
+      for (const [rotulo, valor] of Object.entries(tabela?.conta ?? {})) {
+        if (valor !== 0) continue;
+        const base = await fontePrevia.transacoes({ mes });
+        const op = base.opcoesConta.find((o) => o.rotulo === rotulo);
+        if (op === undefined) continue;
+        const previa = await fontePrevia.transacoes({ mes, conta: op.valor });
+        expect(previa.gastosFiltroTexto, `${mes}/${rotulo}`).toBe('R$ 0,00');
+      }
+    }
+  });
+});
+
+describe('A37 (QA) rodada 2: F2 e a regex irmã PAREN_BODY', () => {
+  it('F2 medido: sinal + espaços + quebra no meio com 80 mil caracteres é rejeitado em menos de 300 ms', () => {
+    const entrada = `${MENOS}${' '.repeat(80000)}x\ny`;
+    const t0 = performance.now();
+    expect(codigoDeErro(() => parseBRL(entrada))).toBe('invalid_format');
+    expect(performance.now() - t0).toBeLessThan(300);
+  });
+
+  // BUG CONHECIDO (rodada 2 do QA): PAREN_BODY ainda usa (.*) depois de (R$ + espaços; com quebra
+  // de linha no meio cai em backtracking quadrático (80 mil: ~2,6 s no Node 22).
+  // Esperado: rejeitar em tempo linear. Quando for corrigido, este it.fails deve virar it.
+  it.fails(
+    'PAREN_BODY: "(R$ " + 80 mil espaços + quebra + ")" é rejeitado em menos de 300 ms',
+    () => {
+      const entrada = `(R$ ${' '.repeat(80000)}x\ny)`;
+      const t0 = performance.now();
+      expect(codigoDeErro(() => parseBRL(entrada))).toBe('invalid_format');
+      expect(performance.now() - t0).toBeLessThan(300);
+    },
+  );
 });
