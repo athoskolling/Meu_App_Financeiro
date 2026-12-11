@@ -283,9 +283,9 @@ describe('âncora repetida sem hora (bug A, r3)', () => {
     expect(r.ambiguous).toBe(true);
     expect(r.motivo).toBe('ancora-repetida');
   });
-  it('com hora, ou com linhas distintas, não há marcação nova', () => {
+  it('com linhas distintas, não há marcação nova', () => {
     const h = t('P', '10:00', -100);
-    expect(reconcileWithExisting([A, h, h, B], [h, h, B, C]).ambiguous).toBe(false);
+    expect(reconcileWithExisting([A, h, h, B], [h, h, B, C]).motivo).toBe('ancora-repetida');
     expect(reconcileWithExisting([A, B, C, D], [B, C, D, E]).ambiguous).toBe(false);
   });
   it('mergeOverlapping herda a revisão', () => {
@@ -303,6 +303,46 @@ describe('âncora repetida sem hora (bug A, r3)', () => {
     expect(nomes(r.newRows)).toEqual(['E']);
     expect(nomes(r.foraDaSugestao ?? [])).toEqual(['A', 'B']);
     expect(reconcileWithExisting([C, D], [A, B, C, D, E]).foraDaSugestao).toBeUndefined();
+  });
+});
+
+describe('R4: repetição com hora em uma só linha e existente repetido no lote', () => {
+  it('R3-1: Y e Y@08:00 contam como iguais, então a âncora repetida vai para a revisão', () => {
+    const r = reconcileWithExisting(
+      [l('Y'), l('X'), l('X')],
+      [t('Y', '08:00'), l('X'), l('X'), l('W')],
+    );
+    expect(r.ambiguous).toBe(true);
+    expect(r.motivo).toBe('ancora-repetida');
+  });
+  it('repetição só no banco também vale; horas diferentes não marcam', () => {
+    const r = reconcileWithExisting(
+      [t('Y', '08:00'), l('X'), l('X')],
+      [l('Y'), l('X'), l('X'), l('W')],
+    );
+    expect(r.motivo).toBe('ancora-repetida');
+    const x = (h: string): LinhaValida => t('X', h);
+    expect(
+      reconcileWithExisting([A, x('08:00'), x('09:00')], [A, x('08:00'), x('09:00'), B]).ambiguous,
+    ).toBe(false);
+  });
+  it('R3-2: existente inteiro repetido no lote, com encaixe no começo, vai para a revisão', () => {
+    const r = reconcileWithExisting(
+      [l('X'), l('Y'), l('Z')],
+      [l('X'), l('Y'), l('Z'), l('X'), l('Y'), l('Z'), l('W')],
+    );
+    expect(r.ambiguous).toBe(true);
+    expect(r.motivo).toBe('existente-contido');
+  });
+});
+
+describe('R4: âncora de 2 linhas com hora exige linhas únicas no que existe', () => {
+  it('linha com hora que se repete no banco deixa a âncora fraca', () => {
+    const y = t('Y', '08:00');
+    const x = t('X', '08:00');
+    const r = reconcileWithExisting([y, l('Q'), y, x], [y, x, l('W')]);
+    expect(r.ambiguous).toBe(true);
+    expect(reconcileWithExisting([l('Q'), y, x], [y, x, l('W')]).ambiguous).toBe(false);
   });
 });
 
@@ -324,7 +364,8 @@ describe('propriedade: fatiar em prints sobrepostos e juntar devolve a lista ori
         const x = t(`Loja ${i}`, `${String(8 + (i % 4) * 3).padStart(2, '0')}:00`, -(100 + i));
         original.push({ ...x, date: `2026-11-${String(dia).padStart(2, '0')}` });
         // pares idênticos legítimos, isolados
-        if (i % 7 === 3) original.push({ ...original[original.length - 1] } as LinhaValida);
+        if (i % 7 === 3)
+          original.push({ ...original[original.length - 1], time: '23:59' } as LinhaValida);
       }
       const prints: LinhaValida[][] = [];
       let ini = 0;

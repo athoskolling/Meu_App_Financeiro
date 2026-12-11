@@ -38,7 +38,17 @@ export interface LinhaCasada {
   incoming: LinhaValida;
 }
 
-/** Por que o caso foi para a revisão. Só do domínio: não faz parte do contrato com a tela. */
+/**
+ * Por que o caso foi para a revisão. Só do domínio: não faz parte do contrato com a tela.
+ * Ordem de prioridade (o primeiro que valer é o motivo devolvido):
+ * 1. `existente-contido`: o `existingTail` inteiro aparece em outra posição do lote (a partir da
+ *    segunda linha), com ou sem encaixe no começo. Duplicaria o bloco.
+ * 2. `linha-com-problema`: sem encaixe exato, mas há encaixe tratando o marcador como coringa.
+ * 3. `ancora-fraca`: a melhor âncora tem menos de `ANCORA_MINIMA` linhas.
+ * 4. `encaixe-alternativo`: existe qualquer outro encaixe válido, forte ou fraco, de qualquer tamanho.
+ * 5. `ancora-repetida`: duas linhas iguais (`mesmaLinha`, com ou sem hora) dentro da âncora, no
+ *    trecho do banco ou no do lote.
+ */
 export type MotivoAmbiguidade =
   | 'ancora-fraca'
   | 'encaixe-alternativo'
@@ -105,6 +115,11 @@ function ehForte(length: number, existing: readonly Linha[], start: number, inc:
     const i = inc[k];
     if (e === undefined || i === undefined || !valida(e) || !valida(i)) return false;
     if (e.time === undefined || i.time === undefined) return false;
+    // A hora só vale como "quase única" se a linha não se repete no resto do que existe.
+    const repete = existing.some(
+      (o, idx) => (idx < start || idx >= start + length) && mesmaLinha(o, e),
+    );
+    if (repete) return false;
   }
   return true;
 }
@@ -147,34 +162,36 @@ export function reconcileWithExisting(
     }
   }
 
+  // Bug 2 (e R3-2): o existente inteiro aparece no meio do lote, com ou sem encaixe no começo. O que
+  // vem depois é novo.
+  // O que vem antes pode já existir antes do `existingTail`. Se o existente tem menos linhas que
+  // `TAMANHO_EXISTING_TAIL`, ele é a história toda (o chamador passa tudo): então o que vem antes
+  // é novo também. Se não, fica de fora da sugestão (a revisão decide). Sempre `ambiguous`.
+  for (let p = incoming.length - existingTail.length; p >= 1; p -= 1) {
+    if (existingTail.every((e, k) => mesmaLinha(e, incoming[p + k] as Linha))) {
+      const fim = p + existingTail.length;
+      const historiaToda = existingTail.length < TAMANHO_EXISTING_TAIL;
+      return {
+        newRows: historiaToda
+          ? [...incoming.slice(0, p), ...incoming.slice(fim)]
+          : incoming.slice(fim),
+        anchor: {
+          length: existingTail.length,
+          existingStart: 0,
+          incomingEnd: fim,
+          forte: ehForte(existingTail.length, existingTail, 0, incoming.slice(p)),
+        },
+        gapWarning: false,
+        ambiguous: true,
+        motivo: 'existente-contido',
+        ...(historiaToda ? {} : { foraDaSugestao: incoming.slice(0, p) }),
+        matched: [],
+      };
+    }
+  }
+
   if (encaixes.length === 0) {
     const todas = [...incoming];
-    // Bug 2: o existente inteiro aparece no meio do lote. Há encaixe; o que vem depois é novo.
-    // O que vem antes pode já existir antes do `existingTail`. Se o existente tem menos linhas que
-    // `TAMANHO_EXISTING_TAIL`, ele é a história toda (o chamador passa tudo): então o que vem antes
-    // é novo também. Se não, fica de fora da sugestão (a revisão decide). Sempre `ambiguous`.
-    for (let p = incoming.length - existingTail.length; p >= 1; p -= 1) {
-      if (existingTail.every((e, k) => mesmaLinha(e, incoming[p + k] as Linha))) {
-        const fim = p + existingTail.length;
-        const historiaToda = existingTail.length < TAMANHO_EXISTING_TAIL;
-        return {
-          newRows: historiaToda
-            ? [...incoming.slice(0, p), ...incoming.slice(fim)]
-            : incoming.slice(fim),
-          anchor: {
-            length: existingTail.length,
-            existingStart: 0,
-            incomingEnd: fim,
-            forte: ehForte(existingTail.length, existingTail, 0, incoming.slice(p)),
-          },
-          gapWarning: false,
-          ambiguous: true,
-          motivo: 'existente-contido',
-          ...(historiaToda ? {} : { foraDaSugestao: incoming.slice(0, p) }),
-          matched: [],
-        };
-      }
-    }
     // Bug 3: linha com problema vale como coringa só para decidir se há encaixe; nunca conta como igual.
     for (let sv = 0; sv < existingTail.length; sv += 1) {
       const length = Math.min(existingTail.length - sv, incoming.length);
@@ -217,13 +234,15 @@ export function reconcileWithExisting(
   }
   // Qualquer outro encaixe (forte ou fraco) que daria `newRows` diferente, ou outro encaixe forte,
   // deixa o caso ambíguo: sem hora, "reenvio" e "lançamentos novos iguais" não se separam (bug 1).
-  const alternativo = encaixes.some((e) => e !== melhor && (e.length !== melhor.length || e.forte));
-  // Âncora forte só de linhas sem hora e com linha repetida dentro dela: não prova que os prints se
-  // encostam (pode atravessar uma lacuna real). Vai para a revisão.
-  const trecho = incoming.slice(0, melhor.length);
+  // Mesmo no mesmo tamanho e fraco: a posição do par (e a lacuna possível) deixam de ser certas.
+  const alternativo = encaixes.length > 1;
+  // Duas linhas iguais (`mesmaLinha`, com ou sem hora) dentro da âncora, no banco ou no lote: a âncora
+  // não prova que os prints se encostam (pode atravessar uma lacuna real). Vai para a revisão (R3-1).
+  const temRepetida = (xs: readonly Linha[]): boolean =>
+    xs.some((x, i) => xs.some((y, j) => j > i && mesmaLinha(x, y)));
   const repetida =
-    trecho.every((x) => valida(x) && x.time === undefined) &&
-    trecho.some((x, i) => trecho.some((y, j) => j > i && mesmaLinha(x, y)));
+    temRepetida(incoming.slice(0, melhor.length)) ||
+    temRepetida(existingTail.slice(melhor.existingStart, melhor.existingStart + melhor.length));
   const ambiguous = !melhor.forte || alternativo || repetida;
   const motivo: MotivoAmbiguidade = !melhor.forte
     ? 'ancora-fraca'
