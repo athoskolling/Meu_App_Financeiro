@@ -2,7 +2,7 @@
 // Só depende de src/domain/. O banco chega pela porta RepositorioTransacoes.
 // O ViewModel sai pronto: dinheiro formatado, totais calculados aqui (a tela não calcula regra).
 
-import { cents, formatBRL, type Cents } from '../domain/money';
+import { cents, exibirBRL, type Cents } from '../domain/money';
 import { categorize, type CategoryRule } from '../domain/categories';
 import { spendingForPeriod } from '../domain/credit-card';
 import {
@@ -201,11 +201,6 @@ function dataCurta(data: string): string {
   return `${Number(dia)} ${MESES_CURTOS[Number(mes) - 1] ?? ''}`;
 }
 
-function formatarComSinal(valor: Cents): string {
-  const texto = formatBRL(valor).replace('-', '−');
-  return valor > 0 ? `+${texto}` : texto;
-}
-
 const BADGE_FORA: Partial<Record<TransactionType, string>> = {
   investment: 'Guardado, fora dos gastos',
   credit_card_payment: 'Pagamento de fatura, fora dos gastos',
@@ -224,7 +219,7 @@ function paraLinha(t: TransacaoArmazenada): LinhaLista {
     descricao: t.descricao,
     categoria: t.categoriaNome ?? 'Sem categoria',
     conta: t.contaNome,
-    valorFormatado: formatarComSinal(t.valor),
+    valorFormatado: exibirBRL(t.valor),
     tipo,
     ...(badge !== undefined ? { badge } : {}),
     ...(t.categoriaId !== undefined ? { categoriaId: t.categoriaId } : {}),
@@ -283,7 +278,7 @@ export async function listarTransacoes(
     ...(filtroCategoria !== undefined ? { filtroCategoria } : {}),
     filtroBusca,
     contagemTexto: filtradas.length === 1 ? '1 lançamento' : `${filtradas.length} lançamentos`,
-    gastosFiltroTexto: formatBRL(cents(resumo.totalExpenses)),
+    gastosFiltroTexto: exibirBRL(cents(0 - resumo.totalExpenses)),
     linhas: filtradas.map(paraLinha),
     categoriasEditaveis: categorias.map((c) => ({ valor: c.id, rotulo: c.nome })),
     mesAnterior: anterior,

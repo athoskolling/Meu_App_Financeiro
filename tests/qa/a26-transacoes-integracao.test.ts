@@ -104,7 +104,7 @@ describe.skipIf(!URL_TESTE)(
       expect(porDesc.get('Grande saída QA')).toBe('−R$ 1.234.567.890,12');
       expect(porDesc.get('Grande entrada QA')).toBe('+R$ 987.654.321,09');
       // Total de gastos: só a saída (a entrada é receita).
-      expect(vm.gastosFiltroTexto).toBe('R$ 1.234.567.890,12');
+      expect(vm.gastosFiltroTexto).toBe('−R$ 1.234.567.890,12');
     });
 
     it('excluir a mesma transação em duas chamadas simultâneas: só uma vence', async () => {
