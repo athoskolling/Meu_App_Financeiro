@@ -1,6 +1,6 @@
 'use client';
 
-import { useState, useTransition } from 'react';
+import { useEffect, useRef, useState, useTransition } from 'react';
 import { criarLancamentoAcao } from '../../app/(app)/transacoes/acoes';
 import type { FormularioLancamentoVM, ResultadoAcao } from '../../contrato';
 import { lerValoresLancamento, type ValoresLancamento } from './lancamento-form';
@@ -36,16 +36,48 @@ export function FormularioLancamento({
   acao?: AcaoCriarLancamento;
 }) {
   const [estado, setEstado] = useState<Estado | null>(null);
+  const [versao, setVersao] = useState(0);
   const [pendente, iniciar] = useTransition();
+  const formulario = useRef<HTMLFormElement>(null);
 
   function enviar(e: React.SyntheticEvent<HTMLFormElement>) {
     e.preventDefault();
     const formData = new FormData(e.currentTarget);
     iniciar(async () => {
-      const resultado = await acao(null, formData);
-      setEstado({ resultado, valores: lerValoresLancamento(formData) });
+      const valores = lerValoresLancamento(formData);
+      try {
+        const resultado = await acao(null, formData);
+        if (resultado.ok) {
+          // Sucesso sem redirecionar: limpa valor e descrição, mantém conta, data e tipo.
+          setEstado({ resultado, valores: { ...valores, valor: '', descricao: '' } });
+          setVersao((n) => n + 1);
+        } else {
+          setEstado({ resultado, valores });
+        }
+      } catch {
+        setEstado({
+          resultado: {
+            ok: false,
+            mensagem:
+              'Não foi possível confirmar o resultado. Atualize a página para ver o que foi gravado.',
+          },
+          valores,
+        });
+      }
     });
   }
+
+  // Depois de um erro, leva o foco ao primeiro campo inválido.
+  useEffect(() => {
+    if (!estado || estado.resultado.ok) return;
+    const invalido = formulario.current?.querySelector<HTMLElement>('[aria-invalid="true"]');
+    if (!invalido) return;
+    const alvo =
+      invalido.getAttribute('role') === 'radiogroup'
+        ? (invalido.querySelector<HTMLElement>('input:checked') ?? invalido)
+        : invalido;
+    alvo.focus();
+  }, [estado]);
 
   const falha = estado && !estado.resultado.ok ? estado.resultado : null;
   const campos = falha?.campos ?? {};
@@ -58,10 +90,24 @@ export function FormularioLancamento({
   });
 
   return (
-    <form onSubmit={enviar} noValidate className="grid gap-4 pt-2 pb-3 sm:grid-cols-2">
+    <form
+      key={versao}
+      ref={formulario}
+      method="post"
+      onSubmit={enviar}
+      noValidate
+      className="grid gap-4 pt-2 pb-3 sm:grid-cols-2"
+    >
       <fieldset className="m-0 border-0 p-0 sm:col-span-2">
-        <legend className={CLASSE_ROTULO}>Tipo</legend>
-        <div className="mt-1 flex flex-wrap gap-x-6">
+        <legend id="rotulo-lancamento-sentido" className={CLASSE_ROTULO}>
+          Tipo
+        </legend>
+        <div
+          role="radiogroup"
+          aria-labelledby="rotulo-lancamento-sentido"
+          className="mt-1 flex flex-wrap gap-x-6"
+          {...atributos('sentido')}
+        >
           {(
             [
               ['saida', 'Saída'],
@@ -186,9 +232,9 @@ export function FormularioLancamento({
           {falha.mensagem}
         </p>
       ) : null}
-      {estado?.resultado.ok && estado.resultado.mensagem ? (
+      {estado?.resultado.ok ? (
         <p role="status" className="m-0 text-texto-suave sm:col-span-2">
-          {estado.resultado.mensagem}
+          {estado.resultado.mensagem ?? 'Lançamento salvo.'}
         </p>
       ) : null}
 

@@ -77,4 +77,17 @@ describe('B4: lançamento manual', () => {
     });
     expect(r).toMatchObject({ ok: true, redirecionarPara: '/transacoes' });
   });
+
+  it('recusa barra invertida e controle, e normaliza o destino', () => {
+    expect(destinoSeguro('/\\evil.com')).toBeUndefined();
+    expect(destinoSeguro('/\t/evil.com')).toBeUndefined();
+    expect(destinoSeguro('/a/../transacoes?mes=2026-10')).toBe('/transacoes?mes=2026-10');
+  });
+
+  it('o formulário usa method=post e o grupo de rádios tem rótulo', async () => {
+    const vm = await fontePrevia.formularioLancamento();
+    const html = renderToStaticMarkup(<FormularioLancamento vm={vm} />);
+    expect(obterAtributo(extrairTags(html, 'form')[0]?.attrs ?? '', 'method')).toBe('post');
+    expect(html).toContain('role="radiogroup"');
+  });
 });
