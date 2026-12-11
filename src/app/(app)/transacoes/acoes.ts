@@ -1,8 +1,8 @@
 'use server';
 
-// Ações da tela Transações (B5). Cada uma chama só a ação equivalente do contrato
-// (`FonteDeDados`); nenhuma regra financeira fica aqui. Depois de gravar, a página é relida;
-// como a URL não muda, os filtros e a busca (searchParams) continuam os mesmos.
+// Ações da tela Transações (B5). Cada uma valida a entrada e chama só a ação equivalente do
+// contrato (`FonteDeDados`); nenhuma regra financeira fica aqui. Depois de gravar, a página é
+// relida; como a URL não muda, os filtros e a busca (searchParams) continuam os mesmos.
 
 import { revalidatePath } from 'next/cache';
 import {
@@ -12,20 +12,53 @@ import {
   type ResultadoAcao,
 } from '../../../contrato';
 import { obterFonte } from '../../../composicao/fonte';
+import {
+  ERRO_ACAO_TRANSACAO,
+  OPCOES_ALCANCE,
+  mensagemDoResultado,
+} from '../../../components/transacoes/acoes-transacao';
 
 function atualizarTela(resultado: ResultadoAcao): ResultadoAcao {
-  if (resultado.ok) revalidatePath(PAGINAS.transacoes);
-  return resultado;
+  if (resultado.ok) {
+    revalidatePath(PAGINAS.transacoes);
+    return resultado;
+  }
+  return { ...resultado, mensagem: mensagemDoResultado(resultado, ERRO_ACAO_TRANSACAO) };
 }
 
+function texto(valor: unknown): string {
+  return typeof valor === 'string' ? valor.trim() : '';
+}
+
+const ENTRADA_INVALIDA: ResultadoAcao = {
+  ok: false,
+  mensagem:
+    'Não foi possível identificar a transação ou a categoria. Atualize a página e tente de novo.',
+};
+
 export async function recategorizarAcao(entrada: RecategorizarEntrada): Promise<ResultadoAcao> {
-  const fonte = await obterFonte();
-  return atualizarTela(await fonte.recategorizar(entrada));
+  const alcanceValido = OPCOES_ALCANCE.some(
+    (o) => o.valor === (entrada as { alcance?: unknown })?.alcance,
+  );
+  if (texto(entrada?.transacaoId) === '' || texto(entrada?.categoriaId) === '' || !alcanceValido) {
+    return ENTRADA_INVALIDA;
+  }
+  try {
+    const fonte = await obterFonte();
+    return atualizarTela(await fonte.recategorizar(entrada));
+  } catch {
+    return { ok: false, mensagem: ERRO_ACAO_TRANSACAO };
+  }
 }
 
 export async function excluirTransacaoAcao(
   entrada: ExcluirTransacaoEntrada,
 ): Promise<ResultadoAcao> {
-  const fonte = await obterFonte();
-  return atualizarTela(await fonte.excluirTransacao(entrada));
+  if (texto(entrada?.transacaoId) === '') return ENTRADA_INVALIDA;
+  try {
+    const fonte = await obterFonte();
+    return atualizarTela(await fonte.excluirTransacao(entrada));
+  } catch {
+    return { ok: false, mensagem: ERRO_ACAO_TRANSACAO };
+  }
 }

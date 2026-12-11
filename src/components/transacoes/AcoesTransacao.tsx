@@ -1,6 +1,6 @@
 'use client';
 
-import { useId, useState, useTransition } from 'react';
+import { useEffect, useId, useRef, useState, useTransition } from 'react';
 import type { LinhaTransacaoVM, OpcaoVM } from '../../contrato';
 import {
   ERRO_ACAO_TRANSACAO,
@@ -29,6 +29,16 @@ export function AcoesTransacao({ linha, categorias, acoes }: AcoesTransacaoProps
   const [pendente, iniciar] = useTransition();
   const [erroCampo, setErroCampo] = useState<string | null>(null);
   const [confirmandoExclusao, setConfirmandoExclusao] = useState(false);
+  const botaoConfirmar = useRef<HTMLButtonElement>(null);
+  const botaoExcluir = useRef<HTMLButtonElement>(null);
+  const moverFoco = useRef<'confirmar' | 'excluir' | null>(null);
+
+  // Foco (WCAG 2.4.3): o botão clicado some ao trocar de passo, então o foco vai para o novo.
+  useEffect(() => {
+    if (moverFoco.current === 'confirmar') botaoConfirmar.current?.focus();
+    if (moverFoco.current === 'excluir') botaoExcluir.current?.focus();
+    moverFoco.current = null;
+  }, [confirmandoExclusao]);
 
   async function executar(chamada: () => ReturnType<AcoesTransacoes['excluir']>, padraoOk: string) {
     try {
@@ -52,7 +62,7 @@ export function AcoesTransacao({ linha, categorias, acoes }: AcoesTransacaoProps
         Alterar ou excluir
       </summary>
 
-      <div className="mt-2 grid gap-5 rounded-[12px] border border-borda p-4">
+      <div className="relative z-10 mt-2 box-border grid gap-5 rounded-[12px] border border-borda bg-superficie p-4 max-sm:-ml-[84px] max-sm:w-[calc(100vw-2rem)] sm:w-full sm:max-w-[26rem]">
         <form
           className="grid gap-3"
           noValidate
@@ -152,6 +162,7 @@ export function AcoesTransacao({ linha, categorias, acoes }: AcoesTransacaoProps
                 <p className="m-0 text-[14px] text-texto-suave">{TEXTO_EXCLUSAO}</p>
                 <div className="flex flex-wrap gap-3">
                   <button
+                    ref={botaoConfirmar}
                     type="button"
                     disabled={pendente}
                     className={BOTAO_PERIGO}
@@ -170,14 +181,25 @@ export function AcoesTransacao({ linha, categorias, acoes }: AcoesTransacaoProps
                     type="button"
                     disabled={pendente}
                     className={BOTAO}
-                    onClick={() => setConfirmandoExclusao(false)}
+                    onClick={() => {
+                      moverFoco.current = 'excluir';
+                      setConfirmandoExclusao(false);
+                    }}
                   >
                     Cancelar
                   </button>
                 </div>
               </div>
             ) : (
-              <button type="button" className={BOTAO} onClick={() => setConfirmandoExclusao(true)}>
+              <button
+                ref={botaoExcluir}
+                type="button"
+                className={BOTAO}
+                onClick={() => {
+                  moverFoco.current = 'confirmar';
+                  setConfirmandoExclusao(true);
+                }}
+              >
                 Excluir lançamento
               </button>
             )}

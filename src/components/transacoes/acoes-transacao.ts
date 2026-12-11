@@ -22,12 +22,12 @@ export const OPCOES_ALCANCE: readonly OpcaoAlcance[] = [
     valor: 'sempre_estabelecimento',
     rotulo: 'Sempre este estabelecimento',
     explicacao:
-      'Muda este lançamento e guarda a regra: os próximos do mesmo estabelecimento já chegam nessa categoria.',
+      'Muda esta e as outras já existentes do mesmo estabelecimento que você não alterou à mão, e os próximos já chegam nessa categoria.',
   },
 ];
 
 export const ERRO_ACAO_TRANSACAO =
-  'Não foi possível concluir. Nada foi alterado que você possa ter perdido: atualize a página e tente de novo.';
+  'Não foi possível confirmar o resultado. Atualize a página para ver o que foi gravado.';
 
 export const TEXTO_EXCLUSAO =
   'A exclusão é lógica: o lançamento sai da lista e dos totais, mas não é apagado de vez.';
@@ -47,7 +47,10 @@ export function validarRecategorizacao(campos: {
   categoriaAtualId?: string;
   alcance: string;
 }): ValidacaoRecategorizacao {
-  if (campos.categoriaId === '') {
+  if (campos.transacaoId.trim() === '') {
+    return { ok: false, mensagem: 'Não foi possível identificar a transação. Atualize a página.' };
+  }
+  if (campos.categoriaId.trim() === '') {
     return { ok: false, mensagem: 'Escolha a nova categoria.' };
   }
   const alcance = OPCOES_ALCANCE.find((o) => o.valor === campos.alcance);
@@ -70,5 +73,6 @@ export function validarRecategorizacao(campos: {
 /** Resposta da ação com texto garantido: sucesso sem mensagem ganha uma frase padrão. */
 export function mensagemDoResultado(resultado: ResultadoAcao, padraoOk: string): string {
   if (resultado.ok) return resultado.mensagem ?? padraoOk;
-  return resultado.mensagem;
+  const mensagem = typeof resultado.mensagem === 'string' ? resultado.mensagem.trim() : '';
+  return mensagem === '' ? ERRO_ACAO_TRANSACAO : resultado.mensagem;
 }

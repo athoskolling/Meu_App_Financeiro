@@ -1,3 +1,4 @@
+import type { ReactNode } from 'react';
 import { hrefTransacoes, type LinhaTransacaoVM, type OpcaoVM } from '../../contrato';
 import type { AcoesTransacoes } from './acoes-transacao';
 import { AcoesTransacao } from './AcoesTransacao';
@@ -19,14 +20,19 @@ export function TabelaTransacoes({
   categoriasEditaveis = [],
   acoes,
 }: TabelaTransacoesProps) {
+  // A região de aviso envolve também o estado vazio: excluir a última linha do filtro não
+  // pode fazer a mensagem sumir.
+  const envolver = (conteudo: ReactNode) =>
+    acoes ? <ProvedorAviso>{conteudo}</ProvedorAviso> : conteudo;
+
   if (linhas.length === 0) {
-    return (
+    return envolver(
       <EstadoVazio
         className="mt-7"
         titulo="Nenhum lançamento com esses filtros."
         descricao="Apague a busca ou escolha outra conta ou categoria."
         acao={{ href: hrefTransacoes({ mes }), rotulo: 'Limpar filtros' }}
-      />
+      />,
     );
   }
 
@@ -79,5 +85,5 @@ export function TabelaTransacoes({
     </div>
   );
 
-  return acoes ? <ProvedorAviso>{tabela}</ProvedorAviso> : tabela;
+  return envolver(tabela);
 }
