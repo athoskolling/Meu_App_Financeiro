@@ -1,6 +1,6 @@
 # 0038 — Mesclador de prints do Caju: âncora mínima, ambiguidade e lacuna (A34)
 
-- **Status:** aceita pelo dono em 11/12/2026 (proposta em 10/12/2026)
+- **Status:** aceita pelo dono em 11/12/2026 (proposta em 10/12/2026). **Emenda 1** (11/12/2026, achados do QA da A34): proposta, aguardando o dono
 - **Issue:** #169 `A34` (gate A5)
 - **Spec:** `docs/spec/Meu_financeiro.md`, seções 5.4 (deduplicação com prints) e 9.4. Roteiro: `docs/spec/Fase0_roteiro.md`, Tarefa 4
 - **Complementa:** ADR-0035 (medição do extrator) e as regras do parser (A31 e A32, bloco no topo de `tests/domain/caju/parser.test.ts`)
@@ -88,3 +88,19 @@ As linhas novas seguem para `assignIdentities` no modo `incremental` (spec 5.4).
 1. **Âncora mínima de 3 linhas** (ou 2 com hora): aprova?
 2. **Âncora fraca vai para a revisão**, em vez de o sistema aceitar sozinho: aprova? Assim você confirma mais vezes, mas nunca entra lançamento duplicado ou perdido sem você ver.
 3. **Pendente que vira efetivado** conta como o mesmo lançamento, e o estado é atualizado: aprova?
+
+## Emenda 1: casos que o QA da A34 achou (11/12/2026, proposta)
+
+O QA da A34 achou três casos em que as regras acima **perdiam um lançamento sem avisar** ou davam um aviso enganoso. O código da A34 já segue esta emenda. Ela endurece as regras sempre para o lado seguro: mais casos vão para a sua revisão e nenhum lançamento entra ou some sem você ver.
+
+1. **Encaixe alternativo (substitui o item 2 da seção 5).** O caso vai para a revisão quando **qualquer outro encaixe válido**, de 1 linha ou mais, forte **ou fraco**, daria um resultado diferente. Também vai para a revisão quando existe outro encaixe forte, mesmo que o resultado seja igual.
+   - Exemplo do QA: no banco há 3 cafés iguais, sem hora. Chega um print com 3 cafés e uma linha nova X. A regra antiga escolhia o encaixe de 3 cafés e descartava um café que podia ser real, sem nenhum aviso.
+   - Isso só acontece quando há linhas repetidas na borda. Com linhas distintas, o comportamento não muda.
+2. **O que já existe aparece inteiro no meio do print novo.** Antes, isso virava aviso de lacuna e duplicava linhas. Agora vai para a revisão.
+   - As linhas depois do trecho achado entram na sugestão como novas.
+   - As linhas antes do trecho só entram na sugestão se o que já existe tiver menos de 60 linhas, ou seja, se for a história toda. A A35 precisa passar o histórico inteiro quando ele tiver menos de 60 linhas.
+3. **Linha com problema dentro da sobreposição.** Se existir um encaixe tratando a linha com problema como "qualquer coisa", o caso vai para a revisão, e não aparece aviso de lacuna. A linha com problema continua sem contar para a força da âncora.
+
+Quando vai para a revisão, o resultado traz o motivo: `ancora-fraca`, `encaixe-alternativo`, `existente-contido` ou `linha-com-problema`. O campo é só do domínio e o contrato não muda. A tela (B9 e A35) usa esse motivo para explicar o caso.
+
+**Pergunta ao dono:** aprova a emenda? A proposta do cto é **sim**. Se os prints reais (A30) mostrarem que o Caju tem a hora de cada lançamento, o item 1 quase nunca vai acontecer.
