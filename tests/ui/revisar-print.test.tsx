@@ -15,7 +15,7 @@ describe('T5.6b: Tela Revisar print do Caju (/importar/revisar)', () => {
       await PaginaRevisarPrint({ searchParams: Promise.resolve({}) }),
     );
     const htmlAguardando = renderToStaticMarkup(
-      await PaginaRevisarPrint({ searchParams: Promise.resolve({ estado: 'aguardando' }) }),
+      await PaginaRevisarPrint({ searchParams: Promise.resolve({ importId: 'aguardando' }) }),
     );
 
     for (const html of [htmlVazio, htmlAguardando]) {
@@ -37,7 +37,7 @@ describe('T5.6b: Tela Revisar print do Caju (/importar/revisar)', () => {
 
   it('2. renderiza estado=erro com selo Não confere, botão Confirmar desabilitado, valor 30,50 e mensagem de diferença', async () => {
     const html = renderToStaticMarkup(
-      await PaginaRevisarPrint({ searchParams: Promise.resolve({ estado: 'erro' }) }),
+      await PaginaRevisarPrint({ searchParams: Promise.resolve({ importId: 'erro' }) }),
     );
     const botaoConfirmar = botaoPorTexto(html, 'Confirmar 5 lançamentos');
     const botaoDescartar = botaoPorTexto(html, 'Descartar print');
@@ -56,7 +56,7 @@ describe('T5.6b: Tela Revisar print do Caju (/importar/revisar)', () => {
 
   it('3. renderiza estado=confere com selo Confere, botão Confirmar habilitado, valor 31,50 e badge Revisada', async () => {
     const html = renderToStaticMarkup(
-      await PaginaRevisarPrint({ searchParams: Promise.resolve({ estado: 'confere' }) }),
+      await PaginaRevisarPrint({ searchParams: Promise.resolve({ importId: 'confere' }) }),
     );
     const botaoConfirmar = botaoPorTexto(html, 'Confirmar 5 lançamentos');
     const input = extrairTags(html, 'input')[0];
@@ -73,7 +73,7 @@ describe('T5.6b: Tela Revisar print do Caju (/importar/revisar)', () => {
 
   it('4. renderiza estado=confirmado com mensagem de confirmação gravada, link Ver no painel e sem botões de ação', async () => {
     const html = renderToStaticMarkup(
-      await PaginaRevisarPrint({ searchParams: Promise.resolve({ estado: 'confirmado' }) }),
+      await PaginaRevisarPrint({ searchParams: Promise.resolve({ importId: 'confirmado' }) }),
     );
     const linkPainel = extrairLinks(html).find((l) => l.texto === 'Ver no painel');
 
@@ -88,7 +88,7 @@ describe('T5.6b: Tela Revisar print do Caju (/importar/revisar)', () => {
   it('5. segurança XSS: estado inválido com payload de script cai no padrão Aguardando e nunca inclui alert(1) no HTML', async () => {
     const html = renderToStaticMarkup(
       await PaginaRevisarPrint({
-        searchParams: Promise.resolve({ estado: '<script>alert(1)</script>' }),
+        searchParams: Promise.resolve({ importId: '<script>alert(1)</script>' }),
       }),
     );
     const botaoConfirmar = botaoPorTexto(html, 'Confirmar 5 lançamentos');

@@ -1,11 +1,8 @@
 import Link from 'next/link';
-import type { ResumoMesVM, ResumoPainelVM } from '../../contrato';
-
-type ResumoMesComNavegacaoVM = ResumoMesVM &
-  Pick<ResumoPainelVM, 'hrefMesAnterior' | 'hrefMesSeguinte'>;
+import type { ResumoMesVM } from '../../contrato';
 
 interface ResumoMesProps {
-  vm: ResumoMesComNavegacaoVM;
+  vm: ResumoMesVM;
   hrefMesAnterior?: string;
   hrefMesSeguinte?: string;
 }
@@ -27,16 +24,14 @@ function IconeSeta({ caminhoSeta }: { caminhoSeta: string }) {
 
 function BotaoMes({
   rotulo,
-  habilitado,
   href,
   caminhoSeta,
 }: {
   rotulo: string;
-  habilitado: boolean;
   href?: string;
   caminhoSeta: string;
 }) {
-  if (habilitado && href) {
+  if (href) {
     return (
       <Link
         href={href}
@@ -71,18 +66,8 @@ export function ResumoMes({ vm, hrefMesAnterior, hrefMesSeguinte }: ResumoMesPro
           {vm.mesTitulo}
         </h1>
         <div className="flex gap-1">
-          <BotaoMes
-            rotulo="Mês anterior"
-            habilitado={vm.podeVoltarMes}
-            href={linkAnterior}
-            caminhoSeta="M11 3 5 9l6 6"
-          />
-          <BotaoMes
-            rotulo="Próximo mês"
-            habilitado={vm.podeAvancarMes}
-            href={linkSeguinte}
-            caminhoSeta="m7 3 6 6-6 6"
-          />
+          <BotaoMes rotulo="Mês anterior" href={linkAnterior} caminhoSeta="M11 3 5 9l6 6" />
+          <BotaoMes rotulo="Próximo mês" href={linkSeguinte} caminhoSeta="m7 3 6 6-6 6" />
         </div>
       </div>
 
