@@ -153,20 +153,31 @@ describe('B9 QA: o estado de confirmação vem do VM, não é recalculado na tel
   });
 });
 
-describe('B9 QA: resumo final', () => {
+describe('B9 QA: resumo final (regra do CTO sobre B9-QA-3)', () => {
   it('usa o resumoFinal do VM quando ele vem', async () => {
     const html = await renderPagina('confirmado');
     expect(html).toContain('lidas · 5 novas · 2 já existentes · 1 corrigida');
   });
 
-  // BUG B9-QA-3 (médio): quando o VM não manda resumoFinal, a tela monta um texto com
-  // "lidas · novas · já existentes" e não traz J (corrigidas manualmente), exigido na spec 9.5.
-  it('[BUG B9-QA-3] sem resumoFinal no VM, o resumo ainda traz o número de corrigidas (spec 9.5)', () => {
+  // Regra do CTO: a tela não monta texto de totais. O resumo vem pronto do VM, com J (corrigidas).
+  it('(a) com o VM da prévia confirmado, o resumo exibido traz "corrig" (J)', () => {
+    const html = renderToStaticMarkup(
+      <TelaRevisarPrint vm={obterRevisarPrintPrevia('confirmado')} />,
+    );
+    const resumo = html.match(/data-resumo-final[^>]*>([^<]*)</)?.[1] ?? '';
+    expect(resumo).toMatch(/corrig/);
+  });
+
+  it('(b) sem resumoFinal: não há data-resumo-final nem texto de totais montado pela tela', () => {
     const base = obterRevisarPrintPrevia('confirmado');
     const vm: RevisarPrintVM = { ...base, resumoFinal: undefined };
     const html = renderToStaticMarkup(<TelaRevisarPrint vm={vm} />);
-    const resumo = html.match(/data-resumo-final[^>]*>([^<]*)</)?.[1] ?? '';
-    expect(resumo).toMatch(/corrig/);
+    expect(html).not.toContain('data-resumo-final');
+    // Totais montados pela tela teriam esta forma: "N lidas · M novas · K ...".
+    expect(html).not.toMatch(/\d+ lidas · /);
+    // O que sobra no lugar: a mensagem de confirmação e o link para o painel.
+    expect(html).toContain('5 lançamentos confirmados e gravados.');
+    expect(extrairLinks(html).map((l) => l.texto)).toContain('Ver no painel');
   });
 });
 
@@ -219,10 +230,10 @@ describe('B9 QA: Server Actions (fonte falsa)', () => {
     expect(descartar).toHaveBeenCalledTimes(2);
   });
 
-  // BUG B9-QA-1 (alto): falha no meio do "Descartar print". A linha "a" já foi descartada no
+  // Regressão B9-QA-1 (corrigido em c2f36ea) (alto): falha no meio do "Descartar print". A linha "a" já foi descartada no
   // banco, mas a ação não revalida a tela (atualizarTela só revalida em ok) e a mensagem é só a
   // do contrato, sem dizer que parte foi descartada.
-  it('[BUG B9-QA-1] falha no meio: a tela é revalidada, porque a linha "a" já saiu', async () => {
+  it('regressão B9-QA-1: falha no meio: a tela é revalidada, porque a linha "a" já saiu', async () => {
     const descartar = vi
       .fn()
       .mockResolvedValueOnce(OK)
@@ -232,7 +243,7 @@ describe('B9 QA: Server Actions (fonte falsa)', () => {
     expect(revalidatePath).toHaveBeenCalledWith(PAGINAS.revisao);
   });
 
-  it('[BUG B9-QA-1] falha no meio: a mensagem diz que parte foi descartada (1 de 3)', async () => {
+  it('regressão B9-QA-1: falha no meio: a mensagem diz que parte foi descartada (1 de 3)', async () => {
     const descartar = vi
       .fn()
       .mockResolvedValueOnce(OK)
@@ -243,9 +254,9 @@ describe('B9 QA: Server Actions (fonte falsa)', () => {
     expect(r.mensagem).toMatch(/1 (de 3 )?linha|parte|já foi descartad/i);
   });
 
-  // BUG B9-QA-2 (alto): exceção no meio (rede, por exemplo). O cliente cai no ERRO_ACAO, que diz
+  // Regressão B9-QA-2 (corrigido em c2f36ea) (alto): exceção no meio (rede, por exemplo). O cliente cai no ERRO_ACAO, que diz
   // "nada foi gravado", mas a linha "a" já foi descartada. A mensagem mente.
-  it('[BUG B9-QA-2] exceção no meio: o usuário não ouve "nada foi gravado" se uma linha já saiu', async () => {
+  it('regressão B9-QA-2: exceção no meio: o usuário não ouve "nada foi gravado" se uma linha já saiu', async () => {
     const descartar = vi
       .fn()
       .mockResolvedValueOnce(OK)
@@ -381,14 +392,14 @@ describe('B9 QA: validação pura da tela (propriedades)', () => {
     }
   });
 
-  // BUG B9-QA-6 (baixa): o regex só checa o formato AAAA-MM-DD. O input type=date do navegador
+  // Regressão B9-QA-6 (corrigido em c2f36ea) (baixa): o regex só checa o formato AAAA-MM-DD. O input type=date do navegador
   // costuma impedir isso, mas a validação da tela aceita datas inexistentes.
-  it('[BUG B9-QA-6] data inventada (31 de fevereiro) é barrada pela validação da nova linha', () => {
+  it('regressão B9-QA-6: data inventada (31 de fevereiro) é barrada pela validação da nova linha', () => {
     const r = validarNovaLinha({ data: '2026-02-31', descricao: 'Pão', valor: '1,00' });
     expect(r.ok).toBe(false);
   });
 
-  it('[BUG B9-QA-6] linha com mês 13 é barrada pela validação', () => {
+  it('regressão B9-QA-6: linha com mês 13 é barrada pela validação', () => {
     expect(validarNovaLinha({ data: '2026-13-01', descricao: 'Pão', valor: '1,00' }).ok).toBe(
       false,
     );
