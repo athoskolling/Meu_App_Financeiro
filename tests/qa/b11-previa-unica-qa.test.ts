@@ -16,7 +16,8 @@ import {
 } from '../../src/components/previa/dados';
 import { fontePrevia } from '../../src/components/previa/fonte-previa';
 import { formatarMoedaPrevia } from '../../src/components/previa/formatar';
-import { ROTAS_PREVIA } from '../../src/components/previa/rotas';
+import { obterEstadosPreviaRevisao } from '../../src/components/previa/importar';
+import { hrefRevisao, hrefTransacoes } from '../../src/contrato';
 
 const PASTA_PREVIA = path.resolve(process.cwd(), 'src/components/previa');
 
@@ -73,7 +74,7 @@ describe('QA B11: Coerência entre telas da prévia a partir da fonte única', (
       fontePrevia.contas(),
       fontePrevia.painel(),
       fontePrevia.transacoes({}),
-      fontePrevia.revisarPrint({ demo: 'confere' }),
+      fontePrevia.revisarPrint({ importId: 'confere' }),
     ]);
 
     for (const id of ['santander', 'nubank-conta', 'nubank-cartao', 'caju']) {
@@ -123,7 +124,8 @@ describe('QA B11: Coerência entre telas da prévia a partir da fonte única', (
     for (const mes of ['2026-10', '2026-09']) {
       const base = await fontePrevia.transacoes({ mes });
 
-      for (const conta of base.opcoesConta) {
+      // Sem filtro = todas (o antigo "Todas"), mais cada conta pelo id.
+      for (const conta of [undefined, ...base.opcoesConta.map((o) => o.valor)]) {
         const vm = await fontePrevia.transacoes({ mes, conta });
         const somaCentavos = vm.linhas
           .filter((l) => l.tipo === 'despesa')
@@ -131,7 +133,7 @@ describe('QA B11: Coerência entre telas da prévia a partir da fonte única', (
         expect(vm.gastosFiltroTexto).toBe(formatarMoedaPrevia(somaCentavos, { comSinal: true }));
       }
 
-      for (const categoria of base.opcoesCategoria) {
+      for (const categoria of [undefined, ...base.opcoesCategoria.map((o) => o.valor)]) {
         const vm = await fontePrevia.transacoes({ mes, categoria });
         const somaCentavos = vm.linhas
           .filter((l) => l.tipo === 'despesa')
@@ -141,8 +143,8 @@ describe('QA B11: Coerência entre telas da prévia a partir da fonte única', (
 
       const combinado = await fontePrevia.transacoes({
         mes,
-        conta: 'Nubank cartão',
-        categoria: 'Mercado',
+        conta: 'nubank-cartao',
+        categoria: 'cat-mercado',
       });
       expect(combinado.gastosFiltroTexto).toBe('Prévia (total no servidor)');
 
@@ -151,12 +153,11 @@ describe('QA B11: Coerência entre telas da prévia a partir da fonte única', (
     }
   });
 
-  it('usa os links gerados por ROTAS_PREVIA nas ações e cartões da prévia', async () => {
-    const [painel, transacoes, enviar, revisar, rCriar, rReceber, rConfirmar] = await Promise.all([
+  it('usa os links gerados pelas funções do contrato nas ações e cartões da prévia', async () => {
+    const [painel, transacoes, enviar, rCriar, rReceber, rConfirmar] = await Promise.all([
       fontePrevia.painel(),
       fontePrevia.transacoes({}),
       fontePrevia.enviarPrint(),
-      fontePrevia.revisarPrint({}),
       fontePrevia.criarLancamento({
         contaId: 'Santander',
         data: '2026-10-14',
@@ -172,26 +173,24 @@ describe('QA B11: Coerência entre telas da prévia a partir da fonte única', (
     ]);
 
     expect(painel.pendencias.find((p) => p.id === 'pend-nubank')?.href).toBe(
-      ROTAS_PREVIA.transacoes({ conta: 'Nubank conta' }),
+      hrefTransacoes({ conta: 'nubank-conta' }),
     );
-    expect(transacoes.alertaDivergencia?.hrefAcao).toBe(
-      ROTAS_PREVIA.transacoes({ conta: 'Nubank conta' }),
-    );
-    expect(enviar.hrefDestino).toBe(ROTAS_PREVIA.revisarImportacao());
-    expect(revisar.estadosPrevia?.map((e) => e.href)).toEqual([
-      ROTAS_PREVIA.revisarImportacao('aguardando'),
-      ROTAS_PREVIA.revisarImportacao('erro'),
-      ROTAS_PREVIA.revisarImportacao('confere'),
-      ROTAS_PREVIA.revisarImportacao('confirmado'),
+    expect(transacoes.alertaDivergencia?.hrefAcao).toBe(hrefTransacoes({ conta: 'nubank-conta' }));
+    expect(enviar.hrefDestino).toBe(hrefRevisao());
+    expect(obterEstadosPreviaRevisao().map((e) => e.href)).toEqual([
+      hrefRevisao({ importId: 'aguardando' }),
+      hrefRevisao({ importId: 'erro' }),
+      hrefRevisao({ importId: 'confere' }),
+      hrefRevisao({ importId: 'confirmado' }),
     ]);
-    expect(rCriar).toMatchObject({ ok: true, redirecionarPara: ROTAS_PREVIA.transacoes() });
+    expect(rCriar).toMatchObject({ ok: true, redirecionarPara: hrefTransacoes() });
     expect(rReceber).toMatchObject({
       ok: true,
-      redirecionarPara: ROTAS_PREVIA.revisarImportacao('aguardando'),
+      redirecionarPara: hrefRevisao({ importId: 'aguardando' }),
     });
     expect(rConfirmar).toMatchObject({
       ok: true,
-      redirecionarPara: ROTAS_PREVIA.revisarImportacao('confirmado'),
+      redirecionarPara: hrefRevisao({ importId: 'confirmado' }),
     });
   });
 });
@@ -261,7 +260,7 @@ describe('QA B11: Auditoria estática de fonte única em src/components/previa/'
       '2026-10-28',
       'mov-',
       '/transacoes?conta=',
-      '/importar/revisar?estado=',
+      '/importar/revisar?importId=',
       '1.284,07',
       '2.016,33',
       '612,30',
