@@ -1,4 +1,10 @@
-import type { EnviarPrintVM, LinhaExtraidaVM, RevisarPrintVM } from '../../contrato';
+import type { EstadoPreviaTela } from '../importar/TelaRevisarPrint';
+import {
+  hrefRevisao,
+  type EnviarPrintVM,
+  type LinhaExtraidaVM,
+  type RevisarPrintVM,
+} from '../../contrato';
 import {
   CONFERENCIA_PRINT_DADOS,
   CONTAS_DADOS_PREVIA,
@@ -13,7 +19,12 @@ import {
   formatarDecimalPrevia,
   formatarMoedaPrevia,
 } from './formatar';
-import { type CodigoEstadoRevisaoPrevia, ROTAS_PREVIA } from './rotas';
+
+/**
+ * Cenários de demonstração da tela de revisão (só da prévia, fora do contrato, ADR-0032).
+ * Na prévia, o `importId` escolhe o cenário; outro valor cai em `aguardando`.
+ */
+export type CodigoEstadoRevisaoPrevia = 'aguardando' | 'erro' | 'confere' | 'confirmado';
 
 const { caju } = CONTAS_DADOS_PREVIA;
 const COBERTURA_TEXTO = `${diaDaDataPrevia(caju.coberturaInicioData)} a ${formatarDataCurtaPrevia(caju.ultimoPrintData)}`;
@@ -31,21 +42,9 @@ export const ENVIAR_PRINT_PREVIA: EnviarPrintVM = {
     'Revise as linhas lidas antes de confirmar.',
   ],
   avisoPrivacidade: 'Deixe nome e número do cartão fora do recorte. A imagem não é guardada.',
-  hrefDestino: ROTAS_PREVIA.revisarImportacao(),
+  hrefDestino: hrefRevisao(),
   rotuloBotao: 'Escolher print',
 };
-
-const BARRAS_PREVIA_RECORTE: string[] = [
-  '62%',
-  '48%',
-  '70%',
-  '54%',
-  '66%',
-  '44%',
-  '58%',
-  '72%',
-  '50%',
-];
 
 const ROTULO_CAMPO_DESTAQUE = `Valor de ${LINHA_DESTAQUE.descricao} em ${formatarDataCurtaPrevia(LINHA_DESTAQUE.data)}`;
 const TOTAL_NOVAS = 2 + PRINT_CAJU_DADOS_PREVIA.linhasNovasExtra.length;
@@ -75,6 +74,7 @@ function montarLinhasPrevia(
       descricao: LINHA_DESTAQUE.descricao,
       edicao: {
         chave: `${codigo}-${valorInicial}`,
+        prefixo: LINHA_DESTAQUE.valorCentavos < 0 ? '−R$' : '+R$',
         valorInicial,
         rotuloCampo: ROTULO_CAMPO_DESTAQUE,
       },
@@ -110,7 +110,6 @@ const BASE_REVISAR_PRINT = {
   totalIgnoradas: TOTAL_IGNORADAS,
   textoCobertura: `Cobre ${COBERTURA_TEXTO}, sem lacuna com o print anterior`,
   textoAjudaDestaque: `O app leu o valor de ${LINHA_DESTAQUE.descricao} como 31,5?. Digite o valor certo com duas casas, por exemplo ${formatarDecimalPrevia(VALOR_DESTAQUE_CORRETO_CENTAVOS)}.`,
-  barrasPrevia: BARRAS_PREVIA_RECORTE,
 } as const;
 
 const MENSAGEM_SALDO_CONFERE = `Saldo anterior ${formatarMoedaPrevia(caju.saldoSetembroCentavos)}, menos ${formatarMoedaPrevia(CONFERENCIA_PRINT_DADOS.totalNovasCentavos)} em lançamentos novos, dá ${formatarMoedaPrevia(CONFERENCIA_PRINT_DADOS.saldoConfereCentavos)}. Esse é o saldo que aparece no print.`;
@@ -118,7 +117,7 @@ const MENSAGEM_SALDO_CONFERE = `Saldo anterior ${formatarMoedaPrevia(caju.saldoS
 interface CenarioRevisar {
   codigo: CodigoEstadoRevisaoPrevia;
   rotulo: string;
-  vm: Omit<RevisarPrintVM, 'estadosPrevia'>;
+  vm: Omit<RevisarPrintVM, 'importId'>;
 }
 
 const VALOR_CORRETO_TEXTO = formatarDecimalPrevia(VALOR_DESTAQUE_CORRETO_CENTAVOS);
@@ -201,14 +200,20 @@ const CENARIOS_POR_CODIGO = new Map<string, CenarioRevisar>(
   CENARIOS_REVISAR.map((cenario) => [cenario.codigo, cenario]),
 );
 
-export function obterRevisarPrintPrevia(estadoParam?: string): RevisarPrintVM {
-  const selecionado = CENARIOS_POR_CODIGO.get(estadoParam ?? '') ?? CENARIO_PADRAO;
-  return {
-    ...selecionado.vm,
-    estadosPrevia: CENARIOS_REVISAR.map((cenario) => ({
-      href: ROTAS_PREVIA.revisarImportacao(cenario.codigo),
-      rotulo: cenario.rotulo,
-      ativo: cenario.codigo === selecionado.codigo,
-    })),
-  };
+function cenarioSelecionado(importId?: string): CenarioRevisar {
+  return CENARIOS_POR_CODIGO.get(importId ?? '') ?? CENARIO_PADRAO;
+}
+
+export function obterRevisarPrintPrevia(importId?: string): RevisarPrintVM {
+  const selecionado = cenarioSelecionado(importId);
+  return { ...selecionado.vm, importId: selecionado.codigo };
+}
+
+export function obterEstadosPreviaRevisao(importId?: string): EstadoPreviaTela[] {
+  const selecionado = cenarioSelecionado(importId);
+  return CENARIOS_REVISAR.map((cenario) => ({
+    href: hrefRevisao({ importId: cenario.codigo }),
+    rotulo: cenario.rotulo,
+    ativo: cenario.codigo === selecionado.codigo,
+  }));
 }

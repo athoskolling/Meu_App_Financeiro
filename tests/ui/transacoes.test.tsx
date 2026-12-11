@@ -21,7 +21,7 @@ describe('T4.4a: Tela Transações (/transacoes)', () => {
     );
     const h1 = extrairTags(html, 'h1')[0];
     const linkDivergencia = extrairLinks(html).find(
-      (l) => l.href === '/transacoes?conta=Nubank+conta',
+      (l) => l.href === '/transacoes?conta=nubank-conta',
     );
 
     expect(textoLimpo(h1?.conteudo ?? '')).toBe('Transações');
@@ -44,7 +44,7 @@ describe('T4.4a: Tela Transações (/transacoes)', () => {
 
   it('2. filtra por conta=Nubank conta exibindo apenas as 2 linhas da conta e contagem correspondente', async () => {
     const html = renderToStaticMarkup(
-      await PaginaTransacoes({ searchParams: Promise.resolve({ conta: 'Nubank conta' }) }),
+      await PaginaTransacoes({ searchParams: Promise.resolve({ conta: 'nubank-conta' }) }),
     );
     const corpoTabela = extrairTbody(html);
 
@@ -59,7 +59,7 @@ describe('T4.4a: Tela Transações (/transacoes)', () => {
 
   it('3. exibe estado vazio sem <table> e com link Limpar filtros para /transacoes quando busca não encontra resultados', async () => {
     const html = renderToStaticMarkup(
-      await PaginaTransacoes({ searchParams: Promise.resolve({ q: 'inexistente-xyz' }) }),
+      await PaginaTransacoes({ searchParams: Promise.resolve({ busca: 'inexistente-xyz' }) }),
     );
     const linkLimpar = extrairLinks(html).find((l) => l.texto === 'Limpar filtros');
 
@@ -91,13 +91,13 @@ describe('T4.4a: Tela Transações (/transacoes)', () => {
     expect(textoLimpo(labelCat?.conteudo ?? '')).toBe('Categoria');
     expect(obterAtributo(selectCat?.attrs ?? '', 'name')).toBe('categoria');
     expect(textoLimpo(labelBusca?.conteudo ?? '')).toBe('Buscar na descrição');
-    expect(obterAtributo(inputBusca?.attrs ?? '', 'name')).toBe('q');
+    expect(obterAtributo(inputBusca?.attrs ?? '', 'name')).toBe('busca');
   });
 
   it('5. segurança XSS: escapa payload em searchParams q sem renderizar tag <script> crua no HTML', async () => {
     const html = renderToStaticMarkup(
       await PaginaTransacoes({
-        searchParams: Promise.resolve({ q: '<script>alert(1)</script>' }),
+        searchParams: Promise.resolve({ busca: '<script>alert(1)</script>' }),
       }),
     );
 
@@ -108,18 +108,16 @@ describe('T4.4a: Tela Transações (/transacoes)', () => {
 
   it('6. BarraFiltros altera key do <form> quando filtros mudam e reflete opções selecionadas e busca', () => {
     const elemInicial = BarraFiltros({
-      opcoesConta: ['Todas as contas', 'Nubank conta'],
-      opcoesCategoria: ['Todas as categorias', 'Mercado'],
-      filtroConta: 'Todas as contas',
-      filtroCategoria: 'Todas as categorias',
+      opcoesConta: [{ valor: 'nubank-conta', rotulo: 'Nubank conta' }],
+      opcoesCategoria: [{ valor: 'cat-mercado', rotulo: 'Mercado' }],
       filtroBusca: '',
     });
 
     const elemFiltrado = BarraFiltros({
-      opcoesConta: ['Todas as contas', 'Nubank conta'],
-      opcoesCategoria: ['Todas as categorias', 'Mercado'],
-      filtroConta: 'Nubank conta',
-      filtroCategoria: 'Mercado',
+      opcoesConta: [{ valor: 'nubank-conta', rotulo: 'Nubank conta' }],
+      opcoesCategoria: [{ valor: 'cat-mercado', rotulo: 'Mercado' }],
+      filtroConta: 'nubank-conta',
+      filtroCategoria: 'cat-mercado',
       filtroBusca: 'uber',
     });
 
@@ -134,7 +132,7 @@ describe('T4.4a: Tela Transações (/transacoes)', () => {
       (i) => obterAtributo(i.attrs, 'id') === 'f-busca',
     );
 
-    expect(opcoesSelecionadasFiltrado).toEqual(['Nubank conta', 'Mercado']);
+    expect(opcoesSelecionadasFiltrado).toEqual(['nubank-conta', 'cat-mercado']);
     expect(obterAtributo(inputFiltrado?.attrs ?? '', 'value')).toBe('uber');
 
     const htmlLimpo = renderToStaticMarkup(elemInicial);
@@ -145,7 +143,8 @@ describe('T4.4a: Tela Transações (/transacoes)', () => {
       (i) => obterAtributo(i.attrs, 'id') === 'f-busca',
     );
 
-    expect(opcoesSelecionadasLimpo).toEqual(['Todas as contas', 'Todas as categorias']);
+    // Sem filtro, a opção "Todas" (valor vazio) é a selecionada.
+    expect(opcoesSelecionadasLimpo).toEqual(['', '']);
     expect(obterAtributo(inputLimpo?.attrs ?? '', 'value')).toBe('');
   });
 
@@ -169,7 +168,7 @@ describe('T4.4a: Tela Transações (/transacoes)', () => {
 
     const htmlVazioSetembro = renderToStaticMarkup(
       await PaginaTransacoes({
-        searchParams: Promise.resolve({ mes: '2026-09', q: 'inexistente-xyz' }),
+        searchParams: Promise.resolve({ mes: '2026-09', busca: 'inexistente-xyz' }),
       }),
     );
     const linkLimpar = extrairLinks(htmlVazioSetembro).find((l) => l.texto === 'Limpar filtros');

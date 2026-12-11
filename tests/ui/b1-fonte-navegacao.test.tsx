@@ -12,7 +12,7 @@ import type {
   TransacoesVM,
 } from '../../src/contrato';
 import { fontePrevia } from '../../src/components/previa/fonte-previa';
-import { extrairLinks, extrairTags, obterAtributo, temAtributo, textoLimpo } from './html';
+import { extrairLinks, extrairTags, obterAtributo, textoLimpo } from './html';
 
 const { mockObterFonte } = vi.hoisted(() => ({
   mockObterFonte: vi.fn<() => Promise<FonteDeDados>>(),
@@ -63,7 +63,6 @@ function criarFonteFalsa(opcoes: FonteFalsaOpcoes) {
       opcoes.cabecalho ?? {
         rotuloStatus:
           opcoes.modo === 'real' ? 'Sincronizado hoje, 09:40' : 'Sincronizado hoje, 06:12',
-        emPrevia: opcoes.modo === 'previa',
       },
     ),
   );
@@ -137,7 +136,7 @@ describe('B1: AppLayout e FaixaPrevia controlados pelo modo da FonteDeDados', ()
   it('oculta FaixaPrevia e usa cabeçalho da fonte quando fonte.modo === "real"', async () => {
     const { fonte, espioes } = criarFonteFalsa({
       modo: 'real',
-      cabecalho: { rotuloStatus: 'Sincronizado hoje, 09:40', emPrevia: false },
+      cabecalho: { rotuloStatus: 'Sincronizado hoje, 09:40' },
     });
     mockObterFonte.mockResolvedValue(fonte);
 
@@ -163,7 +162,7 @@ describe('B1: AppLayout e FaixaPrevia controlados pelo modo da FonteDeDados', ()
   it('exibe FaixaPrevia e marca botão de sincronização como em prévia quando fonte.modo === "previa"', async () => {
     const { fonte, espioes } = criarFonteFalsa({
       modo: 'previa',
-      cabecalho: { rotuloStatus: 'Sincronizado hoje, 06:12', emPrevia: true },
+      cabecalho: { rotuloStatus: 'Sincronizado hoje, 06:12' },
     });
     mockObterFonte.mockResolvedValue(fonte);
 
@@ -194,8 +193,6 @@ describe('B1: Páginas assíncronas delegam à obterFonte() e renderizam links d
     const vmCustomizado: ResumoPainelVM = {
       ...base,
       mesTitulo: 'Agosto de 2026',
-      podeVoltarMes: true,
-      podeAvancarMes: true,
       hrefMesAnterior: '/?mes=2026-07',
       hrefMesSeguinte: '/?mes=2026-09',
     };
@@ -239,12 +236,11 @@ describe('B1: Páginas assíncronas delegam à obterFonte() e renderizam links d
     },
   );
 
-  it('PaginaTransacoes repassa mes, conta, categoria e q como busca e renderiza links de mês do VM', async () => {
+  it('PaginaTransacoes repassa mes, conta, categoria e busca e renderiza links de mês do VM', async () => {
     const base = await fontePrevia.transacoes({});
     const vmCustomizado: TransacoesVM = {
       ...base,
       mesTitulo: 'Agosto de 2026',
-      rotuloMesAnterior: 'Carregar lançamentos de julho',
       hrefMesAnterior: '/transacoes?mes=2026-07',
       hrefMesSeguinte: '/transacoes?mes=2026-09',
     };
@@ -255,9 +251,9 @@ describe('B1: Páginas assíncronas delegam à obterFonte() e renderizam links d
       await PaginaTransacoes({
         searchParams: Promise.resolve({
           mes: '2026-08',
-          conta: 'Santander',
-          categoria: 'Mercado',
-          q: 'zaffari',
+          conta: 'santander',
+          categoria: 'cat-mercado',
+          busca: 'zaffari',
         }),
       }),
     );
@@ -268,34 +264,28 @@ describe('B1: Páginas assíncronas delegam à obterFonte() e renderizam links d
 
     expect(espioes.transacoes).toHaveBeenCalledWith({
       mes: '2026-08',
-      conta: 'Santander',
-      categoria: 'Mercado',
+      conta: 'santander',
+      categoria: 'cat-mercado',
       busca: 'zaffari',
     });
     expect(navMeses).toBeDefined();
-    expect(links.find((l) => l.texto === 'Carregar lançamentos de julho')?.href).toBe(
-      '/transacoes?mes=2026-07',
-    );
+    expect(links.find((l) => l.texto === 'Ver mês anterior')?.href).toBe('/transacoes?mes=2026-07');
     expect(links.find((l) => l.texto === 'Próximo mês')?.href).toBe('/transacoes?mes=2026-09');
     expect(html).not.toMatch(/#[0-9a-fA-F]{3,8}/);
   });
 
-  it('TelaTransacoes renderiza botão disabled quando não há hrefMesAnterior mas há rotuloMesAnterior', async () => {
+  it('TelaTransacoes não renderiza a navegação de meses quando o VM não traz links', async () => {
     const base = await fontePrevia.transacoes({});
     const vmSemLinks: TransacoesVM = {
       ...base,
-      rotuloMesAnterior: 'Sem meses anteriores',
       hrefMesAnterior: undefined,
       hrefMesSeguinte: undefined,
     };
 
     const html = renderToStaticMarkup(<TelaTransacoes vm={vmSemLinks} />);
-    const botao = extrairTags(html, 'button').find(
-      (b) => textoLimpo(b.conteudo) === 'Sem meses anteriores',
-    );
 
-    expect(botao).toBeDefined();
-    expect(temAtributo(botao!.attrs, 'disabled')).toBe(true);
+    expect(html).not.toContain('Navegação entre meses');
+    expect(html).not.toContain('Ver mês anterior');
   });
 
   it('PaginaContas chama fonte.contas() e renderiza o ViewModel entregue', async () => {
@@ -334,13 +324,12 @@ describe('B1: Páginas assíncronas delegam à obterFonte() e renderizam links d
     expect(html).not.toMatch(/#[0-9a-fA-F]{3,8}/);
   });
 
-  it('PaginaRevisarPrint repassa importId e estado (demo) para fonte.revisarPrint()', async () => {
-    const base = await fontePrevia.revisarPrint({ demo: 'confere' });
+  it('PaginaRevisarPrint repassa o importId para fonte.revisarPrint()', async () => {
+    const base = await fontePrevia.revisarPrint({ importId: 'confere' });
     const vmCustomizado: RevisarPrintVM = {
       ...base,
       importId: 'imp-99',
       subtitulo: 'Importação imp-99 pronta para conferência.',
-      estadosPrevia: undefined,
     };
     const { fonte, espioes } = criarFonteFalsa({ modo: 'real', revisarPrint: vmCustomizado });
     mockObterFonte.mockResolvedValue(fonte);
@@ -351,17 +340,14 @@ describe('B1: Páginas assíncronas delegam à obterFonte() e renderizam links d
       }),
     );
 
-    expect(espioes.revisarPrint).toHaveBeenCalledWith({ importId: 'imp-99', demo: 'confere' });
+    expect(espioes.revisarPrint).toHaveBeenCalledWith({ importId: 'imp-99' });
     expect(html).toContain('Importação imp-99 pronta para conferência.');
     expect(html).not.toContain('Prévia dos estados:');
     expect(html).not.toMatch(/#[0-9a-fA-F]{3,8}/);
 
     await PaginaRevisarPrint({
-      searchParams: Promise.resolve({ importId: '', estado: ['erro'] }),
+      searchParams: Promise.resolve({ importId: ['erro'] }),
     });
-    expect(espioes.revisarPrint).toHaveBeenLastCalledWith({
-      importId: undefined,
-      demo: undefined,
-    });
+    expect(espioes.revisarPrint).toHaveBeenLastCalledWith({ importId: undefined });
   });
 });

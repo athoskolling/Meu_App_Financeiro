@@ -1,12 +1,13 @@
 // Métodos da fonte real para a tela de transações (A26): lista, recategorizar e excluir.
 // Fica fora de fonte-real.ts para não colidir com as outras issues; lá só entra a ligação.
 
-import type {
-  ExcluirTransacaoEntrada,
-  FiltrosTransacoes,
-  RecategorizarEntrada,
-  ResultadoAcao,
-  TransacoesVM,
+import {
+  hrefTransacoes,
+  type ExcluirTransacaoEntrada,
+  type FiltrosTransacoes,
+  type RecategorizarEntrada,
+  type ResultadoAcao,
+  type TransacoesVM,
 } from '../contrato';
 import {
   excluirTransacaoLogica,
@@ -51,7 +52,17 @@ export function criarMetodosTransacoes(deps: DependenciasTransacoesFonte) {
   return {
     transacoes: async (filtros: FiltrosTransacoes): Promise<TransacoesVM> => {
       try {
-        return await listarTransacoes(dependencias(), filtros);
+        const { mesAnterior, mesSeguinte, ...lista } = await listarTransacoes(
+          dependencias(),
+          filtros,
+        );
+        return {
+          ...lista,
+          hrefMesAnterior: hrefTransacoes({ mes: mesAnterior }),
+          ...(mesSeguinte !== undefined
+            ? { hrefMesSeguinte: hrefTransacoes({ mes: mesSeguinte }) }
+            : {}),
+        };
       } catch (e) {
         // Sem valores nem descrições: o log só guarda o nome e o código do erro.
         log.error('transacoes_falhou', e);
@@ -60,7 +71,7 @@ export function criarMetodosTransacoes(deps: DependenciasTransacoesFonte) {
     },
     recategorizar: async (entrada: RecategorizarEntrada): Promise<ResultadoAcao> => {
       try {
-        return paraAcao(await recategorizarTransacao(dependencias(), entrada), '/transacoes');
+        return paraAcao(await recategorizarTransacao(dependencias(), entrada), hrefTransacoes());
       } catch (e) {
         log.error('recategorizar_falhou', e);
         return { ok: false, mensagem: ERRO_GENERICO };
@@ -68,7 +79,7 @@ export function criarMetodosTransacoes(deps: DependenciasTransacoesFonte) {
     },
     excluirTransacao: async (entrada: ExcluirTransacaoEntrada): Promise<ResultadoAcao> => {
       try {
-        return paraAcao(await excluirTransacaoLogica(dependencias(), entrada), '/transacoes');
+        return paraAcao(await excluirTransacaoLogica(dependencias(), entrada), hrefTransacoes());
       } catch (e) {
         log.error('excluir_transacao_falhou', e);
         return { ok: false, mensagem: ERRO_GENERICO };

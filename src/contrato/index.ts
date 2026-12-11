@@ -2,3 +2,4 @@
 export * from './viewmodels';
 export * from './fonte';
 export * from './rotas';
+export * from './paginas';

@@ -1,8 +1,8 @@
 import { timingSafeEqual } from 'node:crypto';
-import { ROTAS } from '../../contrato';
+import { PAGINAS, ROTAS } from '../../contrato';
 
 /** Página de login (rota de tela, não de API). */
-export const PAGINA_ENTRAR = '/entrar';
+export const PAGINA_ENTRAR = PAGINAS.entrar;
 
 export type ErroLogin = 'recusado' | 'falha';
 

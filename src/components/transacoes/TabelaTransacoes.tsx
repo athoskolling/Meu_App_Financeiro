@@ -1,4 +1,4 @@
-import type { LinhaTransacaoVM } from '../../contrato';
+import { hrefTransacoes, type LinhaTransacaoVM } from '../../contrato';
 import { EstadoVazio } from '../ui/EstadoVazio';
 import { BadgeMovimentacao, CLASSE_VALOR_MOVIMENTACAO } from '../ui/Movimentacao';
 
@@ -9,7 +9,7 @@ export function TabelaTransacoes({ linhas, mes }: { linhas: LinhaTransacaoVM[]; 
         className="mt-7"
         titulo="Nenhum lançamento com esses filtros."
         descricao="Apague a busca ou escolha outra conta ou categoria."
-        acao={{ href: mes ? `/transacoes?mes=${mes}` : '/transacoes', rotulo: 'Limpar filtros' }}
+        acao={{ href: hrefTransacoes({ mes }), rotulo: 'Limpar filtros' }}
       />
     );
   }

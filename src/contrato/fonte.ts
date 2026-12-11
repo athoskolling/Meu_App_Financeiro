@@ -15,7 +15,10 @@ import type {
 } from './viewmodels';
 import type { FormatoExportacao } from './rotas';
 
-/** Resultado de toda ação. Mensagens já escritas para o usuário, com ação quando houver (spec 14). */
+/**
+ * Resultado de toda ação. Mensagens já escritas para o usuário, com ação quando houver (spec 14).
+ * `redirecionarPara` é um endereço montado pelas funções de `paginas.ts`.
+ */
 export type ResultadoAcao =
   | { ok: true; mensagem?: string; redirecionarPara?: string }
   | { ok: false; mensagem: string; campos?: Readonly<Record<string, string>> };
@@ -23,7 +26,9 @@ export type ResultadoAcao =
 export interface FiltrosTransacoes {
   /** `YYYY-MM`; ausente = mês atual. */
   mes?: string;
+  /** Id da conta (`OpcaoVM.valor`); ausente = todas. */
   conta?: string;
+  /** Id da categoria (`OpcaoVM.valor`); ausente = todas. */
   categoria?: string;
   busca?: string;
 }
@@ -31,8 +36,6 @@ export interface FiltrosTransacoes {
 export interface ParametrosRevisao {
   /** Id da importação em revisão. */
   importId?: string;
-  /** Só a fonte de prévia usa: escolhe o cenário de demonstração (`aguardando`, `erro`, `confere`, `confirmado`). */
-  demo?: string;
 }
 
 export interface NovoLancamentoEntrada {

@@ -15,7 +15,7 @@ import {
 describe('QA T4.4a: Filtros individuais em /transacoes', () => {
   it('filtra por conta=Santander exibindo 2 lançamentos (Spotify e Pix recebido) e gasto −R$ 21,90', async () => {
     const html = renderToStaticMarkup(
-      await PaginaTransacoes({ searchParams: Promise.resolve({ conta: 'Santander' }) }),
+      await PaginaTransacoes({ searchParams: Promise.resolve({ conta: 'santander' }) }),
     );
     const tbody = extrairTbody(html);
 
@@ -30,7 +30,7 @@ describe('QA T4.4a: Filtros individuais em /transacoes', () => {
 
   it('filtra por conta=Caju exibindo 2 lançamentos e gasto −R$ 44,30', async () => {
     const html = renderToStaticMarkup(
-      await PaginaTransacoes({ searchParams: Promise.resolve({ conta: 'Caju' }) }),
+      await PaginaTransacoes({ searchParams: Promise.resolve({ conta: 'caju' }) }),
     );
     const tbody = extrairTbody(html);
 
@@ -43,7 +43,7 @@ describe('QA T4.4a: Filtros individuais em /transacoes', () => {
 
   it('filtra por conta=Nubank cartão exibindo 4 lançamentos e gasto −R$ 347,12', async () => {
     const html = renderToStaticMarkup(
-      await PaginaTransacoes({ searchParams: Promise.resolve({ conta: 'Nubank cartão' }) }),
+      await PaginaTransacoes({ searchParams: Promise.resolve({ conta: 'nubank-cartao' }) }),
     );
     const tbody = extrairTbody(html);
 
@@ -58,7 +58,7 @@ describe('QA T4.4a: Filtros individuais em /transacoes', () => {
 
   it('filtra por categoria=Mercado exibindo 1 lançamento no singular e gasto −R$ 187,42', async () => {
     const html = renderToStaticMarkup(
-      await PaginaTransacoes({ searchParams: Promise.resolve({ categoria: 'Mercado' }) }),
+      await PaginaTransacoes({ searchParams: Promise.resolve({ categoria: 'cat-mercado' }) }),
     );
     const tbody = extrairTbody(html);
 
@@ -71,7 +71,7 @@ describe('QA T4.4a: Filtros individuais em /transacoes', () => {
 
   it('filtra por categoria=Guardado exibindo 1 lançamento fora dos gastos e gasto R$ 0,00', async () => {
     const html = renderToStaticMarkup(
-      await PaginaTransacoes({ searchParams: Promise.resolve({ categoria: 'Guardado' }) }),
+      await PaginaTransacoes({ searchParams: Promise.resolve({ categoria: 'cat-guardado' }) }),
     );
     const tbody = extrairTbody(html);
 
@@ -85,12 +85,12 @@ describe('QA T4.4a: Filtros individuais em /transacoes', () => {
 });
 
 describe('QA T4.4a: Bordas de searchParams inválidos e maliciosos', () => {
-  it('ignora arrays em conta/q e chaves de protótipo (__proto__, constructor) sem quebrar nem vazar dados', async () => {
+  it('ignora arrays em conta/busca e chaves de protótipo (__proto__, constructor) sem quebrar nem vazar dados', async () => {
     const htmlArray = renderToStaticMarkup(
       await PaginaTransacoes({
         searchParams: Promise.resolve({
-          conta: ['Nubank conta'],
-          q: ['uber'],
+          conta: ['nubank-conta'],
+          busca: ['uber'],
         }),
       }),
     );
@@ -115,8 +115,8 @@ describe('QA T4.4a: Bordas de searchParams inválidos e maliciosos', () => {
     const html = renderToStaticMarkup(
       await PaginaTransacoes({
         searchParams: Promise.resolve({
-          conta: 'Nubank cartão',
-          categoria: 'Mercado',
+          conta: 'nubank-cartao',
+          categoria: 'cat-mercado',
         }),
       }),
     );
@@ -130,7 +130,7 @@ describe('QA T4.4a: Bordas de searchParams inválidos e maliciosos', () => {
 describe('QA T4.4a: Busca case-insensitive', () => {
   it('busca case-insensitive e com espaços extras (zaffari e "  UBER  ") encontra 1 lançamento no singular', async () => {
     const htmlZaffari = renderToStaticMarkup(
-      await PaginaTransacoes({ searchParams: Promise.resolve({ q: 'zaffari' }) }),
+      await PaginaTransacoes({ searchParams: Promise.resolve({ busca: 'zaffari' }) }),
     );
     expect(contarLinhasTbody(htmlZaffari)).toBe(1);
     expect(htmlZaffari).toContain('1 lançamento');
@@ -138,7 +138,7 @@ describe('QA T4.4a: Busca case-insensitive', () => {
     expect(extrairTbody(htmlZaffari)).toContain('Zaffari Supermercados');
 
     const htmlUber = renderToStaticMarkup(
-      await PaginaTransacoes({ searchParams: Promise.resolve({ q: '  UBER  ' }) }),
+      await PaginaTransacoes({ searchParams: Promise.resolve({ busca: '  UBER  ' }) }),
     );
     expect(contarLinhasTbody(htmlUber)).toBe(1);
     expect(htmlUber).toContain('1 lançamento');
@@ -154,7 +154,7 @@ describe('QA T4.4a: Acessibilidade e estados opcionais de TelaTransacoes', () =>
     );
     const ths = extrairTags(html, 'th');
     const linkSetembro = extrairTags(html, 'a').find(
-      (a) => textoLimpo(a.conteudo) === 'Carregar lançamentos de setembro',
+      (a) => textoLimpo(a.conteudo) === 'Ver mês anterior',
     );
 
     expect(ths.map((th) => obterAtributo(th.attrs, 'scope'))).toEqual([

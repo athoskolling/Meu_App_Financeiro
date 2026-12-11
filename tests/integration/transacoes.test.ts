@@ -103,8 +103,14 @@ describe.skipIf(!URL_TESTE)(
       });
       expect(vm.linhas[0]).toMatchObject({ tipo: 'fora_dos_gastos', categoria: 'Sem categoria' });
       expect(vm.linhas[2]).toMatchObject({ categoria: 'Lazer', categoriaId: lazer });
-      expect(vm.opcoesConta).toEqual(['Todas', 'Conta A', 'Conta B']);
-      expect(vm.opcoesCategoria).toEqual(['Todas', 'Lazer', 'Mercado']);
+      expect(vm.opcoesConta).toEqual([
+        { valor: contaA, rotulo: 'Conta A' },
+        { valor: contaB, rotulo: 'Conta B' },
+      ]);
+      expect(vm.opcoesCategoria).toEqual([
+        { valor: lazer, rotulo: 'Lazer' },
+        { valor: mercado, rotulo: 'Mercado' },
+      ]);
     });
 
     it('filtra por mês, conta, categoria e busca', async () => {
@@ -112,10 +118,10 @@ describe.skipIf(!URL_TESTE)(
       expect((await f.transacoes({ mes: '2026-09' })).linhas.map((l) => l.descricao)).toEqual([
         'PADARIA CENTRAL',
       ]);
-      expect((await f.transacoes({ conta: 'Conta B' })).linhas.map((l) => l.descricao)).toEqual([
+      expect((await f.transacoes({ conta: contaB })).linhas.map((l) => l.descricao)).toEqual([
         'Cinema Sintético',
       ]);
-      expect((await f.transacoes({ categoria: 'Lazer' })).linhas.map((l) => l.descricao)).toEqual([
+      expect((await f.transacoes({ categoria: lazer })).linhas.map((l) => l.descricao)).toEqual([
         'Cinema Sintético',
       ]);
       const busca = await f.transacoes({ busca: 'padaria' });
@@ -195,14 +201,14 @@ describe.skipIf(!URL_TESTE)(
 
     it('excluir marca deleted_at; a linha some da lista e do total, e a identidade continua ocupada', async () => {
       const f = fonte();
-      const antes = await f.transacoes({ conta: 'Conta B' });
+      const antes = await f.transacoes({ conta: contaB });
       expect(antes.gastosFiltroTexto).toBe('R$ 40,00');
       const r = await f.excluirTransacao({ transacaoId: ids.t4! });
       expect(r).toMatchObject({ ok: true });
       const [linha] = await banco.sql<{ deleted_at: Date | null }[]>`
         SELECT deleted_at FROM transactions WHERE identity_key = 't4'`;
       expect(linha?.deleted_at).not.toBeNull();
-      const depois = await f.transacoes({ conta: 'Conta B' });
+      const depois = await f.transacoes({ conta: contaB });
       expect(depois.linhas).toEqual([]);
       expect(depois.gastosFiltroTexto).toBe('R$ 0,00');
       expect((await f.transacoes({})).linhas.map((l) => l.id)).not.toContain(ids.t4);

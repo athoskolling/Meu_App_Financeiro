@@ -1,4 +1,4 @@
-import type { LinhaExtraidaVM } from '../../contrato';
+import { hrefImportar, type LinhaExtraidaVM } from '../../contrato';
 import { EstadoVazio } from '../ui/EstadoVazio';
 
 interface TabelaLinhasExtraidasProps {
@@ -18,7 +18,7 @@ export function TabelaLinhasExtraidas({ linhas }: TabelaLinhasExtraidasProps) {
         className="mt-6"
         titulo="Nenhuma linha foi lida no print."
         descricao="Tente outro print com a lista de lançamentos do Caju bem visível."
-        acao={{ href: '/importar', rotulo: 'Enviar outro print' }}
+        acao={{ href: hrefImportar(), rotulo: 'Enviar outro print' }}
       />
     );
   }
@@ -55,7 +55,7 @@ export function TabelaLinhasExtraidas({ linhas }: TabelaLinhasExtraidasProps) {
               <td className="p-3 text-right align-middle font-semibold whitespace-nowrap text-texto">
                 {linha.edicao ? (
                   <label className="inline-flex items-center gap-1.5 rounded-[8px] bg-aviso-fundo px-2 py-1">
-                    <span className="font-semibold text-aviso-texto">−R$</span>
+                    <span className="font-semibold text-aviso-texto">{linha.edicao.prefixo}</span>
                     <input
                       key={linha.edicao.chave}
                       type="text"
