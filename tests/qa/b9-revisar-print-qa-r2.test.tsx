@@ -97,7 +97,7 @@ describe('B9 QA r2: descarte em lote (linhas novas) com falha no servidor', () =
 
   // Regressão r2-1 (baixa): a exceção genérica do servidor vira "houve uma falha de conexão",
   // o que pode ser falso (um erro de código não é conexão).
-  it('[BUG R2-1 baixa] exceção que não é de conexão não é descrita como "falha de conexão"', async () => {
+  it('regressão R2-1: exceção que não é de conexão não é descrita como "falha de conexão"', async () => {
     fonteComDescarte(
       vi.fn().mockResolvedValueOnce(OK).mockRejectedValueOnce(new TypeError('x is not a function')),
     );
@@ -107,7 +107,7 @@ describe('B9 QA r2: descarte em lote (linhas novas) com falha no servidor', () =
 
   // Regressão r2-2 (cosmética, baixa): a mensagem do contrato já termina em ponto e a ação
   // acrescenta outro, gerando "mudou.. Tente de novo.".
-  it('[BUG R2-2 baixa] a mensagem não tem ponto duplo quando o contrato já põe ponto', async () => {
+  it('regressão R2-2: a mensagem não tem ponto duplo quando o contrato já põe ponto', async () => {
     fonteComDescarte(
       vi
         .fn()
@@ -120,7 +120,7 @@ describe('B9 QA r2: descarte em lote (linhas novas) com falha no servidor', () =
 
   // Regressão r2-4 (gramatical, baixa): "1 de 3" pede o plural ("linhas descartadas"), mas o
   // código usa o singular porque a contagem de removidas é 1.
-  it('[BUG R2-4 baixa] "1 de 3" tem concordância no plural: "1 de 3 linhas descartadas"', async () => {
+  it('regressão R2-4: "1 de 3" tem concordância no plural: "1 de 3 linhas descartadas"', async () => {
     fonteComDescarte(
       vi
         .fn()
@@ -133,10 +133,10 @@ describe('B9 QA r2: descarte em lote (linhas novas) com falha no servidor', () =
 });
 
 describe('B9 QA r2: erro de transporte no descarte (lado do cliente)', () => {
-  // BUG R2-3 (média): a exceção do lado do cliente (a conexão cai com a ação em andamento) cai
+  // Regressão R2-3 (média, corrigido em a8c9e0d): a exceção do lado do cliente (a conexão cai com a ação em andamento) cai
   // no ERRO_ACAO, que diz "nada foi gravado". Quem perdeu a resposta não sabe se as linhas
   // saíram; no lote, algumas podem ter saído e a tela não é atualizada.
-  it('[BUG R2-3 média] erro de transporte não afirma que nada foi gravado', async () => {
+  it('regressão R2-3: erro de transporte não afirma que nada foi gravado', async () => {
     const r = await executarAcao(() => Promise.reject(new Error('rede caiu')));
     expect(r.ok).toBe(false);
     expect(r.mensagem).not.toMatch(/nada foi gravado/i);
