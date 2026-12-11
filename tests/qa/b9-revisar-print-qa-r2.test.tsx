@@ -163,7 +163,7 @@ describe('B9 QA r2: textos do descarte', () => {
 describe('B9 QA r2: descartar linhas novas desabilitado sem linhas novas', () => {
   it('sem linhas novas: botão desabilitado, ligado a uma explicação', () => {
     const base = obterRevisarPrintPrevia('confere');
-    const semNovas = { ...base, linhas: base.linhas.filter((l) => l.duplicada) };
+    const semNovas = { ...base, totalNovas: 0, linhas: base.linhas.filter((l) => l.duplicada) };
     const html = renderToStaticMarkup(<TelaRevisarPrint vm={semNovas} acoes={acoesVazias()} />);
     const b = botao(html, 'Descartar linhas novas')!;
     expect(temAtributo(b.attrs, 'disabled')).toBe(true);
