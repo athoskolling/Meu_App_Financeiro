@@ -96,14 +96,14 @@ O QA da A34 achou quatro casos em que as regras acima **perdiam um lançamento s
 1. **Encaixe alternativo (substitui o item 2 da seção 5).** O caso vai para a revisão quando **qualquer outro encaixe válido**, de 1 linha ou mais, forte **ou fraco**, daria um resultado diferente. Também vai para a revisão quando existe outro encaixe forte, mesmo que o resultado seja igual.
    - Exemplo do QA: no banco há 3 cafés iguais, sem hora. Chega um print com 3 cafés e uma linha nova X. A regra antiga escolhia o encaixe de 3 cafés e descartava um café que podia ser real, sem nenhum aviso.
    - Isso só acontece quando há linhas repetidas na borda. Com linhas distintas, o comportamento não muda.
-2. **O que já existe aparece inteiro no meio do print novo.** Antes, isso virava aviso de lacuna e duplicava linhas. Agora vai para a revisão.
+2. **O que já existe aparece inteiro no meio do print novo.** Antes, isso virava aviso de lacuna e duplicava linhas. Agora vai para a revisão, **mesmo quando também existe um encaixe no começo do print** (por exemplo, o mesmo bloco de três compras aparece duas vezes seguidas).
    - As linhas depois do trecho achado entram na sugestão como novas.
    - As linhas antes do trecho só entram na sugestão se o que já existe tiver menos de 60 linhas, ou seja, se for a história toda. A A35 precisa passar o histórico inteiro quando ele tiver menos de 60 linhas.
 3. **Linha com problema dentro da sobreposição.** Se existir um encaixe tratando a linha com problema como "qualquer coisa", o caso vai para a revisão, e não aparece aviso de lacuna. A linha com problema continua sem contar para a força da âncora.
 
-4. **Âncora feita de linhas repetidas sem hora.** Se a âncora escolhida só tem linhas sem hora e alguma linha se repete dentro dela (por exemplo, quatro cafés iguais), o caso vai para a revisão, mesmo que a âncora seja forte e única.
+4. **Âncora com linhas repetidas.** Se duas linhas dentro da âncora escolhida são "iguais" pela regra da seção 2 (por exemplo, quatro cafés iguais, ou um café sem hora e outro com hora, que a regra também considera iguais), o caso vai para a revisão, mesmo que a âncora seja forte e única.
    - Exemplo do QA (segunda rodada): no banco há 4 pães e 1 café; chega um print com 2 pães, 2 cafés e 2 linhas M. A regra escolhia uma âncora forte que atravessava uma lacuna real e descartava linhas sem aviso.
-   - Com linhas distintas, ou com hora, o comportamento não muda.
+   - Com linhas distintas, ou com horas diferentes em todas, o comportamento não muda. Na simulação do QA, com repetição de compras, a revisão sobe de cerca de 7% para 9,5% das junções de prints; com linhas distintas, nada muda.
 
 No caso do item 2 com 60 linhas ou mais no banco, o resultado também traz as linhas do print que ficaram **fora da sugestão** (campo `foraDaSugestao`), para a tela mostrá-las e você decidir.
 
