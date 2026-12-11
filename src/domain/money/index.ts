@@ -41,8 +41,12 @@ function digitsToNumber(digits: string): number {
 }
 
 const SPACE = '[ \\u00a0\\u202f]*';
-const SIGN_PREFIX = new RegExp(`^(?:([+-])${SPACE})?(?:R\\$${SPACE})?(?:([+-])${SPACE})?(.*)$`);
-const PAREN_BODY = new RegExp(`^\\((?:R\\$${SPACE})?(.*)\\)$`);
+// Aceita o hífen do teclado e o sinal de menos U+2212 que a tela exibe (ADR-0032).
+const SIGN_PREFIX = new RegExp(
+  `^(?:([+\\-\\u2212])${SPACE})?(?:R\\$${SPACE})?(?:([+\\-\\u2212])${SPACE})?([\\s\\S]*)$`,
+);
+// Prefixo `R$` opcional dentro dos parênteses; âncora única, sem `.*` depois, para manter o tempo linear.
+const PAREN_RS = new RegExp(`^R\\$${SPACE}`);
 const BODY = /^(\d+|\d{1,3}(?:\.\d{3})+)(?:,(\d{1,2}))?$/;
 const BODY_CHARS = /^[\d.,]+$/;
 
@@ -80,9 +84,8 @@ export function parseBRL(input: string): Cents {
     throw new MoneyError('empty', 'o valor está vazio');
   }
 
-  const paren = PAREN_BODY.exec(text);
-  if (paren !== null) {
-    return cents(-convertBody(paren[1] ?? ''));
+  if (text.length >= 2 && text.startsWith('(') && text.endsWith(')')) {
+    return cents(-convertBody(text.slice(1, -1).replace(PAREN_RS, '')));
   }
 
   const match = SIGN_PREFIX.exec(text);
@@ -92,7 +95,8 @@ export function parseBRL(input: string): Cents {
     throw invalidFormat();
   }
   const magnitude = convertBody(match[3] ?? '');
-  const negative = (sign1 ?? sign2) === '-';
+  const sign = sign1 ?? sign2;
+  const negative = sign === '-' || sign === '−';
   return cents(negative ? -magnitude : magnitude);
 }
 
@@ -111,6 +115,14 @@ export function formatBRL(value: Cents): string {
   const whole = digits.slice(0, -2);
   const fraction = digits.slice(-2);
   return `${safe < 0 ? '-' : ''}R$ ${groupThousands(whole)},${fraction}`;
+}
+
+// Texto de dinheiro dos ViewModels (ADR-0032): saída `−R$ 12,80` (U+2212), entrada `+R$ 3.200,00`,
+// zero `R$ 0,00`. Único lugar que monta esse texto; `formatBRL` fica para totais sem sinal de direção.
+export function exibirBRL(value: Cents): string {
+  const texto = formatBRL(value);
+  if (value < 0) return `−${texto.slice(1)}`;
+  return value > 0 ? `+${texto}` : texto;
 }
 
 export function fromDb(value: string | number | bigint): Cents {
