@@ -68,3 +68,30 @@ export async function executarAcao(chamada: () => Promise<ResultadoAcao>): Promi
     return { ok: false, mensagem: ERRO_ACAO };
   }
 }
+
+/** Resultado local da Parte B: além do contrato, diz se a tela precisa reler o estado real. */
+export type ResultadoRevisao = ResultadoAcao & { precisaAtualizar?: boolean };
+
+/**
+ * Como `executarAcao`, mas marca `precisaAtualizar` quando a resposta se perdeu (quem perdeu a
+ * resposta não sabe o que foi gravado). Ações que já devolvem `precisaAtualizar` passam direto.
+ */
+export async function executarAcaoRevisao(
+  chamada: () => Promise<ResultadoRevisao>,
+): Promise<ResultadoRevisao> {
+  try {
+    return await chamada();
+  } catch {
+    return { ok: false, mensagem: ERRO_ACAO, precisaAtualizar: true };
+  }
+}
+
+/** Para onde o foco vai quando a pergunta de descarte abre ou fecha. */
+export function alvoDoFocoDescarte(
+  estavaAberta: boolean,
+  estaAberta: boolean,
+): 'cancelar' | 'origem' | null {
+  if (!estavaAberta && estaAberta) return 'cancelar';
+  if (estavaAberta && !estaAberta) return 'origem';
+  return null;
+}
