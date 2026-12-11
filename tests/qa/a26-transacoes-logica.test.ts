@@ -371,7 +371,7 @@ describe('QA A26: total do filtro (gasto de verdade)', () => {
     const { repo } = repoFalso(linhas);
     const vm = await listarTransacoes(deps(repo), { mes: '2026-03' });
     // Em centavos: 1000 + 2000 + 300 - 500 (estorno) = 2800 = R$ 28,00
-    expect(vm.gastosFiltroTexto).toBe('R$ 28,00');
+    expect(vm.gastosFiltroTexto).toBe('−R$ 28,00');
     expect(vm.contagemTexto).toBe('10 lançamentos');
   });
 
@@ -382,14 +382,14 @@ describe('QA A26: total do filtro (gasto de verdade)', () => {
     ];
     const { repo } = repoFalso(linhas);
     const vm = await listarTransacoes(deps(repo), { mes: '2026-03', conta: 'conta-b' });
-    expect(vm.gastosFiltroTexto).toBe('R$ 50,00');
+    expect(vm.gastosFiltroTexto).toBe('−R$ 50,00');
   });
 
   it('total com centavos é exato (sem erro de ponto flutuante)', async () => {
     const linhas = Array.from({ length: 10 }, (_, i) => tx(i + 1, { valor: cents(-10) }));
     const { repo } = repoFalso(linhas);
     const vm = await listarTransacoes(deps(repo), { mes: '2026-03' });
-    expect(vm.gastosFiltroTexto).toBe('R$ 1,00');
+    expect(vm.gastosFiltroTexto).toBe('−R$ 1,00');
   });
 
   it('transferência casada que é só a perna de entrada nunca vira receita nem gasto', async () => {
@@ -742,7 +742,7 @@ describe('QA A26: recategorizar', () => {
       alcance: 'so_esta',
     });
     const vm = await listarTransacoes(deps(repo), { mes: '2026-03' });
-    expect(vm.gastosFiltroTexto).toBe('R$ 43,21');
+    expect(vm.gastosFiltroTexto).toBe('−R$ 43,21');
     expect(vm.linhas[0]).toMatchObject({ categoria: 'Lazer', valorFormatado: '−R$ 43,21' });
   });
 
@@ -782,7 +782,7 @@ describe('QA A26: exclusão lógica', () => {
     await excluirTransacaoLogica(deps(repo), { transacaoId: uuid(1) });
     const vm = await listarTransacoes(deps(repo), { mes: '2026-03' });
     expect(vm.linhas.map((l) => l.id)).toEqual([uuid(2)]);
-    expect(vm.gastosFiltroTexto).toBe('R$ 5,00');
+    expect(vm.gastosFiltroTexto).toBe('−R$ 5,00');
   });
 
   it('id inexistente, id inválido, nulo ou não-texto: recusa sem chamar o banco', async () => {

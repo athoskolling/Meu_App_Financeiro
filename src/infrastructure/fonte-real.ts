@@ -22,7 +22,7 @@ import { criarRepositorioLancamentos } from './database/repositorio-lancamentos'
 import { env } from './env';
 import { log } from './log';
 import type { Hash } from '../domain/transactions';
-import { formatBRL } from '../domain/money';
+import { exibirBRL } from '../domain/money';
 import type { RepositorioTransacoes } from '../application/transacoes';
 import { criarMetodosTransacoes } from './fonte-transacoes';
 
@@ -67,14 +67,13 @@ function dataCurta(data: string): string {
 
 function paraLinha(l: LancamentoGravado): LinhaTransacaoVM {
   const entrada = l.valor > 0;
-  const texto = formatBRL(l.valor).replace('-', '−');
   return {
     id: l.id,
     dataCurta: dataCurta(l.data),
     descricao: l.descricao,
     categoria: l.categoriaNome ?? 'Sem categoria',
     conta: l.contaNome,
-    valorFormatado: entrada ? `+${texto}` : texto,
+    valorFormatado: exibirBRL(l.valor),
     tipo: entrada ? 'receita' : 'despesa',
     ...(l.categoriaId !== undefined ? { categoriaId: l.categoriaId } : {}),
     podeExcluir: true,

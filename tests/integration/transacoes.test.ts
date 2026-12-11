@@ -95,7 +95,7 @@ describe.skipIf(!URL_TESTE)(
         'PADARIA CENTRAL',
         'PADARIA CENTRAL FILIAL',
       ]);
-      expect(vm.gastosFiltroTexto).toBe('R$ 80,00');
+      expect(vm.gastosFiltroTexto).toBe('−R$ 80,00');
       expect(vm.linhas[1]).toMatchObject({
         valorFormatado: '+R$ 5.000,00',
         tipo: 'receita',
@@ -126,7 +126,7 @@ describe.skipIf(!URL_TESTE)(
       ]);
       const busca = await f.transacoes({ busca: 'padaria' });
       expect(busca.linhas).toHaveLength(2);
-      expect(busca.gastosFiltroTexto).toBe('R$ 40,00');
+      expect(busca.gastosFiltroTexto).toBe('−R$ 40,00');
     });
 
     it('"só esta" muda só a transação', async () => {
@@ -202,7 +202,7 @@ describe.skipIf(!URL_TESTE)(
     it('excluir marca deleted_at; a linha some da lista e do total, e a identidade continua ocupada', async () => {
       const f = fonte();
       const antes = await f.transacoes({ conta: contaB });
-      expect(antes.gastosFiltroTexto).toBe('R$ 40,00');
+      expect(antes.gastosFiltroTexto).toBe('−R$ 40,00');
       const r = await f.excluirTransacao({ transacaoId: ids.t4! });
       expect(r).toMatchObject({ ok: true });
       const [linha] = await banco.sql<{ deleted_at: Date | null }[]>`
