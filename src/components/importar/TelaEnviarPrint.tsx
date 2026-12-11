@@ -1,58 +1,138 @@
-import Link from 'next/link';
-import type { EnviarPrintVM } from '../../contrato';
+'use client';
+
+import { useEffect, useRef, useState } from 'react';
+import { ROTAS } from '../../contrato';
+import type { EnviarPrintVM, ResultadoAcao } from '../../contrato';
+import { ConteudoEnviarPrint } from './ConteudoEnviarPrint';
+import type { EstadoEnviarPrint } from './ConteudoEnviarPrint';
+import {
+  MARGENS_INICIAIS,
+  ajustarMargem,
+  dataValida,
+  hojeEmSaoPaulo,
+  montarEnvio,
+  validarTipoDoArquivo,
+} from './envio-print';
+import type { LadoRecorte } from './envio-print';
+import { lerImagem, prepararParaEnvio } from './preparar-imagem';
+import type { ImagemLida } from './preparar-imagem';
 
 interface TelaEnviarPrintProps {
   vm: EnviarPrintVM;
 }
 
-const CANTOS_RECORTE = [
-  'top-4 left-[18px]',
-  'top-4 right-[18px]',
-  'bottom-4 left-[18px]',
-  'right-[18px] bottom-4',
-] as const;
+const ERRO_ABRIR =
+  'Não consegui abrir esta imagem. Tire o print de novo ou escolha um arquivo PNG ou JPEG.';
+const ERRO_PREPARAR =
+  'Não consegui preparar a imagem. Recorte só a lista de lançamentos e tente de novo.';
+const ERRO_REDE = 'Não foi possível enviar agora. Confira sua conexão e toque em Enviar print.';
+
+async function lerResultado(resposta: Response): Promise<ResultadoAcao> {
+  try {
+    return (await resposta.json()) as ResultadoAcao;
+  } catch {
+    return { ok: false, mensagem: ERRO_REDE };
+  }
+}
 
 export function TelaEnviarPrint({ vm }: TelaEnviarPrintProps) {
+  const [estado, setEstado] = useState<EstadoEnviarPrint>({ tipo: 'vazio' });
+  const imagem = useRef<ImagemLida | null>(null);
+  const previaAtual = useRef<string | null>(null);
+
+  useEffect(
+    () => () => {
+      if (previaAtual.current) URL.revokeObjectURL(previaAtual.current);
+      imagem.current?.bitmap.close();
+    },
+    [],
+  );
+
+  function liberar() {
+    if (previaAtual.current) URL.revokeObjectURL(previaAtual.current);
+    previaAtual.current = null;
+    imagem.current?.bitmap.close();
+    imagem.current = null;
+  }
+
+  async function escolher(arquivo: File | null) {
+    if (!arquivo) return;
+    const validacao = validarTipoDoArquivo(arquivo);
+    if (!validacao.ok) {
+      setEstado({ tipo: 'vazio', erro: validacao.mensagem });
+      return;
+    }
+    setEstado({ tipo: 'lendo' });
+    liberar();
+    try {
+      imagem.current = await lerImagem(arquivo);
+      previaAtual.current = URL.createObjectURL(arquivo);
+      setEstado({
+        tipo: 'recortando',
+        previaUrl: previaAtual.current,
+        margens: MARGENS_INICIAIS,
+        capturadoEm: hojeEmSaoPaulo(),
+      });
+    } catch {
+      setEstado({ tipo: 'vazio', erro: ERRO_ABRIR });
+    }
+  }
+
+  function mudarMargem(lado: LadoRecorte, valor: number) {
+    setEstado((atual) =>
+      atual.tipo === 'recortando'
+        ? { ...atual, erro: undefined, margens: ajustarMargem(atual.margens, lado, valor) }
+        : atual,
+    );
+  }
+
+  function mudarData(valor: string) {
+    setEstado((atual) =>
+      atual.tipo === 'recortando' ? { ...atual, erro: undefined, capturadoEm: valor } : atual,
+    );
+  }
+
+  async function enviar() {
+    if (estado.tipo !== 'recortando' || !imagem.current) return;
+    const { previaUrl, margens, capturadoEm } = estado;
+    const voltar = (erro: string) =>
+      setEstado({ tipo: 'recortando', previaUrl, margens, capturadoEm, erro });
+
+    if (!dataValida(capturadoEm) || capturadoEm > hojeEmSaoPaulo()) {
+      voltar('Informe a data em que você tirou o print, sem datas futuras.');
+      return;
+    }
+    setEstado({ tipo: 'enviando', previaUrl, margens, capturadoEm });
+    try {
+      const jpeg = await prepararParaEnvio(imagem.current, margens);
+      if (!jpeg) {
+        voltar(ERRO_PREPARAR);
+        return;
+      }
+      const resposta = await fetch(ROTAS.enviarPrint, {
+        method: 'POST',
+        body: montarEnvio(jpeg, capturadoEm),
+      });
+      const resultado = await lerResultado(resposta);
+      if (!resultado.ok) {
+        voltar(resultado.mensagem);
+        return;
+      }
+      window.location.assign(resultado.redirecionarPara ?? vm.hrefDestino);
+    } catch {
+      voltar(ERRO_REDE);
+    }
+  }
+
   return (
-    <section className="mx-auto flex w-full max-w-[460px] flex-col">
-      <h1 className="m-0 font-titulo text-[34px] font-semibold leading-[1.08] tracking-[-0.02em] text-texto sm:text-[40px]">
-        Enviar print do Caju
-      </h1>
-
-      <p className="mt-2 mb-0 text-texto-medio">{vm.ultimoPrintTexto}</p>
-
-      <ol className="mt-4 mb-0 flex list-decimal flex-col gap-1 pl-5 text-texto">
-        {vm.passos.map((passo) => (
-          <li key={passo}>{passo}</li>
-        ))}
-      </ol>
-
-      <div
-        role="img"
-        aria-label="Área de recorte: arraste os cantos para deixar só a lista de lançamentos"
-        className="relative mt-5 min-h-[220px] rounded-[12px] border border-borda bg-superficie-recorte sm:min-h-[260px]"
-      >
-        <div
-          aria-hidden="true"
-          className="absolute inset-x-6 top-[22px] bottom-[22px] rounded-[6px] border-2 border-dashed border-primaria"
-        />
-        {CANTOS_RECORTE.map((posicao) => (
-          <div
-            key={posicao}
-            aria-hidden="true"
-            className={`absolute ${posicao} h-3.5 w-3.5 rounded-[3px] bg-primaria`}
-          />
-        ))}
-      </div>
-
-      <p className="mt-2.5 mb-0 text-[13px] text-texto-suave">{vm.avisoPrivacidade}</p>
-
-      <Link
-        href={vm.hrefDestino}
-        className="mt-3.5 flex min-h-[52px] w-full items-center justify-center rounded-[10px] bg-primaria px-4 text-[16px] font-semibold text-sobre-primaria no-underline transition-opacity hover:opacity-95"
-      >
-        {vm.rotuloBotao}
-      </Link>
-    </section>
+    <ConteudoEnviarPrint
+      vm={vm}
+      estado={estado}
+      aoEscolherArquivo={(arquivo) => void escolher(arquivo)}
+      aoMudarMargem={mudarMargem}
+      aoMudarData={mudarData}
+      aoEnviar={() => void enviar()}
+      aoTrocarImagem={() => document.getElementById('arquivo-print')?.click()}
+    />
   );
 }
