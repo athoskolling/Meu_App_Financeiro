@@ -40,7 +40,11 @@ export interface LinhaCasada {
 
 /** Por que o caso foi para a revisão. Só do domínio: não faz parte do contrato com a tela. */
 export type MotivoAmbiguidade =
-  'ancora-fraca' | 'encaixe-alternativo' | 'existente-contido' | 'linha-com-problema';
+  | 'ancora-fraca'
+  | 'encaixe-alternativo'
+  | 'existente-contido'
+  | 'linha-com-problema'
+  | 'ancora-repetida';
 
 export interface ResultadoConciliacao {
   newRows: Linha[];
@@ -49,6 +53,12 @@ export interface ResultadoConciliacao {
   ambiguous: boolean;
   /** Presente só quando `ambiguous`. */
   motivo?: MotivoAmbiguidade;
+  /**
+   * Só no motivo `existente-contido` com cauda de 60 linhas ou mais (o histórico pode ser maior que a
+   * cauda): as linhas do lote que vêm ANTES do trecho achado e ficaram fora de `newRows`. Podem já
+   * existir antes da cauda, ou ser novas; a tela mostra na revisão e o dono decide.
+   */
+  foraDaSugestao?: Linha[];
   /** Pares casados na âncora, para a A35 atualizar pendente que virou efetivado. Vazio se `ambiguous`. */
   matched: LinhaCasada[];
 }
@@ -160,6 +170,7 @@ export function reconcileWithExisting(
           gapWarning: false,
           ambiguous: true,
           motivo: 'existente-contido',
+          ...(historiaToda ? {} : { foraDaSugestao: incoming.slice(0, p) }),
           matched: [],
         };
       }
@@ -207,8 +218,18 @@ export function reconcileWithExisting(
   // Qualquer outro encaixe (forte ou fraco) que daria `newRows` diferente, ou outro encaixe forte,
   // deixa o caso ambíguo: sem hora, "reenvio" e "lançamentos novos iguais" não se separam (bug 1).
   const alternativo = encaixes.some((e) => e !== melhor && (e.length !== melhor.length || e.forte));
-  const ambiguous = !melhor.forte || alternativo;
-  const motivo: MotivoAmbiguidade = !melhor.forte ? 'ancora-fraca' : 'encaixe-alternativo';
+  // Âncora forte só de linhas sem hora e com linha repetida dentro dela: não prova que os prints se
+  // encostam (pode atravessar uma lacuna real). Vai para a revisão.
+  const trecho = incoming.slice(0, melhor.length);
+  const repetida =
+    trecho.every((x) => valida(x) && x.time === undefined) &&
+    trecho.some((x, i) => trecho.some((y, j) => j > i && mesmaLinha(x, y)));
+  const ambiguous = !melhor.forte || alternativo || repetida;
+  const motivo: MotivoAmbiguidade = !melhor.forte
+    ? 'ancora-fraca'
+    : alternativo
+      ? 'encaixe-alternativo'
+      : 'ancora-repetida';
 
   const matched: LinhaCasada[] = [];
   if (!ambiguous) {

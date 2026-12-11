@@ -264,6 +264,48 @@ describe('mergeOverlapping', () => {
   });
 });
 
+describe('âncora repetida sem hora (bug A, r3)', () => {
+  const P = l('P', -100);
+  const Cc = l('C', -200);
+  const M = l('M', -300);
+  it('semente 428: âncora P,P,C atravessa lacuna real: revisão', () => {
+    const r = reconcileWithExisting([P, P, P, P, Cc], [P, P, Cc, Cc, M, M]);
+    expect(r.ambiguous).toBe(true);
+    expect(r.gapWarning).toBe(false);
+    expect(r.matched).toEqual([]);
+  });
+  it('semente 984: âncora C,C,P: revisão', () => {
+    const r = reconcileWithExisting([Cc, Cc, Cc, P, P, M, M], [Cc, Cc, P]);
+    expect(r.ambiguous).toBe(true);
+  });
+  it('motivo ancora-repetida quando é o único problema', () => {
+    const r = reconcileWithExisting([A, P, P, B], [P, P, B, C]);
+    expect(r.ambiguous).toBe(true);
+    expect(r.motivo).toBe('ancora-repetida');
+  });
+  it('com hora, ou com linhas distintas, não há marcação nova', () => {
+    const h = t('P', '10:00', -100);
+    expect(reconcileWithExisting([A, h, h, B], [h, h, B, C]).ambiguous).toBe(false);
+    expect(reconcileWithExisting([A, B, C, D], [B, C, D, E]).ambiguous).toBe(false);
+  });
+  it('mergeOverlapping herda a revisão', () => {
+    expect(
+      mergeOverlapping([
+        [A, P, P, B],
+        [P, P, B, C],
+      ]).ambiguous,
+    ).toBe(true);
+  });
+  it('existente-contido com cauda de 60: expõe o que ficou fora da sugestão', () => {
+    const ex = Array.from({ length: 60 }, (_, i) => l(`Z${i}`, -100 - i));
+    const r = reconcileWithExisting(ex, [A, B, ...ex, E]);
+    expect(r.motivo).toBe('existente-contido');
+    expect(nomes(r.newRows)).toEqual(['E']);
+    expect(nomes(r.foraDaSugestao ?? [])).toEqual(['A', 'B']);
+    expect(reconcileWithExisting([C, D], [A, B, C, D, E]).foraDaSugestao).toBeUndefined();
+  });
+});
+
 describe('propriedade: fatiar em prints sobrepostos e juntar devolve a lista original', () => {
   function gerador(seed: number): () => number {
     let s = seed;
