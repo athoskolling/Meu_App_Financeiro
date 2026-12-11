@@ -2,14 +2,16 @@
 
 import { useEffect, useRef, useState } from 'react';
 import { ROTAS } from '../../contrato';
-import type { EnviarPrintVM, ResultadoAcao } from '../../contrato';
+import type { EnviarPrintVM } from '../../contrato';
 import { ConteudoEnviarPrint } from './ConteudoEnviarPrint';
 import type { EstadoEnviarPrint } from './ConteudoEnviarPrint';
 import {
+  ERRO_REDE,
   MARGENS_INICIAIS,
   ajustarMargem,
   dataValida,
   hojeEmSaoPaulo,
+  lerResultadoEnvio,
   montarEnvio,
   validarTipoDoArquivo,
 } from './envio-print';
@@ -25,16 +27,6 @@ const ERRO_ABRIR =
   'Não consegui abrir esta imagem. Tire o print de novo ou escolha um arquivo PNG ou JPEG.';
 const ERRO_PREPARAR =
   'Não consegui preparar a imagem. Recorte só a lista de lançamentos e tente de novo.';
-const ERRO_REDE = 'Não foi possível enviar agora. Confira sua conexão e toque em Enviar print.';
-
-async function lerResultado(resposta: Response): Promise<ResultadoAcao> {
-  try {
-    return (await resposta.json()) as ResultadoAcao;
-  } catch {
-    return { ok: false, mensagem: ERRO_REDE };
-  }
-}
-
 export function TelaEnviarPrint({ vm }: TelaEnviarPrintProps) {
   const [estado, setEstado] = useState<EstadoEnviarPrint>({ tipo: 'vazio' });
   const imagem = useRef<ImagemLida | null>(null);
@@ -59,6 +51,7 @@ export function TelaEnviarPrint({ vm }: TelaEnviarPrintProps) {
     if (!arquivo) return;
     const validacao = validarTipoDoArquivo(arquivo);
     if (!validacao.ok) {
+      liberar();
       setEstado({ tipo: 'vazio', erro: validacao.mensagem });
       return;
     }
@@ -104,7 +97,7 @@ export function TelaEnviarPrint({ vm }: TelaEnviarPrintProps) {
     }
     setEstado({ tipo: 'enviando', previaUrl, margens, capturadoEm });
     try {
-      const jpeg = await prepararParaEnvio(imagem.current, margens);
+      const jpeg = await prepararParaEnvio(imagem.current, margens).catch(() => null);
       if (!jpeg) {
         voltar(ERRO_PREPARAR);
         return;
@@ -113,7 +106,7 @@ export function TelaEnviarPrint({ vm }: TelaEnviarPrintProps) {
         method: 'POST',
         body: montarEnvio(jpeg, capturadoEm),
       });
-      const resultado = await lerResultado(resposta);
+      const resultado = await lerResultadoEnvio(resposta);
       if (!resultado.ok) {
         voltar(resultado.mensagem);
         return;
