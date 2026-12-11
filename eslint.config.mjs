@@ -21,7 +21,8 @@ const MENSAGEM_APPLICATION =
   'src/application/ só depende de src/domain/: infraestrutura, telas e frameworks entram por parâmetro (ADR-0029).';
 const MENSAGEM_COMPONENTS =
   'src/components/ só recebe ViewModel pronto: não importa domain/, application/ nem infrastructure/ (ADR-0028 e ADR-0029).';
-const FRAMEWORKS_E_BANCO = ['next', 'react', 'react-dom', 'drizzle-orm', 'pg', 'postgres'];
+const BANCO = ['drizzle-orm', 'pg', 'postgres'];
+const FRAMEWORKS_E_BANCO = ['next', 'react', 'react-dom', ...BANCO];
 // ADR-0031: o contrato entre as partes A e B só tem tipos e constantes e não importa nada fora dele.
 const MENSAGEM_CONTRATO =
   'src/contrato/ é o contrato congelado entre as partes: só importa arquivos do próprio contrato (ADR-0031).';
@@ -127,7 +128,7 @@ export default tseslint.config(
       '@typescript-eslint/no-restricted-imports': importsCamada(
         ['domain', 'application', 'infrastructure'],
         MENSAGEM_COMPONENTS,
-        ['drizzle-orm', 'pg', 'postgres'],
+        BANCO,
       ),
     },
   },
