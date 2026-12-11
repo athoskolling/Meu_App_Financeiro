@@ -16,7 +16,7 @@ const CLASSE_BADGE_SITUACAO: Record<LinhaExtraidaVM['tomSituacao'], string> = {
 };
 
 const CLASSE_BOTAO_LINHA =
-  'inline-flex min-h-[44px] min-w-[44px] cursor-pointer items-center justify-center rounded-[8px] border border-borda-campo bg-transparent px-3 text-[14px] font-medium text-texto transition-colors hover:bg-superficie-sutil disabled:cursor-not-allowed disabled:opacity-60';
+  'inline-flex min-h-[44px] min-w-[44px] cursor-pointer items-center justify-center rounded-[8px] border border-borda-campo bg-transparent px-3 text-[14px] font-medium text-texto transition-colors hover:bg-superficie-sutil focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-destaque disabled:cursor-not-allowed disabled:opacity-60';
 
 export function TabelaLinhasExtraidas({
   linhas,
@@ -103,7 +103,7 @@ export function TabelaLinhasExtraidas({
                         aria-label={linha.edicao.rotuloCampo}
                         defaultValue={linha.edicao.valorInicial}
                         disabled={ocupado || !aoSalvarValor}
-                        className="min-h-[44px] w-[84px] rounded-[6px] border-[1.5px] border-aviso bg-sobre-primaria px-2 text-right text-[15px] font-semibold text-texto"
+                        className="min-h-[44px] w-[84px] rounded-[6px] border-[1.5px] border-aviso bg-sobre-primaria px-2 text-right text-[15px] font-semibold text-texto focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-destaque"
                       />
                     </label>
                     {aoSalvarValor ? (

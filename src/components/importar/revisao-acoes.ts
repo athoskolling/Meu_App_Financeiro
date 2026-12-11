@@ -19,12 +19,19 @@ export type ValidacaoNovaLinha =
 
 const DATA_ISO = /^\d{4}-\d{2}-\d{2}$/;
 
+/** Confere ano, mês e dia (inclusive bissexto): a data tem de sobreviver à ida e volta. */
+export function dataExiste(data: string): boolean {
+  if (!DATA_ISO.test(data)) return false;
+  const d = new Date(`${data}T00:00:00Z`);
+  return !Number.isNaN(d.getTime()) && d.toISOString().slice(0, 10) === data;
+}
+
 export function validarNovaLinha(campos: CamposNovaLinha): ValidacaoNovaLinha {
   const data = campos.data.trim();
   const descricao = campos.descricao.trim();
   const valor = campos.valor.trim();
-  if (!DATA_ISO.test(data)) {
-    return { ok: false, campo: 'data', mensagem: 'Informe a data da linha.' };
+  if (!dataExiste(data)) {
+    return { ok: false, campo: 'data', mensagem: 'Informe uma data que exista, como 2026-10-12.' };
   }
   if (descricao === '') {
     return { ok: false, campo: 'descricao', mensagem: 'Escreva a descrição da linha.' };
@@ -46,7 +53,7 @@ export function validarValorEditado(valor: string): ResultadoValidacaoValor {
 
 export type ResultadoValidacaoValor = { ok: true; valor: string } | { ok: false; mensagem: string };
 
-/** Ids das linhas que o "Descartar print" remove: só as novas, nunca as já importadas. */
+/** Ids das linhas que o "Descartar linhas novas" remove: só as novas, nunca as já importadas. */
 export function idsParaDescartar(
   linhas: readonly { id: string; duplicada: boolean }[],
 ): readonly string[] {

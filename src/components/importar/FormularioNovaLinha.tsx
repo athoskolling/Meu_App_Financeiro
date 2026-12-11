@@ -1,11 +1,12 @@
-import { useState } from 'react';
+import { useRef, useState } from 'react';
 import { validarNovaLinha } from './revisao-acoes';
 import type { CamposNovaLinha } from './revisao-acoes';
 import type { AdicionarLinhaImportadaEntrada } from '../../contrato';
 
 interface FormularioNovaLinhaProps {
   ocupado: boolean;
-  aoAdicionar: (entrada: Omit<AdicionarLinhaImportadaEntrada, 'importId'>) => void;
+  /** Devolve `true` quando a linha foi adicionada (o formulário então limpa e fecha). */
+  aoAdicionar: (entrada: Omit<AdicionarLinhaImportadaEntrada, 'importId'>) => Promise<boolean>;
 }
 
 function textoDoCampo(valor: FormDataEntryValue | null): string {
@@ -13,14 +14,15 @@ function textoDoCampo(valor: FormDataEntryValue | null): string {
 }
 
 const CLASSE_CAMPO =
-  'mt-1 min-h-[44px] w-full rounded-[8px] border border-borda-campo bg-superficie px-3 text-[16px] text-texto';
+  'mt-1 min-h-[44px] w-full rounded-[8px] border border-borda-campo bg-superficie px-3 text-[16px] text-texto focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-destaque';
 
 export function FormularioNovaLinha({ ocupado, aoAdicionar }: FormularioNovaLinhaProps) {
   const [erro, setErro] = useState<string | null>(null);
+  const detalhes = useRef<HTMLDetailsElement>(null);
 
   return (
-    <details className="mt-5 rounded-[12px] border border-borda px-4 py-2">
-      <summary className="flex min-h-[44px] cursor-pointer items-center font-semibold text-texto">
+    <details ref={detalhes} className="mt-5 rounded-[12px] border border-borda px-4 py-2">
+      <summary className="flex min-h-[44px] cursor-pointer items-center font-semibold text-texto focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-destaque">
         Adicionar linha que o app não leu
       </summary>
       <form
@@ -28,6 +30,7 @@ export function FormularioNovaLinha({ ocupado, aoAdicionar }: FormularioNovaLinh
         noValidate
         onSubmit={(e) => {
           e.preventDefault();
+          const formulario = e.currentTarget;
           const dados = new FormData(e.currentTarget);
           const campos: CamposNovaLinha = {
             data: textoDoCampo(dados.get('data')),
@@ -40,7 +43,11 @@ export function FormularioNovaLinha({ ocupado, aoAdicionar }: FormularioNovaLinh
             return;
           }
           setErro(null);
-          aoAdicionar(validacao.entrada);
+          void aoAdicionar(validacao.entrada).then((adicionada) => {
+            if (!adicionada) return;
+            formulario.reset();
+            if (detalhes.current) detalhes.current.open = false;
+          });
         }}
       >
         <div>
@@ -93,7 +100,7 @@ export function FormularioNovaLinha({ ocupado, aoAdicionar }: FormularioNovaLinh
           <button
             type="submit"
             disabled={ocupado}
-            className="min-h-[44px] cursor-pointer rounded-[8px] border-[1.5px] border-borda-campo bg-transparent px-5 text-[15px] font-semibold text-texto transition-colors hover:bg-superficie-sutil disabled:cursor-not-allowed disabled:opacity-60"
+            className="min-h-[44px] cursor-pointer rounded-[8px] border-[1.5px] border-borda-campo bg-transparent px-5 text-[15px] font-semibold text-texto transition-colors hover:bg-superficie-sutil focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-destaque disabled:cursor-not-allowed disabled:opacity-60"
           >
             Adicionar linha
           </button>

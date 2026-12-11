@@ -53,9 +53,11 @@ export function TelaRevisarPrint({ vm, estadosPrevia, acoes }: TelaRevisarPrintP
   const [aviso, setAviso] = useState<string | null>(null);
   const [pedindoDescarte, setPedindoDescarte] = useState(false);
   const confirmado = vm.confirmacao.status === 'confirmado';
+  const qtdNovas = idsParaDescartar(vm.linhas).length;
+  const textoNovas = `${qtdNovas} ${qtdNovas === 1 ? 'linha nova' : 'linhas novas'}`;
   const interativa = acoes !== undefined && !confirmado;
 
-  async function rodar(chamada: () => Promise<ResultadoAcao>) {
+  async function rodar(chamada: () => Promise<ResultadoAcao>): Promise<boolean> {
     setOcupado(true);
     setErro(null);
     setAviso(null);
@@ -63,15 +65,16 @@ export function TelaRevisarPrint({ vm, estadosPrevia, acoes }: TelaRevisarPrintP
     if (!resultado.ok) {
       setErro(resultado.mensagem);
       setOcupado(false);
-      return;
+      return false;
     }
     if (resultado.redirecionarPara) {
       window.location.assign(resultado.redirecionarPara);
-      return;
+      return true;
     }
     if (resultado.mensagem) setAviso(resultado.mensagem);
     setPedindoDescarte(false);
     setOcupado(false);
+    return true;
   }
 
   function salvarValor(linhaId: string, valor: string) {
@@ -218,7 +221,7 @@ export function TelaRevisarPrint({ vm, estadosPrevia, acoes }: TelaRevisarPrintP
             <FormularioNovaLinha
               ocupado={ocupado}
               aoAdicionar={(entrada) =>
-                void rodar(() => acoes.adicionarLinha({ importId: vm.importId, ...entrada }))
+                rodar(() => acoes.adicionarLinha({ importId: vm.importId, ...entrada }))
               }
             />
           ) : null}
@@ -231,10 +234,11 @@ export function TelaRevisarPrint({ vm, estadosPrevia, acoes }: TelaRevisarPrintP
                 <p role="status" className="m-0 font-semibold text-confere">
                   {vm.confirmacao.mensagem}
                 </p>
-                <p data-resumo-final className="mt-1 mb-0 text-texto">
-                  {vm.resumoFinal ??
-                    `${vm.totalLidas} lidas · ${vm.totalNovas} novas · ${vm.totalIgnoradas} já existentes`}
-                </p>
+                {vm.resumoFinal ? (
+                  <p data-resumo-final className="mt-1 mb-0 text-texto">
+                    {vm.resumoFinal}
+                  </p>
+                ) : null}
                 <p className="mt-1 mb-0">
                   <Link
                     href={hrefPainel()}
@@ -256,33 +260,38 @@ export function TelaRevisarPrint({ vm, estadosPrevia, acoes }: TelaRevisarPrintP
                   }
                   className={`min-h-[48px] rounded-[8px] border-0 px-6 text-[16px] font-semibold ${
                     vm.confirmacao.podeConfirmar
-                      ? 'cursor-pointer bg-primaria text-sobre-primaria transition-opacity hover:opacity-95'
+                      ? 'cursor-pointer bg-primaria text-sobre-primaria transition-opacity hover:opacity-95 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-destaque'
                       : 'cursor-not-allowed bg-primaria-desabilitada text-primaria-desabilitada-texto'
                   }`}
                 >
                   {vm.confirmacao.rotuloBotao}
                 </button>
-                {pedindoDescarte ? (
+                {pedindoDescarte && qtdNovas > 0 ? (
                   <span className="inline-flex flex-wrap items-center gap-3">
+                    <span className="text-[14px] text-texto">
+                      Descartar {textoNovas}? As linhas já importadas não mudam.
+                    </span>
                     <button
                       type="button"
                       disabled={ocupado || !acoes}
                       onClick={() =>
-                        void rodar(() =>
-                          acoes!.descartarLinhas({
-                            importId: vm.importId,
-                            linhaIds: idsParaDescartar(vm.linhas),
-                          }),
-                        )
+                        acoes
+                          ? void rodar(() =>
+                              acoes.descartarLinhas({
+                                importId: vm.importId,
+                                linhaIds: idsParaDescartar(vm.linhas),
+                              }),
+                            )
+                          : undefined
                       }
-                      className="min-h-[48px] cursor-pointer rounded-[8px] border-[1.5px] border-erro-borda bg-erro-fundo px-5 text-[15px] font-semibold text-texto disabled:cursor-not-allowed disabled:opacity-60"
+                      className="min-h-[48px] cursor-pointer rounded-[8px] border-[1.5px] border-erro-borda bg-erro-fundo px-5 text-[15px] font-semibold text-texto focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-destaque disabled:cursor-not-allowed disabled:opacity-60"
                     >
-                      Sim, descartar as linhas novas
+                      Sim, descartar {textoNovas}
                     </button>
                     <button
                       type="button"
                       onClick={() => setPedindoDescarte(false)}
-                      className="min-h-[48px] cursor-pointer rounded-[8px] border-0 bg-transparent px-3 text-[15px] font-medium text-destaque underline-offset-2 hover:underline"
+                      className="min-h-[48px] cursor-pointer rounded-[8px] border-0 bg-transparent px-3 text-[15px] font-medium text-destaque underline-offset-2 hover:underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-destaque"
                     >
                       Cancelar
                     </button>
@@ -290,13 +299,19 @@ export function TelaRevisarPrint({ vm, estadosPrevia, acoes }: TelaRevisarPrintP
                 ) : (
                   <button
                     type="button"
-                    disabled={ocupado || !acoes}
+                    disabled={ocupado || !acoes || qtdNovas === 0}
+                    aria-describedby={qtdNovas === 0 ? 'ajuda-descartar' : undefined}
                     onClick={() => setPedindoDescarte(true)}
-                    className="min-h-[48px] cursor-pointer rounded-[8px] border-[1.5px] border-borda-campo bg-transparent px-5 text-[15px] font-medium text-texto transition-colors hover:bg-superficie-sutil disabled:cursor-not-allowed disabled:opacity-60"
+                    className="min-h-[48px] cursor-pointer rounded-[8px] border-[1.5px] border-borda-campo bg-transparent px-5 text-[15px] font-medium text-texto transition-colors hover:bg-superficie-sutil focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-destaque disabled:cursor-not-allowed disabled:opacity-60"
                   >
-                    Descartar print
+                    Descartar linhas novas
                   </button>
                 )}
+                {qtdNovas === 0 ? (
+                  <span id="ajuda-descartar" className="text-[14px] text-texto-suave">
+                    Não há linhas novas para descartar.
+                  </span>
+                ) : null}
                 {!vm.confirmacao.podeConfirmar && vm.confirmacao.mensagemBloqueio ? (
                   <span className="text-aviso-texto">{vm.confirmacao.mensagemBloqueio}</span>
                 ) : null}

@@ -71,6 +71,37 @@ describe('B9: ações e destaques da tela Revisar', () => {
     expect(html).toContain('data-destaque="lacuna"');
   });
 
+  it('4b. descartar linhas novas: o botão diz o que faz e fica desabilitado, com explicação, sem linhas novas', () => {
+    const base = obterRevisarPrintPrevia('confere');
+    const html = renderToStaticMarkup(<TelaRevisarPrint vm={base} acoes={acoes} />);
+    expect(botao(html, 'Descartar linhas novas')).toBeDefined();
+    expect(html).not.toContain('Descartar print');
+
+    const semNovas: RevisarPrintVM = {
+      ...base,
+      linhas: base.linhas.filter((l) => l.duplicada),
+    };
+    const vazio = renderToStaticMarkup(<TelaRevisarPrint vm={semNovas} acoes={acoes} />);
+    expect(temAtributo(botao(vazio, 'Descartar linhas novas')!.attrs, 'disabled')).toBe(true);
+    expect(vazio).toContain('Não há linhas novas para descartar.');
+  });
+
+  it('4c. tabela: 5 colunas com ações e 4 colunas sem ações; sem resumoFinal não monta texto de totais', () => {
+    const vm = obterRevisarPrintPrevia('confere');
+    const com = renderToStaticMarkup(<TelaRevisarPrint vm={vm} acoes={acoes} />);
+    const sem = renderToStaticMarkup(<TelaRevisarPrint vm={vm} />);
+    expect(extrairTags(com, 'th')).toHaveLength(5);
+    expect(extrairTags(sem, 'th')).toHaveLength(4);
+
+    const confirmado = renderToStaticMarkup(
+      <TelaRevisarPrint
+        vm={{ ...obterRevisarPrintPrevia('confirmado'), resumoFinal: undefined }}
+      />,
+    );
+    expect(confirmado).not.toContain('data-resumo-final');
+    expect(confirmado).toContain('5 lançamentos confirmados e gravados.');
+  });
+
   it('5. sem ações injetadas a tela é só leitura (nada de botões de edição)', () => {
     const html = renderToStaticMarkup(<TelaRevisarPrint vm={obterRevisarPrintPrevia('erro')} />);
     expect(botao(html, 'Salvar')).toBeUndefined();
@@ -94,6 +125,10 @@ describe('B9: ações e destaques da tela Revisar', () => {
       ok: true,
       entrada: { data: '2026-10-10', descricao: 'Pão', valor: '12,50' },
     });
+    expect(validarNovaLinha({ data: '2026-02-31', descricao: 'P', valor: '1' }).ok).toBe(false);
+    expect(validarNovaLinha({ data: '2026-13-01', descricao: 'P', valor: '1' }).ok).toBe(false);
+    expect(validarNovaLinha({ data: '2025-02-29', descricao: 'P', valor: '1' }).ok).toBe(false);
+    expect(validarNovaLinha({ data: '2024-02-29', descricao: 'P', valor: '1' }).ok).toBe(true);
     expect(validarValorEditado('  ').ok).toBe(false);
     expect(validarValorEditado(' 31,50 ')).toEqual({ ok: true, valor: '31,50' });
     expect(
