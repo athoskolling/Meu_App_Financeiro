@@ -81,6 +81,12 @@ function montarLinhasPrevia(
       duplicada: false,
       situacao: revisada ? 'Revisada' : 'Revisar',
       tomSituacao: revisada ? 'confere' : 'aviso',
+      ...(revisada
+        ? {}
+        : {
+            baixaConfianca: true,
+            motivoDestaque: 'O app não teve certeza deste valor. Confira com o print.',
+          }),
     },
     ...PRINT_CAJU_DADOS_PREVIA.linhasNovasExtra.map((linha) => ({
       id: linha.id,
@@ -187,6 +193,7 @@ const CENARIOS_REVISAR: readonly [CenarioRevisar, ...CenarioRevisar[]] = [
       estadoSelo: 'confere',
       mensagemConferencia: MENSAGEM_SALDO_CONFERE,
       linhas: montarLinhasPrevia('confirmado', true, VALOR_CORRETO_TEXTO),
+      resumoFinal: `${TOTAL_LIDAS} lidas · ${TOTAL_NOVAS} novas · ${TOTAL_IGNORADAS} já existentes · 1 corrigida`,
       confirmacao: {
         status: 'confirmado',
         mensagem: `${TOTAL_NOVAS} lançamentos confirmados e gravados.`,

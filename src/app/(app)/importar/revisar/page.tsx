@@ -4,6 +4,13 @@ import { obterFonte } from '../../../../composicao/fonte';
 import { obterSeletorRevisaoPrevia } from '../../../../composicao/demonstracao';
 import { PARAMETROS_URL } from '../../../../contrato';
 import { lerIdParametro } from '../../parametros';
+import {
+  adicionarLinhaAcao,
+  confirmarImportacaoAcao,
+  descartarLinhaAcao,
+  descartarLinhasAcao,
+  editarLinhaAcao,
+} from './acoes';
 
 export const metadata: Metadata = {
   title: 'Revisar print · Meu Financeiro',
@@ -22,5 +29,17 @@ export default async function PaginaRevisarPrint({ searchParams }: PaginaRevisar
   // O seletor de cenários é da prévia (fora do contrato, ADR-0032): a fonte real nunca o vê.
   const estadosPrevia = await obterSeletorRevisaoPrevia(fonte, importId);
 
-  return <TelaRevisarPrint vm={vm} estadosPrevia={estadosPrevia} />;
+  return (
+    <TelaRevisarPrint
+      vm={vm}
+      estadosPrevia={estadosPrevia}
+      acoes={{
+        editarLinha: editarLinhaAcao,
+        adicionarLinha: adicionarLinhaAcao,
+        descartarLinha: descartarLinhaAcao,
+        descartarLinhas: descartarLinhasAcao,
+        confirmar: confirmarImportacaoAcao,
+      }}
+    />
+  );
 }

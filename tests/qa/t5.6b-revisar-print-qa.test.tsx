@@ -96,7 +96,7 @@ describe('QA T5.6b: Acessibilidade e semântica de TelaRevisarPrint', () => {
     expect(figcaption?.conteudo).toContain('Recorte feito no seu navegador');
   });
 
-  it('renderiza <section aria-label="Conferência de saldo">, tabela com 4 <th scope="col">, input decimal e 2 linhas duplicadas', async () => {
+  it('renderiza <section aria-label="Conferência de saldo">, tabela com 5 <th scope="col"> (a última, "Ações", desde a B9), input decimal e 2 linhas duplicadas', async () => {
     const html = renderToStaticMarkup(
       await PaginaRevisarPrint({ searchParams: Promise.resolve({ importId: 'aguardando' }) }),
     );
@@ -107,13 +107,20 @@ describe('QA T5.6b: Acessibilidade e semântica de TelaRevisarPrint', () => {
     expect(secaoConferencia).toBeDefined();
 
     const ths = extrairTags(html, 'th');
-    expect(ths).toHaveLength(4);
-    expect(ths.map((th) => obterAtributo(th.attrs, 'scope'))).toEqual(['col', 'col', 'col', 'col']);
+    expect(ths).toHaveLength(5);
+    expect(ths.map((th) => obterAtributo(th.attrs, 'scope'))).toEqual([
+      'col',
+      'col',
+      'col',
+      'col',
+      'col',
+    ]);
     expect(ths.map((th) => textoLimpo(th.conteudo))).toEqual([
       'Data',
       'Descrição',
       'Valor',
       'Situação',
+      'Ações',
     ]);
 
     const input = extrairTags(html, 'input').find(
