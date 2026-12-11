@@ -40,7 +40,7 @@ describe('T5.6b: Tela Revisar print do Caju (/importar/revisar)', () => {
       await PaginaRevisarPrint({ searchParams: Promise.resolve({ importId: 'erro' }) }),
     );
     const botaoConfirmar = botaoPorTexto(html, 'Confirmar 5 lançamentos');
-    const botaoDescartar = botaoPorTexto(html, 'Descartar print');
+    const botaoDescartar = botaoPorTexto(html, 'Descartar linhas novas');
     const input = extrairTags(html, 'input')[0];
 
     expect(html).toContain('bg-aviso-fundo');
@@ -80,7 +80,7 @@ describe('T5.6b: Tela Revisar print do Caju (/importar/revisar)', () => {
     expect(html).toContain('5 lançamentos confirmados e gravados.');
     expect(linkPainel?.href).toBe('/');
     expect(botaoPorTexto(html, 'Confirmar 5 lançamentos')).toBeUndefined();
-    expect(botaoPorTexto(html, 'Descartar print')).toBeUndefined();
+    expect(botaoPorTexto(html, 'Descartar linhas novas')).toBeUndefined();
     expect(html).toContain('Revisada');
     expect(html).not.toMatch(/#[0-9a-fA-F]{3,8}/);
   });
