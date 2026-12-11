@@ -65,6 +65,7 @@ export function TelaRevisarPrint({ vm, estadosPrevia, acoes }: TelaRevisarPrintP
   const qtdNovas = vm.totalNovas;
   const textoNovas = `${qtdNovas} ${qtdNovas === 1 ? 'linha nova' : 'linhas novas'}`;
   const botaoOrigem = useRef<HTMLButtonElement>(null);
+  const tituloRef = useRef<HTMLHeadingElement>(null);
   const botaoCancelar = useRef<HTMLButtonElement>(null);
   const perguntaAntes = useRef(false);
   const perguntaAberta = pedindoDescarte && qtdNovas > 0;
@@ -72,7 +73,12 @@ export function TelaRevisarPrint({ vm, estadosPrevia, acoes }: TelaRevisarPrintP
     const alvo = alvoDoFocoDescarte(perguntaAntes.current, perguntaAberta);
     perguntaAntes.current = perguntaAberta;
     if (alvo === 'cancelar') botaoCancelar.current?.focus();
-    if (alvo === 'origem') botaoOrigem.current?.focus();
+    // Botão desabilitado não recebe foco: cai no título, que sempre existe.
+    if (alvo === 'origem') {
+      const origem = botaoOrigem.current;
+      if (origem && !origem.disabled) origem.focus();
+      else tituloRef.current?.focus();
+    }
   }, [perguntaAberta]);
   const interativa = acoes !== undefined && !confirmado;
 
@@ -123,7 +129,9 @@ export function TelaRevisarPrint({ vm, estadosPrevia, acoes }: TelaRevisarPrintP
 
       <h1
         id="titulo-revisar"
-        className="mt-1 mb-0 font-titulo text-[34px] font-semibold leading-[1.1] tracking-[-0.02em] text-texto sm:text-[44px]"
+        ref={tituloRef}
+        tabIndex={-1}
+        className="mt-1 mb-0 font-titulo text-[34px] font-semibold leading-[1.1] outline-none tracking-[-0.02em] text-texto sm:text-[44px]"
       >
         Revisar print do Caju
       </h1>
