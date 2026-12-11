@@ -6,7 +6,15 @@ import { ListaCaixinhas } from '../../src/components/contas/ListaCaixinhas';
 import { CardConexoes } from '../../src/components/contas/CardConexoes';
 import { CardBackup } from '../../src/components/contas/CardBackup';
 import { CONTAS_PREVIA } from '../../src/components/previa/contas';
-import { extrairClasses, extrairTags, obterAtributo, textoLimpo } from './html';
+import { FORMATOS_EXPORTACAO, ROTAS } from '../../src/contrato';
+import {
+  extrairClasses,
+  extrairLinks,
+  extrairTags,
+  obterAtributo,
+  temAtributo,
+  textoLimpo,
+} from './html';
 
 describe('T3.7a: Tela Contas e patrimônio (/contas) e componentes puros', () => {
   it('1. renderiza a página Contas com fixture padrão, h1, BlocoPatrimonio e barra segmentada', async () => {
@@ -77,7 +85,7 @@ describe('T3.7a: Tela Contas e patrimônio (/contas) e componentes puros', () =>
     expect(extrairTags(htmlVazio, 'ul')).toHaveLength(0);
   });
 
-  it('4. CardConexoes renderiza Conexões, Santander, Nubank, botões Reconectar e estado expirado', () => {
+  it('4. CardConexoes renderiza Conexões, botão Sincronizar agora e link Reconectar só quando expirada com href', () => {
     const html = renderToStaticMarkup(
       <CardConexoes
         resumoConexoes={CONTAS_PREVIA.resumoConexoes}
@@ -88,8 +96,9 @@ describe('T3.7a: Tela Contas e patrimônio (/contas) e componentes puros', () =>
     const secao = extrairTags(html, 'section').find(
       (s) => obterAtributo(s.attrs, 'aria-label') === 'Conexões',
     );
-    const botoesReconectar = extrairTags(html, 'button').filter(
-      (b) => textoLimpo(b.conteudo) === 'Reconectar',
+    const linksReconectar = extrairLinks(html).filter((l) => l.texto === 'Reconectar');
+    const botaoSincronizar = extrairTags(html, 'button').find(
+      (b) => textoLimpo(b.conteudo) === 'Sincronizar agora',
     );
 
     expect(secao).toBeDefined();
@@ -98,26 +107,34 @@ describe('T3.7a: Tela Contas e patrimônio (/contas) e componentes puros', () =>
     expect(html).toContain('Santander');
     expect(html).toContain('Nubank');
     expect(html).toContain(CONTAS_PREVIA.notaConexoes);
-    expect(botoesReconectar).toHaveLength(2);
-    for (const botao of botoesReconectar) {
-      expect(obterAtributo(botao.attrs, 'type')).toBe('button');
-      expect(obterAtributo(botao.attrs, 'aria-disabled')).toBe('true');
-    }
+    expect(linksReconectar).toHaveLength(0);
+    expect(botaoSincronizar).toBeDefined();
+    expect(obterAtributo(botaoSincronizar!.attrs, 'type')).toBe('submit');
+    expect(extrairTags(html, 'form')).toHaveLength(1);
+    expect(html).not.toContain('E3');
 
     const htmlExpirada = renderToStaticMarkup(
       <CardConexoes
-        resumoConexoes="2 de 5 conexões do MeuPluggy em uso."
+        resumoConexoes="3 de 5 conexões do MeuPluggy em uso."
         conexoes={[
           {
             id: 'santander',
             instituicao: 'Santander',
             statusTexto: 'Ativa, atualizada hoje 06:12',
             expirada: false,
+            hrefReconectar: 'https://connect.pluggy.ai/nao-deve-aparecer',
           },
           {
             id: 'nubank',
             instituicao: 'Nubank',
             statusTexto: 'Expirada, reconecte para atualizar',
+            expirada: true,
+            hrefReconectar: 'https://connect.pluggy.ai/reconectar-nubank',
+          },
+          {
+            id: 'nubank-sem-href',
+            instituicao: 'Outro Banco',
+            statusTexto: 'Expirada, aguardando link',
             expirada: true,
           },
         ]}
@@ -127,29 +144,49 @@ describe('T3.7a: Tela Contas e patrimônio (/contas) e componentes puros', () =>
 
     expect(htmlExpirada).toContain('Expirada, reconecte para atualizar');
     expect(htmlExpirada).toContain('text-aviso');
+
+    const linksExpirada = extrairTags(htmlExpirada, 'a').filter(
+      (a) => textoLimpo(a.conteudo) === 'Reconectar',
+    );
+    expect(linksExpirada).toHaveLength(1);
+    expect(obterAtributo(linksExpirada[0]!.attrs, 'href')).toBe(
+      'https://connect.pluggy.ai/reconectar-nubank',
+    );
+    expect(extrairClasses(linksExpirada[0]!.attrs)).not.toContain('opacity-75');
+    expect(extrairClasses(linksExpirada[0]!.attrs)).not.toContain('cursor-not-allowed');
+    expect(obterAtributo(linksExpirada[0]!.attrs, 'aria-disabled')).toBeNull();
   });
 
-  it('5. CardBackup renderiza Backup e botões Exportar JSON e Exportar CSV', () => {
+  it('5. CardBackup renderiza Backup e links de download Exportar JSON e Exportar CSV pelo contrato', () => {
     const html = renderToStaticMarkup(<CardBackup mensagem={CONTAS_PREVIA.backupMensagem} />);
     const secao = extrairTags(html, 'section').find(
       (s) => obterAtributo(s.attrs, 'aria-label') === 'Backup',
     );
-    const botoes = extrairTags(html, 'button');
-    const botaoJson = botoes.find((b) => textoLimpo(b.conteudo) === 'Exportar JSON');
-    const botaoCsv = botoes.find((b) => textoLimpo(b.conteudo) === 'Exportar CSV');
+    const links = extrairTags(html, 'a');
+    const linkJson = links.find((a) => textoLimpo(a.conteudo) === 'Exportar JSON');
+    const linkCsv = links.find((a) => textoLimpo(a.conteudo) === 'Exportar CSV');
 
     expect(secao).toBeDefined();
     expect(html).toContain('Backup');
     expect(html).toContain('Último dump do banco: 18 set. Hora de fazer o próximo em 18 out.');
-    expect(botaoJson).toBeDefined();
-    expect(botaoCsv).toBeDefined();
-    expect(obterAtributo(botaoJson!.attrs, 'type')).toBe('button');
-    expect(obterAtributo(botaoJson!.attrs, 'aria-disabled')).toBe('true');
-    expect(extrairClasses(botaoJson!.attrs)).toContain('bg-primaria');
-    expect(extrairClasses(botaoJson!.attrs)).toContain('text-sobre-primaria');
-    expect(obterAtributo(botaoCsv!.attrs, 'type')).toBe('button');
-    expect(obterAtributo(botaoCsv!.attrs, 'aria-disabled')).toBe('true');
-    expect(extrairClasses(botaoCsv!.attrs)).toContain('border-primaria');
-    expect(extrairClasses(botaoCsv!.attrs)).toContain('text-primaria');
+    expect(extrairTags(html, 'button')).toHaveLength(0);
+    expect(html).not.toContain('T6.1');
+    expect(FORMATOS_EXPORTACAO).toEqual(['json', 'csv']);
+
+    expect(linkJson).toBeDefined();
+    expect(obterAtributo(linkJson!.attrs, 'href')).toBe(`${ROTAS.exportar}?formato=json`);
+    expect(temAtributo(linkJson!.attrs, 'download')).toBe(true);
+    expect(extrairClasses(linkJson!.attrs)).toContain('bg-primaria');
+    expect(extrairClasses(linkJson!.attrs)).toContain('text-sobre-primaria');
+    expect(extrairClasses(linkJson!.attrs)).not.toContain('opacity-75');
+    expect(extrairClasses(linkJson!.attrs)).not.toContain('cursor-not-allowed');
+
+    expect(linkCsv).toBeDefined();
+    expect(obterAtributo(linkCsv!.attrs, 'href')).toBe(`${ROTAS.exportar}?formato=csv`);
+    expect(temAtributo(linkCsv!.attrs, 'download')).toBe(true);
+    expect(extrairClasses(linkCsv!.attrs)).toContain('border-primaria');
+    expect(extrairClasses(linkCsv!.attrs)).toContain('text-primaria');
+    expect(extrairClasses(linkCsv!.attrs)).not.toContain('opacity-75');
+    expect(extrairClasses(linkCsv!.attrs)).not.toContain('cursor-not-allowed');
   });
 });
