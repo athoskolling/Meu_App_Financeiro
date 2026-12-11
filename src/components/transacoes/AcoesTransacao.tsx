@@ -205,6 +205,7 @@ export function AcoesTransacao({ linha, categorias, acoes }: AcoesTransacaoProps
                         executar(
                           () => acoes.excluir({ transacaoId: linha.id }),
                           'Lançamento excluído.',
+                          true,
                         ),
                       )
                     }
