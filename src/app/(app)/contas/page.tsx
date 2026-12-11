@@ -5,6 +5,7 @@ import { CardConexoes } from '../../../components/contas/CardConexoes';
 import { ListaCaixinhas } from '../../../components/contas/ListaCaixinhas';
 import { ListaContas } from '../../../components/contas/ListaContas';
 import { obterFonte } from '../../../composicao/fonte';
+import { sincronizarAgoraAcao } from './acoes';
 
 export const metadata: Metadata = {
   title: 'Contas · Meu Financeiro',
@@ -33,6 +34,7 @@ export default async function PaginaContas() {
             resumoConexoes={vm.resumoConexoes}
             conexoes={vm.conexoes}
             notaConexoes={vm.notaConexoes}
+            acaoSincronizar={sincronizarAgoraAcao}
           />
           <CardBackup mensagem={vm.backupMensagem} />
         </aside>
