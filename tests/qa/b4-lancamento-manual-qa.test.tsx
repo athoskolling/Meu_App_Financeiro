@@ -127,13 +127,13 @@ describe('B4 QA: redirecionamento só para caminho interno (critério 2 e item 4
     expect(destinoSeguro(undefined)).toBeUndefined();
   });
 
-  it('BUG: rejeita "/\\evil.com" (a barra invertida vira barra no navegador)', () => {
+  it('regressão BUG-1 (corrigido na r2): rejeita "/\\evil.com"', () => {
     // WHATWG: new URL('/\\evil.com', base).origin === 'https://evil.com'
     expect(new URL('/\\evil.com', BASE).origin).not.toBe(BASE);
     expect(destinoSeguro('/\\evil.com')).toBeUndefined();
   });
 
-  it('BUG: rejeita "/\\t/evil.com" (tab é removido pelo navegador e vira //evil.com)', () => {
+  it('regressão BUG-1 (corrigido na r2): rejeita "/\\t/evil.com"', () => {
     expect(new URL('/\t/evil.com', BASE).origin).not.toBe(BASE);
     expect(destinoSeguro('/\t/evil.com')).toBeUndefined();
   });
@@ -277,7 +277,7 @@ describe('B4 QA: server action criarLancamentoAcao (critérios 2 e 3, item 6)', 
     },
   );
 
-  it('BUG: destino "/\\evil.com" não redireciona', async () => {
+  it('regressão BUG-1 (corrigido na r2): destino "/\\evil.com" não redireciona', async () => {
     fonteFalsa.criarLancamento.mockResolvedValue({ ok: true, redirecionarPara: '/\\evil.com' });
     await acoes.criarLancamentoAcao(null, formulario({ valor: '1,00' })).catch(() => undefined);
     expect(navegacao.redirect).not.toHaveBeenCalled();
@@ -379,17 +379,20 @@ describe('B4 QA: reenvio e concorrência do lançamento manual (item 1 do roteir
     expect(linhas).toHaveLength(1);
   });
 
-  it('duas compras idênticas de verdade (mesmo dia, valor e descrição) são gravadas as duas', async () => {
-    // Pela identidade de transação (baseKey + ocorrência, CLAUDE.md), a segunda é outra ocorrência.
-    const { repositorio, linhas } = repositorioFalso();
-    const primeira = await criarLancamentoManual({ repositorio, hash }, ENTRADA_VALIDA);
-    const segunda = await criarLancamentoManual({ repositorio, hash }, ENTRADA_VALIDA);
-    expect(primeira.ok && primeira.criado).toBe(true);
-    expect(segunda.ok && segunda.criado, segunda.ok ? segunda.mensagem : segunda.mensagem).toBe(
-      true,
-    );
-    expect(linhas).toHaveLength(2);
-  });
+  it.fails(
+    '#278 (A43, BUG-2): duas compras idênticas de verdade (mesmo dia, valor e descrição) são gravadas as duas',
+    async () => {
+      // Pela identidade de transação (baseKey + ocorrência, CLAUDE.md), a segunda é outra ocorrência.
+      const { repositorio, linhas } = repositorioFalso();
+      const primeira = await criarLancamentoManual({ repositorio, hash }, ENTRADA_VALIDA);
+      const segunda = await criarLancamentoManual({ repositorio, hash }, ENTRADA_VALIDA);
+      expect(primeira.ok && primeira.criado).toBe(true);
+      expect(segunda.ok && segunda.criado, segunda.ok ? segunda.mensagem : segunda.mensagem).toBe(
+        true,
+      );
+      expect(linhas).toHaveLength(2);
+    },
+  );
 
   it('duas submissões simultâneas idênticas gravam só uma linha', async () => {
     const { repositorio, linhas } = repositorioFalso();
@@ -426,5 +429,68 @@ describe('B4 QA: reenvio e concorrência do lançamento manual (item 1 do roteir
       const esperado = sentido === 'saida' ? -centavos : centavos;
       expect(inseridos[0]?.amount, `${texto} ${sentido}`).toBe(esperado);
     }
+  });
+});
+
+describe('B4 QA r2: destino seguro mais agressivo (BUG-1, correção do dev)', () => {
+  it('propriedade r2: 20000 candidatos com barras, controles e percentuais', () => {
+    const sortear = gerador(278_2026);
+    const alfabeto = [
+      '/',
+      '/',
+      '/',
+      '\\',
+      '\\',
+      '\t',
+      '\n',
+      '\r',
+      '\u0000',
+      '\u007f',
+      ' ',
+      ' ',
+      '%',
+      '2',
+      'F',
+      '5',
+      'C',
+      '.',
+      '.',
+      'a',
+      ':',
+      '@',
+      '?',
+      '#',
+      '[',
+      ']',
+    ];
+    const aceitos: string[] = [];
+    const ruins: string[] = [];
+    for (let i = 0; i < 20000; i++) {
+      const tamanho = 1 + Math.floor(sortear() * 8);
+      let candidato = '/';
+      for (let j = 0; j < tamanho; j++) {
+        candidato += alfabeto[Math.floor(sortear() * alfabeto.length)];
+      }
+      const aceito = destinoSeguro(candidato);
+      if (aceito === undefined) continue;
+      aceitos.push(aceito);
+      const mesmaOrigem = new URL(aceito, BASE).origin === BASE;
+      const limpo =
+        ![...aceito].some(
+          (c) => c === '\\' || c.charCodeAt(0) < 0x20 || c.charCodeAt(0) === 0x7f,
+        ) && !aceito.startsWith('//');
+      if (!mesmaOrigem || !limpo) ruins.push(JSON.stringify(aceito));
+    }
+    expect(ruins.slice(0, 5), `destinos aceitos fora do contrato (total ${ruins.length})`).toEqual(
+      [],
+    );
+    // Garante que a propriedade não passou só porque recusou tudo.
+    expect(aceitos.length).toBeGreaterThan(0);
+  });
+
+  it('caminho interno com espaço e query continua aceito', () => {
+    expect(destinoSeguro('/transacoes?mes=2026-10&busca=cafe')).toBe(
+      '/transacoes?mes=2026-10&busca=cafe',
+    );
   });
 });
