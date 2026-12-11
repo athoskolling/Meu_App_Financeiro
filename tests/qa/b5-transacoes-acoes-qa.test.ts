@@ -242,15 +242,12 @@ describe('QA B5: estáticos (sem window.confirm, caminhos do contrato, sem cálc
 });
 
 describe('QA B5 rodada 3: foco depois de excluir', () => {
-  it.fails(
-    'B5-R3-1 (média): a exclusão com sucesso deveria passar excluindo=true para levar o foco à região de aviso',
-    () => {
-      const fonte = readFileSync(
-        join(process.cwd(), 'src/components/transacoes/AcoesTransacao.tsx'),
-        'utf8',
-      );
-      // O chamado de excluir precisa passar `true` como terceiro argumento de executar().
-      expect(fonte).toMatch(/'Lançamento excluído\.',\s*true,?\s*\)/);
-    },
-  );
+  it('B5-R3-1 (corrigido na rodada 4): a exclusão com sucesso passa excluindo=true para levar o foco à região de aviso', () => {
+    const fonte = readFileSync(
+      join(process.cwd(), 'src/components/transacoes/AcoesTransacao.tsx'),
+      'utf8',
+    );
+    // O chamado de excluir precisa passar `true` como terceiro argumento de executar().
+    expect(fonte).toMatch(/'Lançamento excluído\.',\s*true,?\s*\)/);
+  });
 });
