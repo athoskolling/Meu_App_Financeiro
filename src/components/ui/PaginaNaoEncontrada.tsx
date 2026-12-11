@@ -1,4 +1,5 @@
 import Link from 'next/link';
+import { hrefPainel } from '../../contrato';
 
 /** Conteúdo padrão do 404, usado tanto na raiz do app quanto dentro de (app). */
 export function PaginaNaoEncontrada() {
@@ -14,7 +15,7 @@ export function PaginaNaoEncontrada() {
         O endereço pode estar errado ou a página pode ter mudado de lugar.
       </p>
       <Link
-        href="/"
+        href={hrefPainel()}
         className="mt-6 inline-flex min-h-[48px] items-center justify-center rounded-[8px] border-0 bg-primaria px-6 text-[16px] font-semibold text-sobre-primaria no-underline transition-opacity hover:opacity-95"
       >
         Ir para o painel

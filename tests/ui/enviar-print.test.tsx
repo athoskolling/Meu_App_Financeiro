@@ -3,7 +3,7 @@ import { renderToStaticMarkup } from 'react-dom/server';
 import PaginaImportar, { metadata } from '../../src/app/(app)/importar/page';
 import { TelaEnviarPrint } from '../../src/components/importar/TelaEnviarPrint';
 import { ENVIAR_PRINT_PREVIA } from '../../src/components/previa/importar';
-import { LIMITES_UPLOAD } from '../../src/contrato';
+import { LIMITES_UPLOAD, hrefRevisao } from '../../src/contrato';
 import type { EnviarPrintVM } from '../../src/contrato';
 import { extrairClasses, extrairTags, obterAtributo, textoLimpo } from './html';
 
@@ -54,24 +54,26 @@ describe('T5.6a: Tela Enviar print do Caju (/importar)', () => {
     expect(html).not.toMatch(/#[0-9a-fA-F]{3,8}/);
   });
 
-  it('3. renderiza dinamicamente os campos do ViewModel fornecido, inclusive a próxima atualização', () => {
+  it('3. renderiza dinamicamente os campos do ViewModel fornecido, inclusive a frase do próximo print em ultimoPrintTexto', () => {
     const vmCustomizado: EnviarPrintVM = {
-      ultimoPrintTexto: 'Último print: 20 out, cobre 13 a 19 out.',
+      ultimoPrintTexto:
+        'Último print: 20 out, cobre 13 a 19 out. O próximo precisa chegar até 26 out.',
       passos: ['Passo A', 'Passo B'],
       avisoPrivacidade: 'Aviso customizado de privacidade.',
-      hrefDestino: '/importar/revisar?estado=confere',
+      hrefDestino: hrefRevisao({ importId: 'confere' }),
       rotuloBotao: 'Selecionar imagem',
-      proximaAtualizacaoTexto: 'Próxima atualização recomendada: 26 out.',
     };
 
     const html = renderToStaticMarkup(<TelaEnviarPrint vm={vmCustomizado} />);
 
-    expect(html).toContain('Último print: 20 out, cobre 13 a 19 out.');
-    expect(html).toContain('Próxima atualização recomendada: 26 out.');
+    expect(html).toContain(
+      'Último print: 20 out, cobre 13 a 19 out. O próximo precisa chegar até 26 out.',
+    );
     expect(html).toContain('Passo A');
     expect(html).toContain('Passo B');
     expect(html).toContain('Aviso customizado de privacidade.');
     expect(html).toContain('Selecionar imagem');
+    expect(hrefRevisao({ importId: 'confere' })).toBe('/importar/revisar?importId=confere');
   });
 
   it('4. não quebra com lista de passos vazia, textos vazios ou textos longos sintéticos', () => {

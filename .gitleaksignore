@@ -11,3 +11,12 @@ fb5e146eb17362c19b5c0e5a4c68f7dc4375abf4:tests/qa/a15-pluggy-probe-qa.test.ts:jw
 fb5e146eb17362c19b5c0e5a4c68f7dc4375abf4:tests/qa/a15-pluggy-probe-qa.test.ts:generic-api-key:95
 fb5e146eb17362c19b5c0e5a4c68f7dc4375abf4:tests/qa/a15-pluggy-probe-qa.test.ts:jwt:97
 fb5e146eb17362c19b5c0e5a4c68f7dc4375abf4:tests/qa/a15-pluggy-probe-qa.test.ts:generic-api-key:345
+
+# Branch parte-a/A15 (#148), 2ª rodada de QA (08/12/2026): a mesma sentinela fictícia
+# "tok_live_9f8e7d6c5b4a3210" (hex sequencial), agora em tests/qa/a15-pluggy-probe-qa-rodada2.test.ts.
+3e69197a61ebcd2c04003e844d8826c3445297d8:tests/qa/a15-pluggy-probe-qa-rodada2.test.ts:generic-api-key:26
+
+# Branch parte-a/A15 (#148), 4ª rodada de QA (09/12/2026): sentinela fictícia
+# "SENTINEL_APIKEY_0123456789abcdef" (hex sequencial) em tests/qa/a15-pluggy-probe-qa-rodada4.test.ts.
+5618f71a64a064c59d44a6b7270d3b550f03e836:tests/qa/a15-pluggy-probe-qa-rodada4.test.ts:generic-api-key:22
+5618f71a64a064c59d44a6b7270d3b550f03e836:tests/qa/a15-pluggy-probe-qa-rodada4.test.ts:generic-api-key:49

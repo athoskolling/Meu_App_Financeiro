@@ -13,7 +13,7 @@ export default async function AppLayout({ children }: { children: ReactNode }) {
 
   return (
     <div className="min-h-screen">
-      <Cabecalho statusSincronizacao={cabecalho.rotuloStatus} emPrevia={cabecalho.emPrevia} />
+      <Cabecalho statusSincronizacao={cabecalho.rotuloStatus} emPrevia={fonte.modo === 'previa'} />
       {fonte.modo === 'previa' ? <FaixaPrevia /> : null}
       <main className="mx-auto w-full max-w-[1200px] px-4 pt-6 pb-24 sm:px-10 sm:py-10">
         {children}

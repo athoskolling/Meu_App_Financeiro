@@ -1,36 +1,51 @@
 # Estado do projeto
 
-> Atualizado em **04/12/2026**, com a divisão por equipe (Emenda 1 da ADR-0031).
-> Quem atualiza: o `cto`, a cada merge de gate. Este é o primeiro arquivo a ler para saber onde estamos.
+> Atualizado em **11/12/2026** pelo `cto`.
+> Quem atualiza: o `cto`, a cada merge de gate e a cada rodada. Este é o primeiro arquivo a ler para saber onde estamos.
+> **Dono:** para saber o que fazer agora, passo a passo, abra `claude --agent guia-dono` numa segunda janela.
 
 ## Em uma frase
 
-A **base está pronta** (núcleo de domínio e as 6 telas com dados fictícios). Falta todo o resto, que está dividido em **duas partes independentes**: a **Parte A (Motor)**, que faz o back-end, e a **Parte B (Telas)**, que liga as telas ao contrato. Elas só se encontram no **gate V**, que entrega a v1.0.
+Base fechada (`v0.2`). A Parte A tem o banco, o acesso, o lançamento manual, as regras de relatório, a sondagem da Pluggy, as transações e a exportação na fonte real e o parser do Caju prontos. A Parte B tem as telas ligadas ao contrato, com estados e entrar/sair. **Quase tudo o que falta espera por uma ação do dono** (merges de PR `cto/` e `estrutura/`, decisões e as contas Supabase e Pluggy).
 
-## Onde estamos
+## Onde estamos (11/12/2026)
 
-| Etapa | Estado |
-| --- | --- |
-| G0 Fundação | **fechado** (tag `v0.0`, 15/10/2026) |
-| Núcleo de domínio (Money, NormalizedTransaction, identidade e dedup) | **Gate Base fechado** em 08/12/2026 (tag `v0.2`) |
-| 6 telas com prévia (Entrar, Painel, Transações, Contas, Enviar print, Revisar print) | **aprovadas pelo dono** (Gate Base, `v0.2`) |
-| Qualidade do código na `main` | typecheck, lint e 1204 testes verdes; **o `pnpm build` falha** por um aviso de segurança do Next.js (resolvido na issue A1) |
-| Reorganização (ADR-0031) | **feita e mesclada** (X1 fechada em 02/12/2026) |
-| Divisão por equipe (Emenda 1 da ADR-0031) | rótulos `equipe:claude`, `equipe:gemini` e `equipe:dono` em todas as issues abertas; coluna "Equipe" no `ROADMAP.md` e nos gates |
+| Gate | Tag | Estado | Feito | Falta |
+| --- | --- | --- | --- | --- |
+| G0 Fundação | `v0.0` | **fechado** (15/10) | — | — |
+| Base | `v0.2` | **fechado** (08/12) | núcleo de domínio e 6 telas com prévia | — |
+| A1 Banco e acesso | `gate-A1` | aberto | A1, A3, A4, A5, A6, A7 | **A2 (dono: Supabase, OAuth, Vercel)** → A8 (deploy) → GA1 |
+| A2 Regras de relatório | `gate-A2` | **pronto para o dono fechar** | A9–A13 (+ A38, A41) | PR #255: 3 perguntas, merge, tag |
+| A3 Pluggy | `gate-A3` | aberto | A15 (sondagem) | **A14 (dono: Pluggy)** → A16 (dono: rodar a sondagem) → A17–A24 |
+| A4 Consultas reais | `gate-A4` | aberto | A26, A28 | A25, A27, A29 esperam a A22 (Pluggy); A40 espera ADR e dados de fatura da Pluggy |
+| A5 Caju (motor) | `gate-A5` | aberto | A31 (ADR-0035), A32 (parser) | A33 espera ADR-0037 (PR #258); A34 espera ADR-0038 (PR #262); A42 espera decisão do dono; depois A35, A36 |
+| B1 Telas no contrato | `gate-B1` | **pronto para o dono fechar** | B1, B2, B3 (+ B11, B14) | PR #259: 2 perguntas, merge, tag |
+| B2 Ações e acabamento | `gate-B2` | aberto | — | B4, B5, B6, B12 esperam o contrato v2 (PR #264); B7 e B13 depois |
+| B3 Telas do Caju | `gate-B3` | aberto | B8 (dev, QA PASS, revisão cruzada APROVADA no PR #265) | merge da B8 (`gemini-cto`); B9 espera o contrato v2; B10 depois |
+| V Integração | `v1.0` | aberto | — | depois de A5 e B3; **V4 precisa de 4 semanas de prints (A30)** |
 
-**Rodada atual (04/12/2026):** 5 issues para cada equipe, com modelos e ordem, em [`equipes/RODADA_10_ISSUES.md`](equipes/RODADA_10_ISSUES.md).
+Contrato v2 (X3, ADR-0032): implementado no PR #264 (`estrutura/contrato-v2`), CI verde. **É o maior desbloqueio agora:** sem ele, a Parte B não começa B4, B5, B6, B9 e B12 (o contrato muda os VMs delas) e a Parte A não começa a A37.
 
-**Passo atual:** Gate Base (dono) e, em paralelo, gate A1 (Claude) e gate B1 (Gemini).
+## O que espera pelo dono (por ordem)
 
-## O que fazer agora (por ordem)
+O `guia-dono` mostra cada item com os comandos exatos. Tudo tem o rótulo `dono:agora` no GitHub.
 
-1. **Dono:** merge dos PRs `cto/` que esperam por você: #197 (ADRs da A1, destrava A3 e A4), #217 (ADR-0035, A31), #198 (casos da A9, destrava A10–A12), #199 (modelo do `gemini-cto`) e o desta divisão.
-2. **Dono, em paralelo, porque leva tempo:**
-   - #133 (A2): criar Supabase, Google OAuth e Vercel.
-   - #147 (A14): conta Pluggy e MeuPluggy, autorizar Santander e Nubank **no mesmo dia** (trial).
-   - #165 (A30): guardar **um print do Caju por semana**, fora do Git, a partir de já (o gate V precisa de 4 semanas).
-3. **Equipes**, sem esperar uma à outra: a ordem está em `equipes/RODADA_10_ISSUES.md`, seções 4.6 e 5.7.
-4. **Dono:** fechar o Gate Base (#131): responder às perguntas, aprovar as telas, tag `v0.2`.
+1. **PR #264** (X3, contrato v2): merge. Destrava a equipe Gemini (B4–B6, B9, B12) e a A37.
+2. **PRs #262 (ADR-0038, mesclador) e #258 (ADR-0037, dependências do extrator, 3 perguntas):** aprovar e fazer o merge. Destravam A34 e A33.
+3. **#261 (A42):** decidir as duas perguntas do parser do Caju.
+4. **Fechar os gates A2 (PR #255) e B1 (PR #259):** responder às perguntas, merge, tags `gate-A2` e `gate-B1`.
+5. **PR #263 (X4):** decidir se a regra de lint contra importar a prévia entra; merge.
+6. **Contas, que levam tempo:** #147 A14 (Pluggy e MeuPluggy, Santander e Nubank no mesmo dia: destrava todo o gate A3 e metade do A4), #133 A2 (Supabase, OAuth, Vercel: destrava o deploy e o gate A1), #165 A30 (um print do Caju por semana; sem comentário ainda, e o gate V precisa de 4 semanas).
+7. **Limpeza:** fechar o PR #226 (obsoleto: as migrações já estão no Git) e decidir o PR #243 (quadro no GitHub Projects).
+
+## Em andamento (agentes)
+
+| Quem | O quê | Branch |
+| --- | --- | --- |
+| `revisor` (Claude) | revisão cruzada da B8: **APROVADO**, PR #265 aberto, sem conflito; 3 achados baixos (limite de 4,5 MB com o envelope do envio, erro de preparo mostrado como erro de rede, memória da prévia não liberada) | `parte-b/B8` |
+| `gemini-cto` | merge do PR #265 com CI verde | `parte-b/B8` |
+
+Próximo, assim que o PR #264 entrar: B6 para a equipe Gemini pela ponte (ADR-0034), depois B12, B4, B5 e B9, uma por vez.
 
 ## Como o projeto está dividido
 
@@ -39,9 +54,8 @@ A **base está pronta** (núcleo de domínio e as 6 telas com dados fictícios).
                     ┌──────────────┴──────────────┐
    Parte A — Motor (back-end)            Parte B — Telas (front-end)
    implementa a fonte REAL               usa a fonte de PRÉVIA
-   src/domain, application,              src/app (fora de api/), components,
-   infrastructure, app/api, drizzle,     styles, public, README
-   scripts
+   (pastas em AREA_A de                  (pastas em AREA_B de
+   tools/ci/limites.ts)                  tools/ci/limites.ts)
    Gates A1 → A2 → A3 → A4 → A5          Gates B1 → B2 → B3
                     └──────────────┬──────────────┘
                        Gate V: FONTE_DADOS=real → v1.0

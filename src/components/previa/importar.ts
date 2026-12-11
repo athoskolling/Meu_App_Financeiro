@@ -1,31 +1,56 @@
-import type { EnviarPrintVM, LinhaExtraidaVM, RevisarPrintVM } from '../../contrato';
+import type { EstadoPreviaTela } from '../importar/TelaRevisarPrint';
+import {
+  hrefRevisao,
+  type EnviarPrintVM,
+  type LinhaExtraidaVM,
+  type RevisarPrintVM,
+} from '../../contrato';
+import {
+  CONFERENCIA_PRINT_DADOS,
+  CONTAS_DADOS_PREVIA,
+  DATA_HOJE_PREVIA,
+  LANCAMENTO_PADARIA_PREVIA,
+  LANCAMENTO_RESTAURANTE_PREVIA,
+  PRINT_CAJU_DADOS_PREVIA,
+} from './dados';
+import {
+  diaDaDataPrevia,
+  formatarDataCurtaPrevia,
+  formatarDecimalPrevia,
+  formatarMoedaPrevia,
+} from './formatar';
+
+/**
+ * Cenários de demonstração da tela de revisão (só da prévia, fora do contrato, ADR-0032).
+ * Na prévia, o `importId` escolhe o cenário; outro valor cai em `aguardando`.
+ */
+export type CodigoEstadoRevisaoPrevia = 'aguardando' | 'erro' | 'confere' | 'confirmado';
+
+const { caju } = CONTAS_DADOS_PREVIA;
+const COBERTURA_TEXTO = `${diaDaDataPrevia(caju.coberturaInicioData)} a ${formatarDataCurtaPrevia(caju.ultimoPrintData)}`;
+
+const LINHA_PADARIA = LANCAMENTO_PADARIA_PREVIA;
+const LINHA_DESTAQUE = LANCAMENTO_RESTAURANTE_PREVIA;
+const VALOR_DESTAQUE_CORRETO_CENTAVOS = -LINHA_DESTAQUE.valorCentavos;
+const VALOR_DESTAQUE_ERRO_CENTAVOS = PRINT_CAJU_DADOS_PREVIA.valorDestaqueErroCentavos;
 
 export const ENVIAR_PRINT_PREVIA: EnviarPrintVM = {
-  ultimoPrintTexto: 'Último print: 12 out, cobre 6 a 12 out. O próximo precisa chegar até 19 out.',
+  ultimoPrintTexto: `Último print: ${formatarDataCurtaPrevia(caju.ultimoPrintData)}, cobre ${COBERTURA_TEXTO}. O próximo precisa chegar até ${formatarDataCurtaPrevia(caju.proximoPrintData)}.`,
   passos: [
     'Abra o extrato no app do Caju e tire o print.',
     'Escolha o print aqui e ajuste o recorte.',
     'Revise as linhas lidas antes de confirmar.',
   ],
   avisoPrivacidade: 'Deixe nome e número do cartão fora do recorte. A imagem não é guardada.',
-  hrefDestino: '/importar/revisar',
+  hrefDestino: hrefRevisao(),
   rotuloBotao: 'Escolher print',
 };
 
-const BARRAS_PREVIA_RECORTE: string[] = [
-  '62%',
-  '48%',
-  '70%',
-  '54%',
-  '66%',
-  '44%',
-  '58%',
-  '72%',
-  '50%',
-];
-
-const ROTULO_CAMPO_DESTAQUE = 'Valor de Restaurante Central em 12 out';
-const ROTULO_BOTAO_CONFIRMAR = 'Confirmar 5 lançamentos';
+const ROTULO_CAMPO_DESTAQUE = `Valor de ${LINHA_DESTAQUE.descricao} em ${formatarDataCurtaPrevia(LINHA_DESTAQUE.data)}`;
+const TOTAL_NOVAS = 2 + PRINT_CAJU_DADOS_PREVIA.linhasNovasExtra.length;
+const TOTAL_IGNORADAS = PRINT_CAJU_DADOS_PREVIA.linhasAnterioresDuplicadas.length;
+const TOTAL_LIDAS = TOTAL_NOVAS + TOTAL_IGNORADAS;
+const ROTULO_BOTAO_CONFIRMAR = `Confirmar ${TOTAL_NOVAS} lançamentos`;
 const MENSAGEM_BLOQUEIO = 'Corrija a linha em destaque até o saldo conferir.';
 
 function montarLinhasPrevia(
@@ -36,19 +61,20 @@ function montarLinhasPrevia(
   return [
     {
       id: 'caju-1',
-      dataCurta: '12 out',
-      descricao: 'Padaria Pão Quente',
-      valorFormatado: '−R$ 12,80',
+      dataCurta: formatarDataCurtaPrevia(LINHA_PADARIA.data),
+      descricao: LINHA_PADARIA.descricao,
+      valorFormatado: formatarMoedaPrevia(LINHA_PADARIA.valorCentavos, { comSinal: true }),
       duplicada: false,
       situacao: 'Nova',
       tomSituacao: 'confere',
     },
     {
       id: 'caju-2',
-      dataCurta: '12 out',
-      descricao: 'Restaurante Central',
+      dataCurta: formatarDataCurtaPrevia(LINHA_DESTAQUE.data),
+      descricao: LINHA_DESTAQUE.descricao,
       edicao: {
         chave: `${codigo}-${valorInicial}`,
+        prefixo: LINHA_DESTAQUE.valorCentavos < 0 ? '−R$' : '+R$',
         valorInicial,
         rotuloCampo: ROTULO_CAMPO_DESTAQUE,
       },
@@ -56,70 +82,45 @@ function montarLinhasPrevia(
       situacao: revisada ? 'Revisada' : 'Revisar',
       tomSituacao: revisada ? 'confere' : 'aviso',
     },
-    {
-      id: 'caju-3',
-      dataCurta: '11 out',
-      descricao: 'Mercado Dia a Dia',
-      valorFormatado: '−R$ 46,20',
+    ...PRINT_CAJU_DADOS_PREVIA.linhasNovasExtra.map((linha) => ({
+      id: linha.id,
+      dataCurta: formatarDataCurtaPrevia(linha.data),
+      descricao: linha.descricao,
+      valorFormatado: formatarMoedaPrevia(linha.valorCentavos, { comSinal: true }),
       duplicada: false,
-      situacao: 'Nova',
-      tomSituacao: 'confere',
-    },
-    {
-      id: 'caju-4',
-      dataCurta: '10 out',
-      descricao: 'Lanchonete do Zé',
-      valorFormatado: '−R$ 19,00',
-      duplicada: false,
-      situacao: 'Nova',
-      tomSituacao: 'confere',
-    },
-    {
-      id: 'caju-5',
-      dataCurta: '9 out',
-      descricao: 'Padaria Pão Quente',
-      valorFormatado: '−R$ 12,80',
-      duplicada: false,
-      situacao: 'Nova',
-      tomSituacao: 'confere',
-    },
-    {
-      id: 'caju-6',
-      dataCurta: '8 out',
-      descricao: 'Restaurante Central',
-      valorFormatado: '−R$ 28,00',
+      situacao: 'Nova' as const,
+      tomSituacao: 'confere' as const,
+    })),
+    ...PRINT_CAJU_DADOS_PREVIA.linhasAnterioresDuplicadas.map((linha) => ({
+      id: linha.id,
+      dataCurta: formatarDataCurtaPrevia(linha.data),
+      descricao: linha.descricao,
+      valorFormatado: formatarMoedaPrevia(linha.valorCentavos, { comSinal: true }),
       duplicada: true,
-      situacao: 'Já importada',
-      tomSituacao: 'neutro',
-    },
-    {
-      id: 'caju-7',
-      dataCurta: '7 out',
-      descricao: 'Mercado Dia a Dia',
-      valorFormatado: '−R$ 35,90',
-      duplicada: true,
-      situacao: 'Já importada',
-      tomSituacao: 'neutro',
-    },
+      situacao: 'Já importada' as const,
+      tomSituacao: 'neutro' as const,
+    })),
   ];
 }
 
 const BASE_REVISAR_PRINT = {
-  subtitulo: 'Enviado hoje, 14 out. Nada vai para as transações antes da sua confirmação.',
-  totalLidas: 7,
-  totalNovas: 5,
-  totalIgnoradas: 2,
-  textoCobertura: 'Cobre 6 a 12 out, sem lacuna com o print anterior',
-  textoAjudaDestaque:
-    'O app leu o valor de Restaurante Central como 31,5?. Digite o valor certo com duas casas, por exemplo 31,50.',
-  barrasPrevia: BARRAS_PREVIA_RECORTE,
+  subtitulo: `Enviado hoje, ${formatarDataCurtaPrevia(DATA_HOJE_PREVIA)}. Nada vai para as transações antes da sua confirmação.`,
+  totalLidas: TOTAL_LIDAS,
+  totalNovas: TOTAL_NOVAS,
+  totalIgnoradas: TOTAL_IGNORADAS,
+  textoCobertura: `Cobre ${COBERTURA_TEXTO}, sem lacuna com o print anterior`,
+  textoAjudaDestaque: `O app leu o valor de ${LINHA_DESTAQUE.descricao} como 31,5?. Digite o valor certo com duas casas, por exemplo ${formatarDecimalPrevia(VALOR_DESTAQUE_CORRETO_CENTAVOS)}.`,
 } as const;
 
+const MENSAGEM_SALDO_CONFERE = `Saldo anterior ${formatarMoedaPrevia(caju.saldoSetembroCentavos)}, menos ${formatarMoedaPrevia(CONFERENCIA_PRINT_DADOS.totalNovasCentavos)} em lançamentos novos, dá ${formatarMoedaPrevia(CONFERENCIA_PRINT_DADOS.saldoConfereCentavos)}. Esse é o saldo que aparece no print.`;
+
 interface CenarioRevisar {
-  codigo: string;
+  codigo: CodigoEstadoRevisaoPrevia;
   rotulo: string;
-  vm: Omit<RevisarPrintVM, 'estadosPrevia'>;
+  vm: Omit<RevisarPrintVM, 'importId'>;
 }
+
+const VALOR_CORRETO_TEXTO = formatarDecimalPrevia(VALOR_DESTAQUE_CORRETO_CENTAVOS);
 
 const CENARIOS_REVISAR: readonly [CenarioRevisar, ...CenarioRevisar[]] = [
   {
@@ -147,9 +148,12 @@ const CENARIOS_REVISAR: readonly [CenarioRevisar, ...CenarioRevisar[]] = [
       ...BASE_REVISAR_PRINT,
       estado: 'nao_confere',
       estadoSelo: 'nao_confere',
-      mensagemConferencia:
-        'A conta dá R$ 439,10, mas o print mostra R$ 438,10. Diferença de R$ 1,00. Revise o valor em destaque.',
-      linhas: montarLinhasPrevia('erro', false, '30,50'),
+      mensagemConferencia: `A conta dá ${formatarMoedaPrevia(CONFERENCIA_PRINT_DADOS.saldoErroCentavos)}, mas o print mostra ${formatarMoedaPrevia(caju.saldoCentavos)}. Diferença de ${formatarMoedaPrevia(CONFERENCIA_PRINT_DADOS.diferencaErroCentavos)}. Revise o valor em destaque.`,
+      linhas: montarLinhasPrevia(
+        'erro',
+        false,
+        formatarDecimalPrevia(VALOR_DESTAQUE_ERRO_CENTAVOS),
+      ),
       confirmacao: {
         status: 'pendente',
         podeConfirmar: false,
@@ -165,9 +169,8 @@ const CENARIOS_REVISAR: readonly [CenarioRevisar, ...CenarioRevisar[]] = [
       ...BASE_REVISAR_PRINT,
       estado: 'confere',
       estadoSelo: 'confere',
-      mensagemConferencia:
-        'Saldo anterior R$ 560,40, menos R$ 122,30 em lançamentos novos, dá R$ 438,10. Esse é o saldo que aparece no print.',
-      linhas: montarLinhasPrevia('confere', true, '31,50'),
+      mensagemConferencia: MENSAGEM_SALDO_CONFERE,
+      linhas: montarLinhasPrevia('confere', true, VALOR_CORRETO_TEXTO),
       confirmacao: {
         status: 'pendente',
         podeConfirmar: true,
@@ -182,12 +185,11 @@ const CENARIOS_REVISAR: readonly [CenarioRevisar, ...CenarioRevisar[]] = [
       ...BASE_REVISAR_PRINT,
       estado: 'confirmado',
       estadoSelo: 'confere',
-      mensagemConferencia:
-        'Saldo anterior R$ 560,40, menos R$ 122,30 em lançamentos novos, dá R$ 438,10. Esse é o saldo que aparece no print.',
-      linhas: montarLinhasPrevia('confirmado', true, '31,50'),
+      mensagemConferencia: MENSAGEM_SALDO_CONFERE,
+      linhas: montarLinhasPrevia('confirmado', true, VALOR_CORRETO_TEXTO),
       confirmacao: {
         status: 'confirmado',
-        mensagem: '5 lançamentos confirmados e gravados.',
+        mensagem: `${TOTAL_NOVAS} lançamentos confirmados e gravados.`,
       },
     },
   },
@@ -198,14 +200,20 @@ const CENARIOS_POR_CODIGO = new Map<string, CenarioRevisar>(
   CENARIOS_REVISAR.map((cenario) => [cenario.codigo, cenario]),
 );
 
-export function obterRevisarPrintPrevia(estadoParam?: string): RevisarPrintVM {
-  const selecionado = CENARIOS_POR_CODIGO.get(estadoParam ?? '') ?? CENARIO_PADRAO;
-  return {
-    ...selecionado.vm,
-    estadosPrevia: CENARIOS_REVISAR.map((cenario) => ({
-      href: `/importar/revisar?estado=${cenario.codigo}`,
-      rotulo: cenario.rotulo,
-      ativo: cenario.codigo === selecionado.codigo,
-    })),
-  };
+function cenarioSelecionado(importId?: string): CenarioRevisar {
+  return CENARIOS_POR_CODIGO.get(importId ?? '') ?? CENARIO_PADRAO;
+}
+
+export function obterRevisarPrintPrevia(importId?: string): RevisarPrintVM {
+  const selecionado = cenarioSelecionado(importId);
+  return { ...selecionado.vm, importId: selecionado.codigo };
+}
+
+export function obterEstadosPreviaRevisao(importId?: string): EstadoPreviaTela[] {
+  const selecionado = cenarioSelecionado(importId);
+  return CENARIOS_REVISAR.map((cenario) => ({
+    href: hrefRevisao({ importId: cenario.codigo }),
+    rotulo: cenario.rotulo,
+    ativo: cenario.codigo === selecionado.codigo,
+  }));
 }

@@ -5,6 +5,7 @@ import { ListaCategorias } from '../../components/painel/ListaCategorias';
 import { ResumoMes } from '../../components/painel/ResumoMes';
 import { UltimasMovimentacoes } from '../../components/painel/UltimasMovimentacoes';
 import { obterFonte } from '../../composicao/fonte';
+import { PARAMETROS_URL } from '../../contrato';
 import { lerMesParametro } from './parametros';
 
 export const metadata: Metadata = {
@@ -12,12 +13,12 @@ export const metadata: Metadata = {
 };
 
 interface PaginaPainelProps {
-  searchParams?: Promise<{ mes?: string | string[] }>;
+  searchParams?: Promise<Record<string, string | string[] | undefined>>;
 }
 
 export default async function PaginaPainel({ searchParams }: PaginaPainelProps = {}) {
   const params = searchParams ? await searchParams : {};
-  const mes = lerMesParametro(params.mes);
+  const mes = lerMesParametro(params[PARAMETROS_URL.mes]);
   const fonte = await obterFonte();
   const vm = await fonte.painel(mes);
 

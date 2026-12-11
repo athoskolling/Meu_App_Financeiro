@@ -1,17 +1,29 @@
 import Link from 'next/link';
-import type { RevisarPrintVM } from '../../contrato';
+import { hrefImportar, hrefPainel, type RevisarPrintVM } from '../../contrato';
 import { CardConferenciaSaldo } from './CardConferenciaSaldo';
 import { TabelaLinhasExtraidas } from './TabelaLinhasExtraidas';
 
-interface TelaRevisarPrintProps {
-  vm: RevisarPrintVM;
+// Larguras das barras do recorte ilustrativo (decoração da tela; não são dados do print).
+const BARRAS_RECORTE = ['62%', '48%', '70%', '54%', '66%', '44%', '58%', '72%', '50%'] as const;
+
+/** Uma opção do seletor de cenários de demonstração (só da prévia; fora do contrato). */
+export interface EstadoPreviaTela {
+  href: string;
+  rotulo: string;
+  ativo: boolean;
 }
 
-export function TelaRevisarPrint({ vm }: TelaRevisarPrintProps) {
+interface TelaRevisarPrintProps {
+  vm: RevisarPrintVM;
+  /** Seletor de cenários de demonstração; só a página passa, e só com a fonte de prévia. */
+  estadosPrevia?: readonly EstadoPreviaTela[];
+}
+
+export function TelaRevisarPrint({ vm, estadosPrevia }: TelaRevisarPrintProps) {
   return (
     <section aria-labelledby="titulo-revisar">
       <Link
-        href="/importar"
+        href={hrefImportar()}
         className="inline-flex min-h-[44px] items-center text-[14px] font-medium text-destaque no-underline hover:underline"
       >
         ← Voltar para enviar
@@ -25,13 +37,13 @@ export function TelaRevisarPrint({ vm }: TelaRevisarPrintProps) {
       </h1>
       <p className="mt-1.5 mb-0 text-texto-suave">{vm.subtitulo}</p>
 
-      {vm.estadosPrevia && vm.estadosPrevia.length > 0 ? (
+      {estadosPrevia && estadosPrevia.length > 0 ? (
         <nav
           aria-label="Estados da prévia"
           className="mt-4 flex flex-wrap items-center gap-2 rounded-[10px] border border-borda bg-superficie-sutil px-3 py-1.5 text-[13px]"
         >
           <span className="mr-1 font-medium text-texto-suave">Prévia dos estados:</span>
-          {vm.estadosPrevia.map((opcao) => (
+          {estadosPrevia.map((opcao) => (
             <Link
               key={opcao.href}
               href={opcao.href}
@@ -55,7 +67,7 @@ export function TelaRevisarPrint({ vm }: TelaRevisarPrintProps) {
             aria-label="Prévia recortada do print: lista de lançamentos, sem nome nem número do cartão"
             className="flex flex-col gap-3.5 rounded-[14px] border border-borda bg-superficie-recorte px-4 py-[18px]"
           >
-            {vm.barrasPrevia.map((largura, i) => (
+            {BARRAS_RECORTE.map((largura, i) => (
               <div key={`${i}-${largura}`} className="flex justify-between gap-3">
                 <span
                   className="block h-2.5 rounded-[3px] bg-esqueleto"
@@ -98,7 +110,7 @@ export function TelaRevisarPrint({ vm }: TelaRevisarPrintProps) {
                 <p className="m-0 font-semibold text-confere">{vm.confirmacao.mensagem}</p>
                 <p className="mt-1 mb-0">
                   <Link
-                    href="/"
+                    href={hrefPainel()}
                     className="inline-flex min-h-[44px] items-center font-medium text-destaque underline-offset-2 hover:underline"
                   >
                     Ver no painel

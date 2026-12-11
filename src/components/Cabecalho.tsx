@@ -1,4 +1,6 @@
 import Link from 'next/link';
+import { hrefPainel } from '../contrato';
+import { BotaoSair } from './BotaoSair';
 import { Logo } from './Logo';
 import { NavegacaoAtual } from './NavegacaoAtual';
 
@@ -10,7 +12,10 @@ interface CabecalhoProps {
 export function Cabecalho({ statusSincronizacao, emPrevia = false }: CabecalhoProps = {}) {
   return (
     <header className="flex flex-wrap items-center gap-x-10 gap-y-2 border-b border-borda px-4 py-3.5 sm:px-10">
-      <Link href="/" className="inline-flex min-h-[44px] shrink-0 items-center no-underline">
+      <Link
+        href={hrefPainel()}
+        className="inline-flex min-h-[44px] shrink-0 items-center no-underline"
+      >
         <Logo />
       </Link>
       <div className="hidden sm:flex sm:min-w-0 sm:flex-1">
@@ -29,6 +34,9 @@ export function Cabecalho({ statusSincronizacao, emPrevia = false }: CabecalhoPr
           </button>
         </div>
       ) : null}
+      <div className="ml-auto hidden sm:flex">
+        <BotaoSair className="inline-flex min-h-[44px] items-center rounded-lg border-[1.5px] border-borda px-[18px] text-[14px] font-semibold" />
+      </div>
     </header>
   );
 }

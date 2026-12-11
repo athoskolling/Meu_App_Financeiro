@@ -55,9 +55,6 @@ export function ConteudoEnviarPrint({
       </h1>
 
       <p className="mt-2 mb-0 text-texto-medio">{vm.ultimoPrintTexto}</p>
-      {vm.proximaAtualizacaoTexto ? (
-        <p className="mt-1 mb-0 text-[14px] text-texto-suave">{vm.proximaAtualizacaoTexto}</p>
-      ) : null}
 
       <ol className="mt-4 mb-0 flex list-decimal flex-col gap-1 pl-5 text-texto">
         {vm.passos.map((passo) => (

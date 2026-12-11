@@ -1,15 +1,17 @@
 import Link from 'next/link';
+import { hrefContas, hrefImportar, hrefPainel, hrefTransacoes, PAGINAS } from '../contrato';
+import { BotaoSair } from './BotaoSair';
 
 const ITENS_NAVEGACAO = [
-  { href: '/', rotulo: 'Painel' },
-  { href: '/transacoes', rotulo: 'Transações' },
-  { href: '/contas', rotulo: 'Contas' },
-  { href: '/importar', rotulo: 'Importar' },
+  { href: hrefPainel(), rotulo: 'Painel' },
+  { href: hrefTransacoes(), rotulo: 'Transações' },
+  { href: hrefContas(), rotulo: 'Contas' },
+  { href: hrefImportar(), rotulo: 'Importar' },
 ] as const;
 
 function estaAtivo(atual: string, href: string): boolean {
-  if (href === '/') {
-    return atual === '/';
+  if (href === PAGINAS.painel) {
+    return atual === PAGINAS.painel;
   }
   return atual === href || atual.startsWith(`${href}/`);
 }
@@ -21,6 +23,7 @@ interface ListaNavegacaoProps {
   linkBaseClassName: string;
   linkAtivoClassName: string;
   linkInativoClassName: string;
+  comSair?: boolean;
 }
 
 function ListaNavegacao({
@@ -30,6 +33,7 @@ function ListaNavegacao({
   linkBaseClassName,
   linkAtivoClassName,
   linkInativoClassName,
+  comSair = false,
 }: ListaNavegacaoProps) {
   return (
     <nav aria-label={ariaLabel} className={navClassName}>
@@ -46,6 +50,9 @@ function ListaNavegacao({
           </Link>
         );
       })}
+      {comSair ? (
+        <BotaoSair className="flex min-h-[56px] flex-1 items-center justify-center border-0 px-3 text-[14px] font-medium" />
+      ) : null}
     </nav>
   );
 }
@@ -72,6 +79,7 @@ export function NavegacaoMobile({ atual }: { atual: string }) {
       linkBaseClassName="flex min-h-[56px] flex-1 items-center justify-center text-[14px] no-underline transition-colors"
       linkAtivoClassName="font-semibold text-texto shadow-[inset_0_3px_0_0_var(--color-destaque)]"
       linkInativoClassName="font-medium text-texto-suave hover:text-texto"
+      comSair
     />
   );
 }
