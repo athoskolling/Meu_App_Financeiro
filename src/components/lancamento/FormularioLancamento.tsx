@@ -3,7 +3,7 @@
 import { useEffect, useRef, useState, useTransition } from 'react';
 import { criarLancamentoAcao } from '../../app/(app)/transacoes/acoes';
 import type { FormularioLancamentoVM, ResultadoAcao } from '../../contrato';
-import { lerValoresLancamento, type ValoresLancamento } from './lancamento-form';
+import { alvoDoFocoErro, lerValoresLancamento, type ValoresLancamento } from './lancamento-form';
 
 export type AcaoCriarLancamento = (
   anterior: ResultadoAcao | null,
@@ -67,17 +67,26 @@ export function FormularioLancamento({
     });
   }
 
-  // Depois de um erro, leva o foco ao primeiro campo inválido.
+  // Depois de um erro, leva o foco ao primeiro campo inválido, uma vez por resposta.
+  // Espera a transição acabar: enquanto pendente, os campos estão desabilitados.
+  const jaFocou = useRef<Estado | null>(null);
   useEffect(() => {
-    if (!estado || estado.resultado.ok) return;
-    const invalido = formulario.current?.querySelector<HTMLElement>('[aria-invalid="true"]');
+    if (pendente || !estado || estado.resultado.ok || jaFocou.current === estado) return;
+    jaFocou.current = estado;
+    const nome = alvoDoFocoErro(estado.resultado.campos);
+    if (!nome) return;
+    const invalido = formulario.current?.querySelector<HTMLElement>(
+      `[name="${nome}"][aria-invalid="true"], [role="radiogroup"][aria-invalid="true"]`,
+    );
     if (!invalido) return;
     const alvo =
       invalido.getAttribute('role') === 'radiogroup'
-        ? (invalido.querySelector<HTMLElement>('input:checked') ?? invalido)
+        ? (invalido.querySelector<HTMLElement>('input:checked') ??
+          invalido.querySelector<HTMLElement>('input') ??
+          invalido)
         : invalido;
     alvo.focus();
-  }, [estado]);
+  }, [estado, pendente]);
 
   const falha = estado && !estado.resultado.ok ? estado.resultado : null;
   const campos = falha?.campos ?? {};

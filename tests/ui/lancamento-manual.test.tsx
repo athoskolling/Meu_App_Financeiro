@@ -3,6 +3,7 @@ import { renderToStaticMarkup } from 'react-dom/server';
 import PaginaTransacoes from '../../src/app/(app)/transacoes/page';
 import { FormularioLancamento } from '../../src/components/lancamento/FormularioLancamento';
 import {
+  alvoDoFocoErro,
   destinoSeguro,
   montarEntradaLancamento,
 } from '../../src/components/lancamento/lancamento-form';
@@ -89,5 +90,13 @@ describe('B4: lançamento manual', () => {
     const html = renderToStaticMarkup(<FormularioLancamento vm={vm} />);
     expect(obterAtributo(extrairTags(html, 'form')[0]?.attrs ?? '', 'method')).toBe('post');
     expect(html).toContain('role="radiogroup"');
+  });
+
+  it('o foco do erro vai para o primeiro campo inválido na ordem da tela', () => {
+    expect(alvoDoFocoErro(undefined)).toBeUndefined();
+    expect(alvoDoFocoErro({})).toBeUndefined();
+    expect(alvoDoFocoErro({ valor: 'x', data: 'y' })).toBe('data');
+    expect(alvoDoFocoErro({ categoriaId: 'x', sentido: 'y' })).toBe('sentido');
+    expect(alvoDoFocoErro({ outro: 'x' })).toBeUndefined();
   });
 });

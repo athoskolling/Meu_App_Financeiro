@@ -60,3 +60,14 @@ export function destinoSeguro(caminho: string | undefined): string | undefined {
     return undefined;
   }
 }
+
+/** Ordem dos campos na tela; o foco vai para o primeiro com erro. */
+const ORDEM_CAMPOS = ['sentido', 'contaId', 'data', 'descricao', 'valor', 'categoriaId'] as const;
+
+/** Nome do primeiro campo (na ordem da tela) que tem erro, ou `undefined`. */
+export function alvoDoFocoErro(
+  campos: Readonly<Record<string, string>> | undefined,
+): (typeof ORDEM_CAMPOS)[number] | undefined {
+  if (!campos) return undefined;
+  return ORDEM_CAMPOS.find((nome) => Boolean(campos[nome]));
+}
