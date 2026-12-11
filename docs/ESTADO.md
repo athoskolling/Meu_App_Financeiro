@@ -8,7 +8,7 @@
 
 Base fechada (`v0.2`). A Parte A tem o banco, o acesso, o lançamento manual, as regras de relatório, a sondagem da Pluggy, as transações e a exportação na fonte real e o parser do Caju prontos. A Parte B tem as telas ligadas ao contrato, com estados e entrar/sair. **Quase tudo o que falta espera por uma ação do dono** (merges de PR `cto/` e `estrutura/`, decisões e as contas Supabase e Pluggy).
 
-## Onde estamos (11/12/2026)
+## Onde estamos (11/12/2026, fim da tarde — execução parada pelo dono)
 
 | Gate | Tag | Estado | Feito | Falta |
 | --- | --- | --- | --- | --- |
@@ -17,35 +17,41 @@ Base fechada (`v0.2`). A Parte A tem o banco, o acesso, o lançamento manual, as
 | A1 Banco e acesso | `gate-A1` | aberto | A1, A3, A4, A5, A6, A7 | **A2 (dono: Supabase, OAuth, Vercel)** → A8 (deploy) → GA1 |
 | A2 Regras de relatório | `gate-A2` | **pronto para o dono fechar** | A9–A13 (+ A38, A41) | PR #255: 3 perguntas, merge, tag |
 | A3 Pluggy | `gate-A3` | aberto | A15 (sondagem) | **A14 (dono: Pluggy)** → A16 (dono: rodar a sondagem) → A17–A24 |
-| A4 Consultas reais | `gate-A4` | aberto | A26, A28 | A25, A27, A29 esperam a A22 (Pluggy); A40 espera ADR e dados de fatura da Pluggy |
-| A5 Caju (motor) | `gate-A5` | aberto | A31 (ADR-0035), A32 (parser) | A33 espera ADR-0037 (PR #258); A34 espera ADR-0038 (PR #262); A42 espera decisão do dono; depois A35, A36 |
+| A4 Consultas reais | `gate-A4` | aberto | A26, A28, **A37** | A25, A27, A29 esperam a A22 (Pluggy); A40 espera ADR e dados de fatura |
+| A5 Caju (motor) | `gate-A5` | aberto | A31, A32, ADR-0038 aceita | **A34: QA FAIL** (ver abaixo); A33 espera ADR-0037 (PR #258); A42 espera decisão do dono; depois A35, A36 |
 | B1 Telas no contrato | `gate-B1` | **pronto para o dono fechar** | B1, B2, B3 (+ B11, B14) | PR #259: 2 perguntas, merge, tag |
-| B2 Ações e acabamento | `gate-B2` | aberto | — | B4, B5, B6, B12 esperam o contrato v2 (PR #264); B7 e B13 depois |
-| B3 Telas do Caju | `gate-B3` | aberto | B8 (dev, QA PASS, revisão cruzada APROVADA no PR #265) | merge da B8 (`gemini-cto`); B9 espera o contrato v2; B10 depois |
+| B2 Ações e acabamento | `gate-B2` | aberto | **B6** (PR #271) | B12, B4, B5; depois B7 e B13 |
+| B3 Telas do Caju | `gate-B3` | aberto | **B8, B15** | B9 (a tentativa com o Kimi falhou), B10 |
 | V Integração | `v1.0` | aberto | — | depois de A5 e B3; **V4 precisa de 4 semanas de prints (A30)** |
 
-Contrato v2 (X3, ADR-0032): implementado no PR #264 (`estrutura/contrato-v2`), CI verde. **É o maior desbloqueio agora:** sem ele, a Parte B não começa B4, B5, B6, B9 e B12 (o contrato muda os VMs delas) e a Parte A não começa a A37.
+## O que entrou hoje (11/12/2026)
+
+- **Contrato v2** (X3, ADR-0032, PR #264), **X4** (PR #263), **ADR-0038 aceita** (PR #262), **agente `guia-dono` e este arquivo** (PR #266).
+- **B8** enviar print (PR #265): dev e QA da Gemini, revisão cruzada do `revisor` APROVADA, revisão do `cto`.
+- **B6** tela Contas (PR #271): dev e QA da Gemini pela ponte, revisão do `cto`; sem revisão cruzada, por ordem do dono.
+- **A37** formato `−R$`/`+R$` (`exibirBRL`, PR #269) e **B15** achados da B8 (PR #270): feitos e mesclados por **outra sessão do Claude, na nuvem**, fora deste painel. O dono mandou ignorar essa sessão.
+- PR #226 fechado (obsoleto). Rótulo `dono:agora` criado para a fila do dono.
+
+## Trabalho salvo e parado (não mesclado)
+
+| Branch | O que tem | Por que não entrou |
+| --- | --- | --- |
+| `parte-a/A34-sonnet` | mesclador de prints (dev) + 83 testes de QA | **QA FAIL**: 4 bugs com teste que falha (perda silenciosa de café repetido sem hora; reenvio contra bloco repetido sem ambiguidade; estado efetivado → pendente na mescla; linha ilegível na sobreposição vira lacuna). A, B e D estão cobertos pela Emenda 1 da ADR-0038 (PR #268, aberto pela sessão da nuvem); C precisa de decisão do dono. |
+| `parte-a/A34` | outra versão da A34, da sessão da nuvem | fora deste painel |
+| `parte-b/B15-gemini-4-hydrogen-high` | B15 da Gemini | repetida: a B15 da sessão da nuvem já entrou (PR #270) |
+
+**Ponte (ADR-0036):** o modelo `nv-kimi-k3_1-pro` (opencode) falhou com 0 tokens na B9: o provedor NVIDIA provavelmente não está conectado no opencode (`opencode auth list`). O Gemini (Hydrogen High) funcionou na B6 e na B15, mas a tarefa termina antes do parecer do `gemini-revisor`.
 
 ## O que espera pelo dono (por ordem)
 
-O `guia-dono` mostra cada item com os comandos exatos. Tudo tem o rótulo `dono:agora` no GitHub.
+O `guia-dono` (`claude --agent guia-dono`) mostra cada item com os comandos exatos. Tudo tem o rótulo `dono:agora`.
 
-1. **PR #264** (X3, contrato v2): merge. Destrava a equipe Gemini (B4–B6, B9, B12) e a A37.
-2. **PRs #262 (ADR-0038, mesclador) e #258 (ADR-0037, dependências do extrator, 3 perguntas):** aprovar e fazer o merge. Destravam A34 e A33.
-3. **#261 (A42):** decidir as duas perguntas do parser do Caju.
-4. **Fechar os gates A2 (PR #255) e B1 (PR #259):** responder às perguntas, merge, tags `gate-A2` e `gate-B1`.
-5. **PR #263 (X4):** decidir se a regra de lint contra importar a prévia entra; merge.
-6. **Contas, que levam tempo:** #147 A14 (Pluggy e MeuPluggy, Santander e Nubank no mesmo dia: destrava todo o gate A3 e metade do A4), #133 A2 (Supabase, OAuth, Vercel: destrava o deploy e o gate A1), #165 A30 (um print do Caju por semana; sem comentário ainda, e o gate V precisa de 4 semanas).
-7. **Limpeza:** fechar o PR #226 (obsoleto: as migrações já estão no Git) e decidir o PR #243 (quadro no GitHub Projects).
-
-## Em andamento (agentes)
-
-| Quem | O quê | Branch |
-| --- | --- | --- |
-| `revisor` (Claude) | revisão cruzada da B8: **APROVADO**, PR #265 aberto, sem conflito; 3 achados baixos (limite de 4,5 MB com o envelope do envio, erro de preparo mostrado como erro de rede, memória da prévia não liberada) | `parte-b/B8` |
-| `gemini-cto` | merge do PR #265 com CI verde | `parte-b/B8` |
-
-Próximo, assim que o PR #264 entrar: B6 para a equipe Gemini pela ponte (ADR-0034), depois B12, B4, B5 e B9, uma por vez.
+1. **Sessão da nuvem:** parar, ou combinar que ela fica com a Parte A. Enquanto as duas rodarem, a mesma issue é feita duas vezes.
+2. **A34:** aprovar a Emenda 1 da ADR-0038 (PR #268) e decidir o bug C (a mescla pode voltar um lançamento de efetivado para pendente?).
+3. **#258** (ADR-0037, 3 perguntas) → A33. **#261** (A42, 2 decisões).
+4. **Fechar os gates A2 (PR #255) e B1 (PR #259):** perguntas, merge, tags.
+5. **Contas:** #147 A14 (Pluggy), #133 A2 (Supabase, OAuth, Vercel), #165 A30 (um print do Caju por semana).
+6. **Decidir** o PR #243 (quadro no GitHub Projects).
 
 ## Como o projeto está dividido
 
