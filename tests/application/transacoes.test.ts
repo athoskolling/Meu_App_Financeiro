@@ -116,7 +116,7 @@ describe('listarTransacoes', () => {
     ]);
     expect(vm.contagemTexto).toBe('5 lançamentos');
     // 10,00 + 50,00; salário, caixinha e fatura ficam de fora.
-    expect(vm.gastosFiltroTexto).toBe('R$ 60,00');
+    expect(vm.gastosFiltroTexto).toBe('−R$ 60,00');
     const salario = vm.linhas.find((l) => l.descricao === 'Salário');
     expect(salario).toMatchObject({ valorFormatado: '+R$ 3.000,00', tipo: 'receita' });
     expect(vm.linhas.find((l) => l.descricao === 'Cinema')).toMatchObject({
@@ -159,7 +159,7 @@ describe('listarTransacoes', () => {
     expect(porConta.linhas.map((l) => l.descricao)).toEqual(['Cinema']);
     expect(porConta.filtroConta).toBe('conta-b');
     expect(porConta.contagemTexto).toBe('1 lançamento');
-    expect(porConta.gastosFiltroTexto).toBe('R$ 50,00');
+    expect(porConta.gastosFiltroTexto).toBe('−R$ 50,00');
 
     const porCategoria = await listarTransacoes(deps, { categoria: CAT_MERCADO });
     expect(porCategoria.linhas.map((l) => l.descricao)).toEqual(['Padaria Pão Quente']);
@@ -191,7 +191,7 @@ describe('listarTransacoes', () => {
       tx(2, { valor: cents(-1234) }),
     ]);
     const vm = await listarTransacoes({ repositorio: repo, hoje: HOJE }, {});
-    expect(vm.gastosFiltroTexto).toBe('R$ 12,34');
+    expect(vm.gastosFiltroTexto).toBe('−R$ 12,34');
   });
 });
 
@@ -312,12 +312,12 @@ describe('excluirTransacaoLogica', () => {
   it('exclui e a transação some da lista e do total', async () => {
     const f = repoFalso([tx(1, { valor: cents(-1000) }), tx(2, { valor: cents(-2500) })]);
     const deps = { repositorio: f.repo, hoje: HOJE };
-    expect((await listarTransacoes(deps, {})).gastosFiltroTexto).toBe('R$ 35,00');
+    expect((await listarTransacoes(deps, {})).gastosFiltroTexto).toBe('−R$ 35,00');
     const r = await excluirTransacaoLogica(deps, { transacaoId: uuid(1) });
     expect(r).toMatchObject({ ok: true });
     const vm = await listarTransacoes(deps, {});
     expect(vm.linhas.map((l) => l.id)).toEqual([uuid(2)]);
-    expect(vm.gastosFiltroTexto).toBe('R$ 25,00');
+    expect(vm.gastosFiltroTexto).toBe('−R$ 25,00');
   });
 
   it('excluir de novo, id desconhecido ou inválido devolve erro de negócio', async () => {
