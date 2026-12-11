@@ -3,6 +3,7 @@ import {
   MoneyError,
   add,
   cents,
+  exibirBRL,
   formatBRL,
   fromDb,
   negate,
@@ -221,5 +222,55 @@ describe('add, sum e negate', () => {
 
   it('negate(-MAX_SAFE) é MAX_SAFE', () => {
     expect(negate(asCents(-MAX))).toBe(MAX);
+  });
+});
+
+describe('exibirBRL (ADR-0032)', () => {
+  const MENOS = '−';
+
+  it.each([
+    [-1280, `${MENOS}R$ 12,80`],
+    [320000, '+R$ 3.200,00'],
+    [0, 'R$ 0,00'],
+    [1, '+R$ 0,01'],
+    [-1, `${MENOS}R$ 0,01`],
+    [-100000000, `${MENOS}R$ 1.000.000,00`],
+    [MAX, '+R$ 90.071.992.547.409,91'],
+    [-MAX, `${MENOS}R$ 90.071.992.547.409,91`],
+  ])('exibe %d como %s', (entrada, esperado) => {
+    expect(exibirBRL(asCents(entrada))).toBe(esperado);
+  });
+
+  it('nunca usa o hífen do teclado', () => {
+    expect(exibirBRL(asCents(-5))).not.toContain('-');
+  });
+
+  it('parseBRL aceita o texto gerado, ida e volta', () => {
+    const casos = [0, 1, -1, 99, -99, 100, 123456, -123456, 100000000, -100000000, MAX, -MAX];
+    for (let i = 1; i < 3000; i += 1) casos.push(i * 7919 * (i % 2 === 0 ? 1 : -1));
+    for (const x of casos) {
+      expect(parseBRL(exibirBRL(asCents(x)))).toBe(x);
+    }
+  });
+
+  it('parseBRL aceita U+2212 com espaços e sem R$', () => {
+    expect(parseBRL(`${MENOS}R$ 12,80`)).toBe(-1280);
+    expect(parseBRL(`${MENOS} R$ 12,80`)).toBe(-1280);
+    expect(parseBRL(`R$ ${MENOS}12,80`)).toBe(-1280);
+    expect(parseBRL(`${MENOS}12,80`)).toBe(-1280);
+    expect(parseBRL('+R$ 3.200,00')).toBe(320000);
+  });
+
+  it('parseBRL continua aceitando os formatos antigos', () => {
+    expect(parseBRL('-R$ 12,80')).toBe(-1280);
+    expect(parseBRL('R$ 12,80')).toBe(1280);
+    expect(parseBRL('(R$ 12,80)')).toBe(-1280);
+    expect(parseBRL('1.234,5')).toBe(123450);
+    expect(parseBRL('+10')).toBe(1000);
+    expect(parseBRL('- R$ 1,00')).toBe(-100);
+  });
+
+  it('sinal duplo continua inválido', () => {
+    expect(() => parseBRL(`${MENOS}-12,80`)).toThrow(MoneyError);
   });
 });
