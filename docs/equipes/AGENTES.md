@@ -2,6 +2,8 @@
 
 Este guia explica como funciona, quem faz o quê e como rodar. O plano de tarefas está em `docs/ROADMAP.md` e nas issues do GitHub; o estado atual, em `docs/ESTADO.md`. As definições dos agentes estão em `.claude/agents/`.
 
+> **Atualização de 11/12/2026:** novo agente `guia-dono` (`claude --agent guia-dono`, numa segunda janela). O `cto` marca com o rótulo `dono:agora` cada issue ou PR que espera pelo dono e explica o pedido num comentário que começa com `**Para o dono:**`; o `guia-dono` junta tudo numa lista com os comandos e cliques exatos. Ele pode publicar um comentário com as palavras do dono, depois de um "sim"; não faz merge nem tag.
+
 > **Atualização de 04/12/2026 (Emenda 1 da ADR-0031):** cada issue tem um rótulo `equipe:claude`, `equipe:gemini` ou `equipe:dono`. A Parte A continua do Claude, menos A7, A13, A24, A28, A29 e A36, que a Gemini faz em Neon (nunca Hydrogen); a correção de um bug que esses ataques acharem volta para o `dev-backend`.
 
 > **Atualização de 01/12/2026 (ADR-0031), vale sobre todas as abaixo:** o projeto foi dividido em duas partes independentes, **A — Motor** (back-end) e **B — Telas** (front-end), ligadas pelo contrato `src/contrato/`. A tarefa é uma **issue do GitHub**; não há mais cartão em `docs/tasks/`. Branches: `parte-a/A{n}`, `parte-b/B{n}`, `integracao/V{n}`, `cto/{assunto}`, `estrutura/{slug}`. Gates: Base, A1–A5, B1–B3 e V. O `GUIA_ATE_V1.md` foi para `docs/historico/`.
@@ -50,6 +52,7 @@ Detalhe técnico: por padrão um subagente pode chamar outros subagentes (até 3
 | **qa** | `qa.md` | Haiku 5.5 | alto | `tests/`, verificação independente, relatórios de bug |
 | **revisor** | `revisor.md` | Sonnet 5.5 | alto | Segunda revisão do diff (somente leitura), depois do QA e antes do CTO |
 | **tutor** | `tutor.md` | Haiku 5.5 | alto | **Só explica** ao dono; somente leitura; fora do fluxo de tarefas |
+| **guia-dono** | `guia-dono.md` | Sonnet 5.5 | médio | Diz ao dono **o que fazer**, passo a passo (merges, perguntas de gate, decisões, contas); lê a fila `dono:agora`; não escreve código nem faz merge |
 
 São seis agentes de trabalho (os cinco do pedido original mais o revisor) e o tutor. Você, o dono, **não escreve código**: lê diffs, pede alterações, aprova merges e fecha gates.
 
