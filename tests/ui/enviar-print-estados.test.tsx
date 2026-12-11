@@ -1,3 +1,4 @@
+import { readFileSync } from 'node:fs';
 import { describe, expect, it, vi } from 'vitest';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { ConteudoEnviarPrint } from '../../src/components/importar/ConteudoEnviarPrint';
@@ -6,15 +7,19 @@ import {
   MARGENS_INICIAIS,
   SOBRA_MINIMA_PERCENTUAL,
   ajustarMargem,
+  ERRO_GRANDE,
+  ERRO_REDE,
   cabeNoLimite,
   calcularAreaRecorte,
   dataValida,
+  lerResultadoEnvio,
   maximoDaMargem,
   montarEnvio,
   removerMetadadosJpeg,
   temMetadadosJpeg,
   validarTipoDoArquivo,
 } from '../../src/components/importar/envio-print';
+import { prepararParaEnvio } from '../../src/components/importar/preparar-imagem';
 import { ENVIAR_PRINT_PREVIA } from '../../src/components/previa/importar';
 import { LIMITES_UPLOAD } from '../../src/contrato';
 import { extrairTags, obterAtributo, textoLimpo } from './html';
@@ -126,9 +131,9 @@ describe('B8: regras do envio', () => {
     expect(validarTipoDoArquivo({ type: '' }).ok).toBe(false);
   });
 
-  it('respeita o tamanho máximo de LIMITES_UPLOAD', () => {
-    expect(cabeNoLimite(LIMITES_UPLOAD.bytesMaximo)).toBe(true);
-    expect(cabeNoLimite(LIMITES_UPLOAD.bytesMaximo + 1)).toBe(false);
+  it('respeita o tamanho máximo de LIMITES_UPLOAD, com folga para o envelope (B15)', () => {
+    expect(cabeNoLimite(LIMITES_UPLOAD.bytesMaximo - 100_000)).toBe(true);
+    expect(cabeNoLimite(LIMITES_UPLOAD.bytesMaximo)).toBe(false);
   });
 
   it('recorte: margens viram pixels e sempre sobra área', () => {
@@ -224,5 +229,83 @@ describe('B8: imagem enviada sem EXIF', () => {
 
   it('recusa arquivo que não é JPEG', () => {
     expect(() => removerMetadadosJpeg(new Uint8Array([0x89, 0x50, 0x4e, 0x47]))).toThrow();
+  });
+});
+
+describe('B15: limite do envio, 413, erro de preparo e memória', () => {
+  const lerFonte = (caminho: string) =>
+    readFileSync(new URL(`../../${caminho}`, import.meta.url), 'utf8');
+
+  it('JPEG entre 4.400.001 e 4.500.000 bytes é recusado e recomprimido', async () => {
+    expect(cabeNoLimite(4_400_000)).toBe(true);
+    expect(cabeNoLimite(4_400_001)).toBe(false);
+    expect(cabeNoLimite(4_500_000)).toBe(false);
+
+    // Com um canvas de mentira: a 1ª qualidade gera 4.450.000 bytes, a 2ª cabe.
+    const tamanhos = [4_450_000, 1_000_000];
+    const jpeg = (n: number) => {
+      const b = new Uint8Array(n);
+      b.set([0xff, 0xd8, 0xff, 0xda, 0, 2]);
+      return new Blob([b]);
+    };
+    const chamadas: number[] = [];
+    const canvas = {
+      width: 0,
+      height: 0,
+      getContext: () => ({ fillRect: () => {}, drawImage: () => {}, fillStyle: '' }),
+      toBlob: (cb: (b: Blob | null) => void, _t: string, q: number) => {
+        chamadas.push(q);
+        cb(jpeg(tamanhos.shift() ?? 1_000_000));
+      },
+    };
+    vi.stubGlobal('document', { createElement: () => canvas });
+    try {
+      const saida = await prepararParaEnvio(
+        { bitmap: {} as ImageBitmap, largura: 1000, altura: 1000 },
+        MARGENS_INICIAIS,
+      );
+      expect(chamadas).toEqual([0.9, 0.8]);
+      expect(saida?.size).toBe(1_000_000);
+    } finally {
+      vi.unstubAllGlobals();
+    }
+  });
+
+  it('resposta 413 mostra a mensagem específica, não a de conexão', async () => {
+    const r = await lerResultadoEnvio(new Response('Request Entity Too Large', { status: 413 }));
+    expect(r).toEqual({ ok: false, mensagem: ERRO_GRANDE });
+    expect(ERRO_GRANDE).toContain('O print ficou grande demais, recorte só a lista');
+    expect(ERRO_GRANDE).not.toContain('conexão');
+    const corpoRuim = await lerResultadoEnvio(new Response('<html>', { status: 502 }));
+    expect(corpoRuim).toEqual({ ok: false, mensagem: ERRO_REDE });
+  });
+
+  it('exceção no preparo vira null (ERRO_PREPARAR), não erro de rede', async () => {
+    const canvas = {
+      width: 0,
+      height: 0,
+      getContext: () => ({ fillRect: () => {}, drawImage: () => {}, fillStyle: '' }),
+      // toBlob devolve um PNG: removerMetadadosJpeg lança.
+      toBlob: (cb: (b: Blob | null) => void) =>
+        cb(new Blob([new Uint8Array([0x89, 0x50, 0x4e, 0x47, 1, 2, 3, 4])])),
+    };
+    vi.stubGlobal('document', { createElement: () => canvas });
+    try {
+      const saida = await prepararParaEnvio(
+        { bitmap: {} as ImageBitmap, largura: 10, altura: 10 },
+        MARGENS_INICIAIS,
+      );
+      expect(saida).toBeNull();
+    } finally {
+      vi.unstubAllGlobals();
+    }
+    const tela = lerFonte('src/components/importar/TelaEnviarPrint.tsx');
+    expect(tela).toMatch(/prepararParaEnvio\([^)]*\)\.catch\(\(\) => null\)/);
+    expect(tela).toMatch(/voltar\(ERRO_PREPARAR\)/);
+  });
+
+  it('arquivo inválido depois de uma imagem válida chama liberar()', () => {
+    const tela = lerFonte('src/components/importar/TelaEnviarPrint.tsx');
+    expect(tela).toMatch(/if \(!validacao\.ok\) \{\s*liberar\(\);\s*setEstado/);
   });
 });
