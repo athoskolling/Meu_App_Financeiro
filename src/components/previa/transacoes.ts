@@ -1,6 +1,13 @@
-import type { AlertaDivergenciaVM, LinhaTransacaoVM, TransacoesVM } from '../../contrato';
+import {
+  hrefTransacoes,
+  type AlertaDivergenciaVM,
+  type LinhaTransacaoVM,
+  type OpcaoVM,
+  type TransacoesVM,
+} from '../../contrato';
 import {
   CONTAS_DADOS_PREVIA,
+  FILTRO_TODAS_PREVIA,
   GASTOS_FILTRO_DADOS,
   LANCAMENTOS_OUTUBRO_DADOS,
   LANCAMENTOS_SETEMBRO_DADOS,
@@ -9,23 +16,20 @@ import {
   type LancamentoDadoPrevia,
 } from './dados';
 import { formatarDataCurtaPrevia, formatarMesTituloPrevia, formatarMoedaPrevia } from './formatar';
-import { ROTAS_PREVIA } from './rotas';
 
-const TODAS = 'Todas';
+const TODAS = FILTRO_TODAS_PREVIA;
 const TOTAL_NO_SERVIDOR = 'Prévia (total no servidor)';
 
 const { santander, nubankConta, nubankCartao, caju } = CONTAS_DADOS_PREVIA;
 
-export const OPCOES_CONTA_PREVIA = [
-  TODAS,
-  santander.nomeFiltro,
-  nubankConta.nomeFiltro,
-  nubankCartao.nomeFiltro,
-  caju.nomeFiltro,
-] as const;
+export const OPCOES_CONTA_PREVIA: readonly OpcaoVM[] = [
+  santander,
+  nubankConta,
+  nubankCartao,
+  caju,
+].map((conta) => ({ valor: conta.id, rotulo: conta.nomeFiltro }));
 
-export const OPCOES_CATEGORIA_PREVIA = [
-  TODAS,
+const CATEGORIAS_PREVIA = [
   'Mercado',
   'Alimentação fora',
   'Transporte',
@@ -37,13 +41,24 @@ export const OPCOES_CATEGORIA_PREVIA = [
   'Fatura',
 ] as const;
 
-const CONTAS_VALIDAS: ReadonlySet<string> = new Set(OPCOES_CONTA_PREVIA);
-const CATEGORIAS_VALIDAS: ReadonlySet<string> = new Set(OPCOES_CATEGORIA_PREVIA);
+export const OPCOES_CATEGORIA_PREVIA: readonly OpcaoVM[] = CATEGORIAS_PREVIA.map((nome) => ({
+  valor: `cat-${nome
+    .toLowerCase()
+    .normalize('NFD')
+    .replace(/[\u0300-\u036f]/g, '')
+    .replace(/ /g, '-')}`,
+  rotulo: nome,
+}));
+
+const rotuloDaConta = (id: string): string | undefined =>
+  OPCOES_CONTA_PREVIA.find((o) => o.valor === id)?.rotulo;
+const rotuloDaCategoria = (id: string): string | undefined =>
+  OPCOES_CATEGORIA_PREVIA.find((o) => o.valor === id)?.rotulo;
 
 const ALERTA_DIVERGENCIA_PREVIA: AlertaDivergenciaVM = {
   mensagem: `${nubankConta.nomeFiltro}: a soma dos lançamentos está ${formatarMoedaPrevia(nubankConta.divergencia.valorCentavos)} diferente do saldo do banco. O banco pode não ter enviado tudo.`,
   rotuloAcao: `Filtrar ${nubankConta.nomeFiltro}`,
-  hrefAcao: ROTAS_PREVIA.transacoes({ conta: nubankConta.nomeFiltro }),
+  hrefAcao: hrefTransacoes({ conta: nubankConta.id }),
 };
 
 function paraLinhaTransacao(lancamento: LancamentoDadoPrevia): LinhaTransacaoVM {
@@ -56,6 +71,7 @@ function paraLinhaTransacao(lancamento: LancamentoDadoPrevia): LinhaTransacaoVM 
     valorFormatado: formatarMoedaPrevia(lancamento.valorCentavos, { comSinal: true }),
     tipo: lancamento.tipo,
     ...(lancamento.badge ? { badge: lancamento.badge } : {}),
+    podeExcluir: true,
   };
 }
 
@@ -64,7 +80,6 @@ interface CenarioMesTransacoes {
   mesTitulo: string;
   alertaDivergencia?: AlertaDivergenciaVM;
   linhas: readonly LinhaTransacaoVM[];
-  rotuloMesAnterior: string;
   hrefMesAnterior?: string;
   hrefMesSeguinte?: string;
 }
@@ -74,16 +89,14 @@ const CENARIO_OUTUBRO: CenarioMesTransacoes = {
   mesTitulo: formatarMesTituloPrevia(MES_ATUAL_PREVIA),
   alertaDivergencia: ALERTA_DIVERGENCIA_PREVIA,
   linhas: LANCAMENTOS_OUTUBRO_DADOS.map(paraLinhaTransacao),
-  rotuloMesAnterior: 'Carregar lançamentos de setembro',
-  hrefMesAnterior: ROTAS_PREVIA.transacoes({ mes: MES_ANTERIOR_PREVIA }),
+  hrefMesAnterior: hrefTransacoes({ mes: MES_ANTERIOR_PREVIA }),
 };
 
 const CENARIO_SETEMBRO: CenarioMesTransacoes = {
   mes: MES_ANTERIOR_PREVIA,
   mesTitulo: formatarMesTituloPrevia(MES_ANTERIOR_PREVIA),
   linhas: LANCAMENTOS_SETEMBRO_DADOS.map(paraLinhaTransacao),
-  rotuloMesAnterior: '',
-  hrefMesSeguinte: ROTAS_PREVIA.transacoes({ mes: MES_ATUAL_PREVIA }),
+  hrefMesSeguinte: hrefTransacoes({ mes: MES_ATUAL_PREVIA }),
 };
 
 const CENARIOS_POR_MES = new Map<string, CenarioMesTransacoes>([
@@ -91,6 +104,7 @@ const CENARIOS_POR_MES = new Map<string, CenarioMesTransacoes>([
   [MES_ANTERIOR_PREVIA, CENARIO_SETEMBRO],
 ]);
 
+/** `conta` e `categoria` chegam como rótulos; `TODAS` = sem filtro (a tabela de prévia é indexada por rótulo). */
 function resolverGastosFiltroTexto(
   cenario: CenarioMesTransacoes,
   conta: string,
@@ -118,21 +132,25 @@ interface FiltrosTransacoesPrevia {
   mes?: string;
   conta?: string;
   categoria?: string;
-  q?: string;
+  busca?: string;
 }
 
 export function obterTransacoesPrevia(filtros: FiltrosTransacoesPrevia = {}): TransacoesVM {
   const cenario = (filtros.mes ? CENARIOS_POR_MES.get(filtros.mes) : undefined) ?? CENARIO_OUTUBRO;
-  const filtroConta = filtros.conta && CONTAS_VALIDAS.has(filtros.conta) ? filtros.conta : TODAS;
-  const filtroCategoria =
-    filtros.categoria && CATEGORIAS_VALIDAS.has(filtros.categoria) ? filtros.categoria : TODAS;
-  const filtroBusca = filtros.q ?? '';
+  const rotuloConta = filtros.conta === undefined ? undefined : rotuloDaConta(filtros.conta);
+  const rotuloCategoria =
+    filtros.categoria === undefined ? undefined : rotuloDaCategoria(filtros.categoria);
+  const filtroConta = rotuloConta === undefined ? undefined : filtros.conta;
+  const filtroCategoria = rotuloCategoria === undefined ? undefined : filtros.categoria;
+  const contaTexto = rotuloConta ?? TODAS;
+  const categoriaTexto = rotuloCategoria ?? TODAS;
+  const filtroBusca = filtros.busca ?? '';
   const termo = filtroBusca.trim().toLowerCase();
 
   const linhas = cenario.linhas.filter(
     (linha) =>
-      (filtroConta === TODAS || linha.conta === filtroConta) &&
-      (filtroCategoria === TODAS || linha.categoria === filtroCategoria) &&
+      (contaTexto === TODAS || linha.conta === contaTexto) &&
+      (categoriaTexto === TODAS || linha.categoria === categoriaTexto) &&
       (!termo || linha.descricao.toLowerCase().includes(termo)),
   );
 
@@ -143,19 +161,19 @@ export function obterTransacoesPrevia(filtros: FiltrosTransacoesPrevia = {}): Tr
     alertaDivergencia: cenario.alertaDivergencia,
     opcoesConta: [...OPCOES_CONTA_PREVIA],
     opcoesCategoria: [...OPCOES_CATEGORIA_PREVIA],
-    filtroConta,
-    filtroCategoria,
+    ...(filtroConta !== undefined ? { filtroConta } : {}),
+    ...(filtroCategoria !== undefined ? { filtroCategoria } : {}),
     filtroBusca,
     contagemTexto,
     gastosFiltroTexto: resolverGastosFiltroTexto(
       cenario,
-      filtroConta,
-      filtroCategoria,
+      contaTexto,
+      categoriaTexto,
       termo,
       linhas.length,
     ),
     linhas,
-    rotuloMesAnterior: cenario.rotuloMesAnterior,
+    categoriasEditaveis: [...OPCOES_CATEGORIA_PREVIA],
     hrefMesAnterior: cenario.hrefMesAnterior,
     hrefMesSeguinte: cenario.hrefMesSeguinte,
   };

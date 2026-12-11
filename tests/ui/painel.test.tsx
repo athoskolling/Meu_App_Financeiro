@@ -28,7 +28,7 @@ describe('T4.3a: Tela Painel e componentes puros', () => {
     expect(links.some((l) => l.href === '/?mes=2026-09')).toBe(true);
     expect(links.find((l) => l.href === '/contas')?.texto).toBe('Ver caixinhas');
     expect(links.some((l) => l.href === '/transacoes')).toBe(true);
-    expect(links.some((l) => l.href === '/transacoes?conta=Nubank+conta')).toBe(true);
+    expect(links.some((l) => l.href === '/transacoes?conta=nubank-conta')).toBe(true);
     expect(links.some((l) => l.href === '/importar')).toBe(true);
     expect(html).not.toMatch(/#[0-9a-fA-F]{3,8}/);
   });
@@ -104,7 +104,7 @@ describe('T4.3a: Tela Painel e componentes puros', () => {
     expect(html).toContain('Confere');
     expect(html).toContain('Verificar');
     expect(html).toContain('Precisa de você');
-    expect(links.some((l) => l.href === '/transacoes?conta=Nubank+conta')).toBe(true);
+    expect(links.some((l) => l.href === '/transacoes?conta=nubank-conta')).toBe(true);
     expect(links.some((l) => l.href === '/importar')).toBe(true);
   });
 
@@ -113,8 +113,8 @@ describe('T4.3a: Tela Painel e componentes puros', () => {
       <ResumoMes
         vm={{
           ...PAINEL_PREVIA,
-          podeVoltarMes: false,
-          podeAvancarMes: false,
+          hrefMesAnterior: undefined,
+          hrefMesSeguinte: undefined,
           notaCaixinhas: '',
         }}
       />,

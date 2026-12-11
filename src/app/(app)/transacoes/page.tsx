@@ -1,6 +1,7 @@
 import type { Metadata } from 'next';
 import { TelaTransacoes } from '../../../components/transacoes/TelaTransacoes';
 import { obterFonte } from '../../../composicao/fonte';
+import { PARAMETROS_URL } from '../../../contrato';
 import { lerMesParametro, lerTextoParametro } from '../parametros';
 
 export const metadata: Metadata = {
@@ -8,23 +9,18 @@ export const metadata: Metadata = {
 };
 
 interface PaginaTransacoesProps {
-  searchParams?: Promise<{
-    mes?: string | string[];
-    conta?: string | string[];
-    categoria?: string | string[];
-    q?: string | string[];
-  }>;
+  searchParams?: Promise<Record<string, string | string[] | undefined>>;
 }
 
 export default async function PaginaTransacoes({ searchParams }: PaginaTransacoesProps = {}) {
   const params = searchParams ? await searchParams : {};
-  const mes = lerMesParametro(params.mes);
+  const mes = lerMesParametro(params[PARAMETROS_URL.mes]);
   const fonte = await obterFonte();
   const vm = await fonte.transacoes({
     mes,
-    conta: lerTextoParametro(params.conta),
-    categoria: lerTextoParametro(params.categoria),
-    busca: lerTextoParametro(params.q),
+    conta: lerTextoParametro(params[PARAMETROS_URL.conta]),
+    categoria: lerTextoParametro(params[PARAMETROS_URL.categoria]),
+    busca: lerTextoParametro(params[PARAMETROS_URL.busca]),
   });
 
   return <TelaTransacoes vm={vm} mes={mes} />;

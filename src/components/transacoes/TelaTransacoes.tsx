@@ -5,7 +5,7 @@ import { BarraFiltros } from './BarraFiltros';
 import { TabelaTransacoes } from './TabelaTransacoes';
 
 export function TelaTransacoes({ vm, mes }: { vm: TransacoesVM; mes?: string }) {
-  const temNavegacaoMes = Boolean(vm.hrefMesAnterior || vm.hrefMesSeguinte || vm.rotuloMesAnterior);
+  const temNavegacaoMes = Boolean(vm.hrefMesAnterior || vm.hrefMesSeguinte);
 
   return (
     <section aria-labelledby="titulo-transacoes">
@@ -50,16 +50,8 @@ export function TelaTransacoes({ vm, mes }: { vm: TransacoesVM; mes?: string }) 
               href={vm.hrefMesAnterior}
               className="inline-flex min-h-[44px] items-center justify-center rounded-lg border-[1.5px] border-texto bg-transparent px-6 text-[14px] font-semibold text-texto no-underline transition-colors hover:bg-superficie-sutil"
             >
-              {vm.rotuloMesAnterior || 'Ver mês anterior'}
+              Ver mês anterior
             </Link>
-          ) : vm.rotuloMesAnterior ? (
-            <button
-              type="button"
-              disabled
-              className="inline-flex min-h-[44px] cursor-not-allowed items-center justify-center rounded-lg border-[1.5px] border-texto bg-transparent px-6 text-[14px] font-semibold text-texto opacity-45"
-            >
-              {vm.rotuloMesAnterior}
-            </button>
           ) : null}
 
           {vm.hrefMesSeguinte ? (

@@ -7,6 +7,7 @@ import type { PostgresJsDatabase } from 'drizzle-orm/postgres-js';
 import { fromDb } from '../../domain/money';
 import type {
   CategoriaSimples,
+  ContaSimples,
   RegraEstabelecimento,
   RepositorioTransacoes,
   TransacaoArmazenada,
@@ -50,6 +51,7 @@ export function criarRepositorioTransacoes(
     estabelecimento: transactions.merchantName,
     valor: transactions.amount,
     tipo: transactions.type,
+    contaId: accounts.id,
     contaNome: accounts.name,
     categoriaId: transactions.categoryId,
     categoriaNome: categories.name,
@@ -65,6 +67,7 @@ export function criarRepositorioTransacoes(
     estabelecimento: string | null;
     valor: bigint;
     tipo: string | null;
+    contaId: string;
     contaNome: string;
     categoriaId: string | null;
     categoriaNome: string | null;
@@ -80,6 +83,7 @@ export function criarRepositorioTransacoes(
     ...(l.estabelecimento !== null ? { estabelecimento: l.estabelecimento } : {}),
     valor: fromDb(l.valor),
     ...(l.tipo !== null ? { tipo: l.tipo } : {}),
+    contaId: l.contaId,
     contaNome: l.contaNome,
     ...(l.categoriaId !== null ? { categoriaId: l.categoriaId } : {}),
     ...(l.categoriaNome !== null ? { categoriaNome: l.categoriaNome } : {}),
@@ -96,13 +100,13 @@ export function criarRepositorioTransacoes(
         .leftJoin(categories, eq(categories.id, transactions.categoryId));
 
     return {
-      async listarContas(): Promise<string[]> {
+      async listarContas(): Promise<ContaSimples[]> {
         const linhas = await ex
-          .select({ nome: accounts.name })
+          .select({ id: accounts.id, nome: accounts.name })
           .from(accounts)
           .where(eq(accounts.userId, await dono()))
           .orderBy(asc(accounts.name));
-        return linhas.map((l) => l.nome);
+        return linhas;
       },
 
       async listarCategorias(): Promise<CategoriaSimples[]> {

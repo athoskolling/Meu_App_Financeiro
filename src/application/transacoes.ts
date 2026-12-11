@@ -21,6 +21,7 @@ export interface TransacaoArmazenada {
   valor: Cents;
   /** Coluna `type` do banco (texto livre); desconhecido vira `other`. */
   tipo?: string;
+  contaId: string;
   contaNome: string;
   categoriaId?: string;
   categoriaNome?: string;
@@ -41,9 +42,14 @@ export interface CategoriaSimples {
   nome: string;
 }
 
+export interface ContaSimples {
+  id: string;
+  nome: string;
+}
+
 /** Porta do banco. A implementação (Drizzle) fica em src/infrastructure/. Tudo é do dono, sem excluídas. */
 export interface RepositorioTransacoes {
-  listarContas(): Promise<string[]>;
+  listarContas(): Promise<ContaSimples[]>;
   listarCategorias(): Promise<CategoriaSimples[]>;
   /** Transações não excluídas com `data` entre `de` e `ate` (inclusive), da mais recente para a mais antiga. */
   listarPeriodo(de: string, ate: string): Promise<TransacaoArmazenada[]>;
@@ -90,24 +96,26 @@ export interface LinhaLista {
 
 export interface ListaTransacoes {
   mesTitulo: string;
-  opcoesConta: string[];
-  opcoesCategoria: string[];
-  filtroConta: string;
-  filtroCategoria: string;
+  /** Sem a opção "Todas": sem filtro = todas. */
+  opcoesConta: { valor: string; rotulo: string }[];
+  opcoesCategoria: { valor: string; rotulo: string }[];
+  /** Ids; ausente = sem filtro. */
+  filtroConta?: string;
+  filtroCategoria?: string;
   filtroBusca: string;
   contagemTexto: string;
   gastosFiltroTexto: string;
   linhas: LinhaLista[];
-  rotuloMesAnterior: string;
   categoriasEditaveis: { valor: string; rotulo: string }[];
-  hrefMesAnterior: string;
-  hrefMesSeguinte?: string;
+  /** `YYYY-MM` do mês anterior; quem monta o link é a infraestrutura (usa as funções do contrato). */
+  mesAnterior: string;
+  /** `YYYY-MM` do mês seguinte; ausente quando é depois do mês atual. */
+  mesSeguinte?: string;
 }
 
 export type ResultadoTransacao =
   { ok: true; mensagem: string } | { ok: false; mensagem: string; campos?: Record<string, string> };
 
-const TODAS = 'Todas';
 const MESES_ROTULO = [
   'janeiro',
   'fevereiro',
@@ -183,12 +191,8 @@ function ultimoDia(mes: string): string {
   return `${mes}-${String(dia).padStart(2, '0')}`;
 }
 
-function nomeDoMes(mes: string): string {
-  return MESES_ROTULO[Number(MES_VALIDO.exec(mes)?.[2]) - 1] ?? '';
-}
-
 function rotuloMes(mes: string): string {
-  const nome = nomeDoMes(mes);
+  const nome = MESES_ROTULO[Number(MES_VALIDO.exec(mes)?.[2]) - 1] ?? '';
   return `${nome.charAt(0).toUpperCase()}${nome.slice(1)} de ${mes.slice(0, 4)}`;
 }
 
@@ -228,7 +232,7 @@ function paraLinha(t: TransacaoArmazenada): LinhaLista {
   };
 }
 
-/** Lista do mês, com filtros. Conta e categoria desconhecidas viram "Todas". */
+/** Lista do mês, com filtros por id. Conta e categoria desconhecidas viram "sem filtro" (todas). */
 export async function listarTransacoes(
   deps: DependenciasTransacoes,
   filtros: FiltrosEntrada,
@@ -244,19 +248,20 @@ export async function listarTransacoes(
   ]);
 
   const filtroConta =
-    filtros.conta !== undefined && contas.includes(filtros.conta) ? filtros.conta : TODAS;
-  const nomesCategoria = categorias.map((c) => c.nome);
+    filtros.conta !== undefined && contas.some((c) => c.id === filtros.conta)
+      ? filtros.conta
+      : undefined;
   const filtroCategoria =
-    filtros.categoria !== undefined && nomesCategoria.includes(filtros.categoria)
+    filtros.categoria !== undefined && categorias.some((c) => c.id === filtros.categoria)
       ? filtros.categoria
-      : TODAS;
+      : undefined;
   const filtroBusca = typeof filtros.busca === 'string' ? filtros.busca : '';
   const termo = normalizeText(filtroBusca);
 
   const filtradas = doMes.filter(
     (t) =>
-      (filtroConta === TODAS || t.contaNome === filtroConta) &&
-      (filtroCategoria === TODAS || t.categoriaNome === filtroCategoria) &&
+      (filtroConta === undefined || t.contaId === filtroConta) &&
+      (filtroCategoria === undefined || t.categoriaId === filtroCategoria) &&
       (termo === '' ||
         normalizeText(t.descricao).includes(termo) ||
         (t.estabelecimento !== undefined && normalizeText(t.estabelecimento).includes(termo))),
@@ -272,18 +277,17 @@ export async function listarTransacoes(
 
   return {
     mesTitulo: rotuloMes(mes),
-    opcoesConta: [TODAS, ...contas],
-    opcoesCategoria: [TODAS, ...nomesCategoria],
-    filtroConta,
-    filtroCategoria,
+    opcoesConta: contas.map((c) => ({ valor: c.id, rotulo: c.nome })),
+    opcoesCategoria: categorias.map((c) => ({ valor: c.id, rotulo: c.nome })),
+    ...(filtroConta !== undefined ? { filtroConta } : {}),
+    ...(filtroCategoria !== undefined ? { filtroCategoria } : {}),
     filtroBusca,
     contagemTexto: filtradas.length === 1 ? '1 lançamento' : `${filtradas.length} lançamentos`,
     gastosFiltroTexto: formatBRL(cents(resumo.totalExpenses)),
     linhas: filtradas.map(paraLinha),
-    rotuloMesAnterior: `Carregar lançamentos de ${nomeDoMes(anterior)}`,
     categoriasEditaveis: categorias.map((c) => ({ valor: c.id, rotulo: c.nome })),
-    hrefMesAnterior: `/transacoes?mes=${anterior}`,
-    ...(seguinte <= atual ? { hrefMesSeguinte: `/transacoes?mes=${seguinte}` } : {}),
+    mesAnterior: anterior,
+    ...(seguinte <= atual ? { mesSeguinte: seguinte } : {}),
   };
 }
 
