@@ -362,6 +362,30 @@ describe('R4-1: marcador de problema como coringa com encaixe exato existente', 
   });
 });
 
+describe('R6: marcador sozinho na ponta como coringa', () => {
+  const P: Linha = { problema: 'valor-invalido' };
+  const K = (n: number): LinhaValida => l(`K${n}`, -100 - n);
+  it('reprodução da revisão: P na ponta pode ser o K2', () => {
+    const r = mergeOverlapping([
+      [K(1), K(0), K(2), K(0), K(1), P],
+      [K(2), K(0), K(1)],
+    ]);
+    expect(r.ambiguous).toBe(true);
+    expect(r.gapWarning).toBe(false);
+    expect(r.junctions[0]?.motivo).toBe('linha-com-problema');
+  });
+  it('sem outro encaixe: [A,B,C,P] e [D,E,F] vão para a revisão, não para a lacuna', () => {
+    const r = reconcileWithExisting([A, B, C, P], [D, E, F]);
+    expect(r.ambiguous).toBe(true);
+    expect(r.motivo).toBe('linha-com-problema');
+    expect(r.gapWarning).toBe(false);
+    expect(r.newRows).toHaveLength(2);
+  });
+  it('sem marcador, a lacuna continua sendo lacuna', () => {
+    expect(reconcileWithExisting([A, B, C], [D, E, F]).gapWarning).toBe(true);
+  });
+});
+
 describe('propriedade: fatiar em prints sobrepostos e juntar devolve a lista original', () => {
   function gerador(seed: number): () => number {
     let s = seed;

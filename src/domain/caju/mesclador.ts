@@ -125,17 +125,18 @@ function ehForte(length: number, existing: readonly Linha[], start: number, inc:
 }
 
 /**
- * Primeiro encaixe que só vale tratando linha com problema (de qualquer lado) como coringa: sobreposição
- * de 2 linhas ou mais, ao menos 1 par real igual e ao menos 1 marcador. O marcador nunca conta como
- * linha igual, nem para a força da âncora.
+ * Primeiro encaixe que só vale tratando linha com problema (de qualquer lado) como coringa: qualquer
+ * sobreposição de 1 linha ou mais com ao menos 1 marcador, inclusive só de marcadores (a última linha
+ * de um print costuma ser cortada pela borda da tela e o marcador pode ser qualquer linha). Os pares
+ * reais têm de ser iguais. O marcador nunca conta como linha igual, nem para a força da âncora.
+ * Sem encaixe exato, um marcador na ponta da cauda ou no começo do lote leva à revisão
+ * (`linha-com-problema`), e não ao aviso de lacuna: o marcador pode ser a linha que une os prints.
  */
 function encaixeComCoringa(existing: readonly Linha[], incoming: readonly Linha[]): Ancora | null {
   // Sem nenhum marcador não há coringa: evita a varredura inteira no caso comum.
   if (existing.every(valida) && incoming.every(valida)) return null;
   for (let sv = 0; sv < existing.length; sv += 1) {
     const length = Math.min(existing.length - sv, incoming.length);
-    if (length < 2) break;
-    let reais = 0;
     let marcadores = 0;
     let ok = true;
     for (let k = 0; k < length; k += 1) {
@@ -149,9 +150,8 @@ function encaixeComCoringa(existing: readonly Linha[], incoming: readonly Linha[
         ok = false;
         break;
       }
-      reais += 1;
     }
-    if (ok && reais >= 1 && marcadores >= 1) {
+    if (ok && marcadores >= 1) {
       return { length, existingStart: sv, incomingEnd: length, forte: false };
     }
   }
