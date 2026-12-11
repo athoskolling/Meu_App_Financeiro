@@ -4,6 +4,13 @@ Formato baseado em [Keep a Changelog](https://keepachangelog.com/pt-BR/1.1.0/).
 
 ## [Unreleased]
 
+### Adicionado
+
+- Gate B3, telas do Caju:
+  - Enviar print: recorte no celular, imagem sem EXIF e JPEG abaixo do limite de envio, recusa de print grande no navegador (B8, B15);
+  - Revisar print: imagem e linhas lado a lado, editar, descartar e adicionar linha, conferência de saldo que bloqueia a confirmação (B9, B16);
+  - QA das duas telas em 1280 px e 360 px (B10).
+
 ## [0.2] - 2026-12-08
 
 Gate Base: núcleo de domínio e as 6 telas com prévia, assinados pelo dono (ADR-0031).
