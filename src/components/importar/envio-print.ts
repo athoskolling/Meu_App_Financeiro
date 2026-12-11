@@ -106,12 +106,18 @@ export async function lerResultadoEnvio(
   if (typeof corpo === 'object' && corpo !== null && 'ok' in corpo) {
     if (corpo.ok === true) {
       if ('redirecionarPara' in corpo && typeof corpo.redirecionarPara === 'string') {
+        if (corpo.redirecionarPara.trim() === '') return { ok: false, mensagem: ERRO_REDE };
         return { ok: true, redirecionarPara: corpo.redirecionarPara };
       }
       if (!('redirecionarPara' in corpo) || corpo.redirecionarPara === undefined) {
         return { ok: true };
       }
-    } else if (corpo.ok === false && 'mensagem' in corpo && typeof corpo.mensagem === 'string') {
+    } else if (
+      corpo.ok === false &&
+      'mensagem' in corpo &&
+      typeof corpo.mensagem === 'string' &&
+      corpo.mensagem.trim() !== ''
+    ) {
       return { ok: false, mensagem: corpo.mensagem };
     }
   }
