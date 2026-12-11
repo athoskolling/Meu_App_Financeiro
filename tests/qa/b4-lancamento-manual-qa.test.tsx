@@ -8,6 +8,7 @@ import { describe, expect, it, vi, beforeEach } from 'vitest';
 import type { ResultadoAcao } from '../../src/contrato';
 import * as acoes from '../../src/app/(app)/transacoes/acoes';
 import {
+  alvoDoFocoErro,
   destinoSeguro,
   lerValoresLancamento,
   montarEntradaLancamento,
@@ -492,5 +493,44 @@ describe('B4 QA r2: destino seguro mais agressivo (BUG-1, correção do dev)', (
     expect(destinoSeguro('/transacoes?mes=2026-10&busca=cafe')).toBe(
       '/transacoes?mes=2026-10&busca=cafe',
     );
+  });
+});
+
+describe('B4 QA r3: alvo do foco no erro (alvoDoFocoErro)', () => {
+  it('sem erros, ou com erros vazios, não há alvo', () => {
+    expect(alvoDoFocoErro(undefined)).toBeUndefined();
+    expect(alvoDoFocoErro({})).toBeUndefined();
+    expect(alvoDoFocoErro({ valor: '' })).toBeUndefined();
+    expect(alvoDoFocoErro({ campo_que_nao_existe: 'x' })).toBeUndefined();
+  });
+
+  it('o primeiro inválido segue a ordem da tela, qualquer que seja o subconjunto', () => {
+    const ordemTela = ['sentido', 'contaId', 'data', 'descricao', 'valor', 'categoriaId'];
+    const sortear = gerador(3_278_2026);
+    for (let i = 0; i < 2000; i++) {
+      const marcados = ordemTela.filter(() => sortear() < 0.4);
+      if (marcados.length === 0) continue;
+      const campos = Object.fromEntries(marcados.map((n) => [n, 'Erro.']));
+      expect(alvoDoFocoErro(campos), marcados.join(',')).toBe(marcados[0]);
+    }
+  });
+
+  it('a ordem usada pelo foco bate com a ordem real dos campos no HTML do formulário', async () => {
+    const { renderToStaticMarkup } = await import('react-dom/server');
+    const { FormularioLancamento } =
+      await import('../../src/components/lancamento/FormularioLancamento');
+    const { fontePrevia } = await import('../../src/components/previa/fonte-previa');
+    const vm = await fontePrevia.formularioLancamento();
+    const html = renderToStaticMarkup(<FormularioLancamento vm={vm} />);
+    const nomes: string[] = [
+      ...new Set([...html.matchAll(/ name="([A-Za-z]+)"/g)].map((m): string => m[1] ?? '')),
+    ];
+    expect(nomes).toEqual(['sentido', 'contaId', 'data', 'descricao', 'valor', 'categoriaId']);
+    for (let i = 0; i < nomes.length; i++) {
+      const restantes: Record<string, string> = Object.fromEntries(
+        nomes.slice(i).map((n): [string, string] => [n, 'Erro.']),
+      );
+      expect(alvoDoFocoErro(restantes)).toBe(nomes[i]);
+    }
   });
 });
