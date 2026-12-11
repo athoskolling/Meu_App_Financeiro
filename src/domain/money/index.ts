@@ -45,7 +45,8 @@ const SPACE = '[ \\u00a0\\u202f]*';
 const SIGN_PREFIX = new RegExp(
   `^(?:([+\\-\\u2212])${SPACE})?(?:R\\$${SPACE})?(?:([+\\-\\u2212])${SPACE})?([\\s\\S]*)$`,
 );
-const PAREN_BODY = new RegExp(`^\\((?:R\\$${SPACE})?(.*)\\)$`);
+// Prefixo `R$` opcional dentro dos parênteses; âncora única, sem `.*` depois, para manter o tempo linear.
+const PAREN_RS = new RegExp(`^R\\$${SPACE}`);
 const BODY = /^(\d+|\d{1,3}(?:\.\d{3})+)(?:,(\d{1,2}))?$/;
 const BODY_CHARS = /^[\d.,]+$/;
 
@@ -83,9 +84,8 @@ export function parseBRL(input: string): Cents {
     throw new MoneyError('empty', 'o valor está vazio');
   }
 
-  const paren = PAREN_BODY.exec(text);
-  if (paren !== null) {
-    return cents(-convertBody(paren[1] ?? ''));
+  if (text.length >= 2 && text.startsWith('(') && text.endsWith(')')) {
+    return cents(-convertBody(text.slice(1, -1).replace(PAREN_RS, '')));
   }
 
   const match = SIGN_PREFIX.exec(text);
