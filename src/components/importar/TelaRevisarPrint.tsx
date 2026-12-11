@@ -12,7 +12,7 @@ import {
 import { CardConferenciaSaldo } from './CardConferenciaSaldo';
 import { FormularioNovaLinha } from './FormularioNovaLinha';
 import { TabelaLinhasExtraidas } from './TabelaLinhasExtraidas';
-import { executarAcao, idsParaDescartar, validarValorEditado } from './revisao-acoes';
+import { ERRO_ACAO, executarAcao, idsParaDescartar, validarValorEditado } from './revisao-acoes';
 
 // Larguras das barras do recorte ilustrativo (decoração da tela; não são dados do print).
 const BARRAS_RECORTE = ['62%', '48%', '70%', '54%', '66%', '44%', '58%', '72%', '50%'] as const;
@@ -38,6 +38,8 @@ export interface AcoesRevisao {
     linhaIds: readonly string[];
   }) => Promise<ResultadoAcao>;
   confirmar: (entrada: { importId: string }) => Promise<ResultadoAcao>;
+  /** Relê o estado real da tela (depois de um erro de transporte). */
+  atualizar?: () => Promise<ResultadoAcao>;
 }
 
 interface TelaRevisarPrintProps {
@@ -50,6 +52,7 @@ interface TelaRevisarPrintProps {
 export function TelaRevisarPrint({ vm, estadosPrevia, acoes }: TelaRevisarPrintProps) {
   const [ocupado, setOcupado] = useState(false);
   const [erro, setErro] = useState<string | null>(null);
+  const [perdeuResposta, setPerdeuResposta] = useState(false);
   const [aviso, setAviso] = useState<string | null>(null);
   const [pedindoDescarte, setPedindoDescarte] = useState(false);
   const confirmado = vm.confirmacao.status === 'confirmado';
@@ -61,9 +64,14 @@ export function TelaRevisarPrint({ vm, estadosPrevia, acoes }: TelaRevisarPrintP
     setOcupado(true);
     setErro(null);
     setAviso(null);
+    setPerdeuResposta(false);
     const resultado = await executarAcao(chamada);
     if (!resultado.ok) {
       setErro(resultado.mensagem);
+      if (resultado.mensagem === ERRO_ACAO) {
+        setPerdeuResposta(true);
+        void acoes?.atualizar?.().catch(() => undefined);
+      }
       setOcupado(false);
       return false;
     }
@@ -198,6 +206,15 @@ export function TelaRevisarPrint({ vm, estadosPrevia, acoes }: TelaRevisarPrintP
             >
               {erro}
             </p>
+          ) : null}
+          {perdeuResposta ? (
+            <button
+              type="button"
+              onClick={() => window.location.reload()}
+              className="mt-2 min-h-[44px] cursor-pointer rounded-[8px] border border-borda-campo bg-transparent px-4 text-[15px] font-semibold text-texto focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-destaque"
+            >
+              Atualizar
+            </button>
           ) : null}
           {aviso ? (
             <p role="status" className="mt-4 mb-0 font-medium text-confere">

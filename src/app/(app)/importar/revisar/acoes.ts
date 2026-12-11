@@ -33,6 +33,10 @@ export async function descartarLinhaAcao(entrada: { importId: string; linhaId: s
   return atualizarTela(await fonte.descartarLinhaImportada(entrada));
 }
 
+function semPontoFinal(texto: string): string {
+  return texto.trim().replace(/[.\s]+$/, '');
+}
+
 function plural(n: number, singular: string, pluralTexto: string): string {
   return n === 1 ? singular : pluralTexto;
 }
@@ -48,6 +52,7 @@ export async function descartarLinhasAcao(entrada: {
   const total = entrada.linhaIds.length;
   let removidas = 0;
   let falha: string | null = null;
+  let excecao = false;
   try {
     const fonte = await obterFonte();
     for (const linhaId of entrada.linhaIds) {
@@ -59,27 +64,43 @@ export async function descartarLinhasAcao(entrada: {
       removidas = removidas + 1;
     }
   } catch {
-    falha = 'houve uma falha de conexão';
+    // Sem expor a mensagem técnica do erro.
+    falha = null;
+    excecao = true;
   }
 
   if (removidas > 0) revalidatePath(PAGINAS.revisao);
 
-  if (falha === null) {
+  if (falha === null && !excecao) {
     return {
       ok: true,
       mensagem: `${removidas} ${plural(removidas, 'linha nova descartada', 'linhas novas descartadas')}.`,
     };
   }
+  const motivo = excecao
+    ? 'A linha seguinte não pôde ser descartada.'
+    : `A linha seguinte não pôde ser descartada: ${semPontoFinal(falha ?? '')}.`;
   if (removidas === 0) {
-    return { ok: false, mensagem: `Nenhuma linha foi descartada: ${falha}. Tente de novo.` };
+    return {
+      ok: false,
+      mensagem: excecao
+        ? 'Nenhuma linha foi descartada. Tente de novo.'
+        : `Nenhuma linha foi descartada: ${semPontoFinal(falha ?? '')}. Tente de novo.`,
+    };
   }
   return {
     ok: false,
-    mensagem: `${removidas} de ${total} ${plural(removidas, 'linha descartada', 'linhas descartadas')}. A linha seguinte não pôde ser descartada: ${falha}. Tente de novo.`,
+    mensagem: `${removidas} de ${total} ${total === 1 ? 'linha descartada' : 'linhas descartadas'}. ${motivo} Tente de novo.`,
   };
 }
 
 export async function confirmarImportacaoAcao(entrada: ConfirmarImportacaoEntrada) {
   const fonte = await obterFonte();
   return atualizarTela(await fonte.confirmarImportacao(entrada));
+}
+
+/** Só pede à tela para reler o estado real depois de um erro de transporte. */
+export function atualizarRevisaoAcao(): Promise<ResultadoAcao> {
+  revalidatePath(PAGINAS.revisao);
+  return Promise.resolve({ ok: true });
 }

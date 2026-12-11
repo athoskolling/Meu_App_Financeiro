@@ -6,6 +6,7 @@ import { PARAMETROS_URL } from '../../../../contrato';
 import { lerIdParametro } from '../../parametros';
 import {
   adicionarLinhaAcao,
+  atualizarRevisaoAcao,
   confirmarImportacaoAcao,
   descartarLinhaAcao,
   descartarLinhasAcao,
@@ -39,6 +40,7 @@ export default async function PaginaRevisarPrint({ searchParams }: PaginaRevisar
         descartarLinha: descartarLinhaAcao,
         descartarLinhas: descartarLinhasAcao,
         confirmar: confirmarImportacaoAcao,
+        atualizar: atualizarRevisaoAcao,
       }}
     />
   );

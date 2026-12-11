@@ -5,7 +5,7 @@
 import type { AdicionarLinhaImportadaEntrada, ResultadoAcao } from '../../contrato';
 
 export const ERRO_ACAO =
-  'Não foi possível concluir agora. Confira sua conexão e tente de novo; nada foi gravado.';
+  'Não foi possível confirmar o resultado. Atualize a página para ver o que foi gravado.';
 
 export interface CamposNovaLinha {
   data: string;
