@@ -1,6 +1,6 @@
 # 0038 — Mesclador de prints do Caju: âncora mínima, ambiguidade e lacuna (A34)
 
-- **Status:** proposta em 10/12/2026, aguardando o dono (merge da branch `cto/adr-mesclador-caju`)
+- **Status:** aceita pelo dono em 11/12/2026 (proposta em 10/12/2026)
 - **Issue:** #169 `A34` (gate A5)
 - **Spec:** `docs/spec/Meu_financeiro.md`, seções 5.4 (deduplicação com prints) e 9.4. Roteiro: `docs/spec/Fase0_roteiro.md`, Tarefa 4
 - **Complementa:** ADR-0035 (medição do extrator) e as regras do parser (A31 e A32, bloco no topo de `tests/domain/caju/parser.test.ts`)

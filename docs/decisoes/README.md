@@ -44,7 +44,7 @@ Cada decisão relevante vira um arquivo `NNNN-titulo.md` com contexto, decisão 
 | 0033 | Atualização de segurança do Next.js (`16.4.1` → `^16.5.0`) fechando 7 advisories do `pnpm audit` | `0033-atualizacao-seguranca-nextjs.md` (#132 `A1`) |
 | 0034 | Ponte Claude → Gemini por MCP | `0034-ponte-claude-gemini.md` (branch `cto/ponte-gemini`) |
 | 0035 | Como medir o extrator dos prints do Caju: caminho extrator + parser, taxa de linhas erradas, barreira de privacidade e desempate pelo OCR local | `0035-medicao-do-extrator-caju.md` (#166 `A31`) |
-| 0038 | Mesclador de prints do Caju: ordem canônica, igualdade de linhas, âncora mínima de 3 (ou 2 com hora), ambiguidade vai para a revisão e aviso de lacuna (proposta) | `0038-mesclador-de-prints-caju.md` (#169 `A34`) |
+| 0038 | Mesclador de prints do Caju: ordem canônica, igualdade de linhas, âncora mínima de 3 (ou 2 com hora), ambiguidade vai para a revisão e aviso de lacuna (aceita) | `0038-mesclador-de-prints-caju.md` (#169 `A34`) |
 
 ## Adiadas, com prazo
 
