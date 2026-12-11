@@ -21,18 +21,26 @@ const CATEGORIAS: CategoriaSimples[] = [
 ];
 const NOME_CAT = new Map(CATEGORIAS.map((c) => [c.id, c.nome]));
 
+const CONTAS = [
+  { id: 'conta-a', nome: 'Conta A' },
+  { id: 'conta-b', nome: 'Conta B' },
+];
+const ID_CONTA = new Map(CONTAS.map((c) => [c.nome, c.id]));
+
 interface Linha extends TransacaoArmazenada {
   excluida?: boolean;
 }
 
 function tx(n: number, parcial: Partial<Linha> = {}): Linha {
+  const contaNome = parcial.contaNome ?? 'Conta A';
   return {
     id: uuid(n),
     data: '2026-10-10',
     descricao: `Compra ${n}`,
     valor: cents(-1000),
     tipo: 'expense',
-    contaNome: 'Conta A',
+    contaId: ID_CONTA.get(contaNome) ?? 'conta-x',
+    contaNome,
     categoriaId: CAT_OUTROS,
     categoriaNome: 'Outros',
     transferenciaCasada: false,
@@ -45,7 +53,7 @@ function repoFalso(linhas: Linha[]) {
   const regras: RegraEstabelecimento[] = [];
   const vivas = () => linhas.filter((l) => l.excluida !== true);
   const repo: RepositorioTransacoes = {
-    listarContas: () => Promise.resolve(['Conta A', 'Conta B']),
+    listarContas: () => Promise.resolve(CONTAS),
     listarCategorias: () => Promise.resolve(CATEGORIAS),
     listarPeriodo: (de, ate) =>
       Promise.resolve(vivas().filter((l) => l.data >= de && l.data <= ate)),
@@ -119,11 +127,14 @@ describe('listarTransacoes', () => {
     });
     expect(vm.linhas.find((l) => l.descricao === 'Aplicação')?.tipo).toBe('fora_dos_gastos');
     expect(vm.linhas.find((l) => l.descricao === 'Fatura')?.tipo).toBe('fora_dos_gastos');
-    expect(vm.opcoesConta).toEqual(['Todas', 'Conta A', 'Conta B']);
-    expect(vm.opcoesCategoria).toEqual(['Todas', 'Lazer', 'Mercado', 'Outros']);
+    expect(vm.opcoesConta).toEqual([
+      { valor: 'conta-a', rotulo: 'Conta A' },
+      { valor: 'conta-b', rotulo: 'Conta B' },
+    ]);
+    expect(vm.opcoesCategoria.map((o) => o.rotulo)).toEqual(['Lazer', 'Mercado', 'Outros']);
     expect(vm.categoriasEditaveis).toContainEqual({ valor: CAT_MERCADO, rotulo: 'Mercado' });
-    expect(vm.hrefMesAnterior).toBe('/transacoes?mes=2026-09');
-    expect(vm.hrefMesSeguinte).toBeUndefined();
+    expect(vm.mesAnterior).toBe('2026-09');
+    expect(vm.mesSeguinte).toBeUndefined();
   });
 
   it('filtra por mês (e oferece o seguinte quando já passou)', async () => {
@@ -131,8 +142,8 @@ describe('listarTransacoes', () => {
     const vm = await listarTransacoes({ repositorio: repo, hoje: HOJE }, { mes: '2026-09' });
     expect(vm.mesTitulo).toBe('Setembro de 2026');
     expect(vm.linhas.map((l) => l.descricao)).toEqual(['Mês passado']);
-    expect(vm.hrefMesSeguinte).toBe('/transacoes?mes=2026-10');
-    expect(vm.rotuloMesAnterior).toBe('Carregar lançamentos de agosto');
+    expect(vm.mesSeguinte).toBe('2026-10');
+    expect(vm.mesAnterior).toBe('2026-08');
   });
 
   it('mês inválido cai no mês atual', async () => {
@@ -144,33 +155,33 @@ describe('listarTransacoes', () => {
   it('filtra por conta, por categoria e por busca (sem acento e sem caixa)', async () => {
     const { repo } = repoFalso(linhas());
     const deps = { repositorio: repo, hoje: HOJE };
-    const porConta = await listarTransacoes(deps, { conta: 'Conta B' });
+    const porConta = await listarTransacoes(deps, { conta: 'conta-b' });
     expect(porConta.linhas.map((l) => l.descricao)).toEqual(['Cinema']);
-    expect(porConta.filtroConta).toBe('Conta B');
+    expect(porConta.filtroConta).toBe('conta-b');
     expect(porConta.contagemTexto).toBe('1 lançamento');
     expect(porConta.gastosFiltroTexto).toBe('R$ 50,00');
 
-    const porCategoria = await listarTransacoes(deps, { categoria: 'Mercado' });
+    const porCategoria = await listarTransacoes(deps, { categoria: CAT_MERCADO });
     expect(porCategoria.linhas.map((l) => l.descricao)).toEqual(['Padaria Pão Quente']);
 
     const porBusca = await listarTransacoes(deps, { busca: 'PAO quente' });
     expect(porBusca.linhas.map((l) => l.descricao)).toEqual(['Padaria Pão Quente']);
     expect(porBusca.filtroBusca).toBe('PAO quente');
 
-    const combinado = await listarTransacoes(deps, { conta: 'Conta B', categoria: 'Mercado' });
+    const combinado = await listarTransacoes(deps, { conta: 'conta-b', categoria: CAT_MERCADO });
     expect(combinado.linhas).toEqual([]);
     expect(combinado.gastosFiltroTexto).toBe('R$ 0,00');
     expect(combinado.contagemTexto).toBe('0 lançamentos');
   });
 
-  it('conta ou categoria desconhecidas viram "Todas"', async () => {
+  it('conta ou categoria desconhecidas viram "sem filtro"', async () => {
     const { repo } = repoFalso(linhas());
     const vm = await listarTransacoes(
       { repositorio: repo, hoje: HOJE },
       { conta: 'Inexistente', categoria: 'Nada' },
     );
-    expect(vm.filtroConta).toBe('Todas');
-    expect(vm.filtroCategoria).toBe('Todas');
+    expect(vm.filtroConta).toBeUndefined();
+    expect(vm.filtroCategoria).toBeUndefined();
     expect(vm.linhas).toHaveLength(5);
   });
 

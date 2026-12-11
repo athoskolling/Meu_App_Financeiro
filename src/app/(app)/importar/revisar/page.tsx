@@ -1,25 +1,26 @@
 import type { Metadata } from 'next';
 import { TelaRevisarPrint } from '../../../../components/importar/TelaRevisarPrint';
 import { obterFonte } from '../../../../composicao/fonte';
-import { lerIdParametro, lerTextoParametro } from '../../parametros';
+import { obterSeletorRevisaoPrevia } from '../../../../composicao/demonstracao';
+import { PARAMETROS_URL } from '../../../../contrato';
+import { lerIdParametro } from '../../parametros';
 
 export const metadata: Metadata = {
   title: 'Revisar print · Meu Financeiro',
 };
 
 interface PaginaRevisarPrintProps {
-  searchParams?: Promise<{
-    estado?: string | string[];
-    importId?: string | string[];
-  }>;
+  searchParams?: Promise<Record<string, string | string[] | undefined>>;
 }
 
 export default async function PaginaRevisarPrint({ searchParams }: PaginaRevisarPrintProps = {}) {
   const params = searchParams ? await searchParams : {};
-  const codigoEstado = lerTextoParametro(params.estado);
-  const importId = lerIdParametro(params.importId);
+  const importId = lerIdParametro(params[PARAMETROS_URL.importId]);
   const fonte = await obterFonte();
-  const vm = await fonte.revisarPrint({ importId, demo: codigoEstado });
+  const vm = await fonte.revisarPrint({ importId });
 
-  return <TelaRevisarPrint vm={vm} />;
+  // O seletor de cenários é da prévia (fora do contrato, ADR-0032): a fonte real nunca o vê.
+  const estadosPrevia = await obterSeletorRevisaoPrevia(fonte, importId);
+
+  return <TelaRevisarPrint vm={vm} estadosPrevia={estadosPrevia} />;
 }

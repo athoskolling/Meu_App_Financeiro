@@ -24,7 +24,7 @@ import {
   formatarMoedaPrevia,
   nomeMesMinusculoPrevia,
 } from './formatar';
-import { ROTAS_PREVIA } from './rotas';
+import { hrefContas, hrefImportar, hrefPainel, hrefTransacoes } from '../../contrato';
 
 const { santander, nubankConta, nubankCartao, caju } = CONTAS_DADOS_PREVIA;
 const DIA_HOJE = diaDaDataPrevia(DATA_HOJE_PREVIA);
@@ -110,14 +110,12 @@ const DIAS_OUTUBRO = diasNoMesPrevia(MES_ATUAL_PREVIA);
 export const PAINEL_PREVIA: ResumoPainelVM = {
   mesTitulo: formatarMesTituloPrevia(MES_ATUAL_PREVIA),
   subtitulo: `Dia ${DIA_HOJE} de ${DIAS_OUTUBRO}. Valores de todas as contas, já conferidos.`,
-  podeVoltarMes: true,
-  podeAvancarMes: false,
-  hrefMesAnterior: ROTAS_PREVIA.painel(MES_ANTERIOR_PREVIA),
+  hrefMesAnterior: hrefPainel({ mes: MES_ANTERIOR_PREVIA }),
   sobrouFormatado: formatarMoedaPrevia(OUTUBRO.sobrouCentavos),
   entrouFormatado: formatarMoedaPrevia(OUTUBRO.entrouCentavos, { comSinal: true }),
   saiuFormatado: formatarMoedaPrevia(OUTUBRO.saiuCentavos, { comSinal: true }),
   notaCaixinhas: `Você guardou ${formatarMoedaPrevia(OUTUBRO.guardadoCentavos)} em caixinhas neste mês. Esse valor não entra nos gastos.`,
-  hrefCaixinhas: ROTAS_PREVIA.contas(),
+  hrefCaixinhas: hrefContas(),
   maiorGastoTexto: `Maior gasto: dia ${OUTUBRO.maiorGasto.dia}, ${formatarMoedaPrevia(OUTUBRO.maiorGasto.valorCentavos)}`,
   descricaoGraficoDiario: `Gasto por dia em ${nomeMesMinusculoPrevia(MES_ATUAL_PREVIA)}. O maior gasto foi no dia ${OUTUBRO.maiorGasto.dia}, ${formatarMoedaPrevia(OUTUBRO.maiorGasto.valorCentavos)}. Os dias ${DIA_HOJE + 1} a ${DIAS_OUTUBRO} ainda não aconteceram.`,
   diasGasto: montarDiasGasto(ALTURAS_OUTUBRO, ROTULOS_OUTUBRO, DIA_HOJE),
@@ -165,14 +163,14 @@ export const PAINEL_PREVIA: ResumoPainelVM = {
       destaque: 'aviso',
       mensagem: `${nubankConta.nomeFiltro}: diferença de ${formatarMoedaPrevia(nubankConta.divergencia.valorCentavos)} desde ${formatarDataCurtaPrevia(nubankConta.divergencia.desdeData)}.`,
       rotuloLink: 'Ver lançamentos do período',
-      href: ROTAS_PREVIA.transacoes({ conta: nubankConta.nomeFiltro }),
+      href: hrefTransacoes({ conta: nubankConta.id }),
     },
     {
       id: 'pend-caju',
       destaque: 'neutro',
       mensagem: `Envie o próximo print do ${caju.nomeCurto} até ${formatarDataCurtaPrevia(caju.proximoPrintData)}.`,
       rotuloLink: 'Enviar print',
-      href: ROTAS_PREVIA.importar(),
+      href: hrefImportar(),
     },
   ],
 };
@@ -183,14 +181,12 @@ const DIAS_SETEMBRO = diasNoMesPrevia(MES_ANTERIOR_PREVIA);
 const PAINEL_SETEMBRO_PREVIA: ResumoPainelVM = {
   mesTitulo: formatarMesTituloPrevia(MES_ANTERIOR_PREVIA),
   subtitulo: `Mês fechado (${DIAS_SETEMBRO} dias). Valores de todas as contas, já conferidos.`,
-  podeVoltarMes: false,
-  podeAvancarMes: true,
-  hrefMesSeguinte: ROTAS_PREVIA.painel(MES_ATUAL_PREVIA),
+  hrefMesSeguinte: hrefPainel({ mes: MES_ATUAL_PREVIA }),
   sobrouFormatado: formatarMoedaPrevia(SETEMBRO.sobrouCentavos),
   entrouFormatado: formatarMoedaPrevia(SETEMBRO.entrouCentavos, { comSinal: true }),
   saiuFormatado: formatarMoedaPrevia(SETEMBRO.saiuCentavos, { comSinal: true }),
   notaCaixinhas: `Você guardou ${formatarMoedaPrevia(SETEMBRO.guardadoCentavos)} em caixinhas neste mês. Esse valor não entra nos gastos.`,
-  hrefCaixinhas: ROTAS_PREVIA.contas(),
+  hrefCaixinhas: hrefContas(),
   maiorGastoTexto: `Maior gasto: dia ${SETEMBRO.maiorGasto.dia}, ${formatarMoedaPrevia(SETEMBRO.maiorGasto.valorCentavos)}`,
   descricaoGraficoDiario: `Gasto por dia em ${nomeMesMinusculoPrevia(MES_ANTERIOR_PREVIA)}. O maior gasto foi no dia ${SETEMBRO.maiorGasto.dia}, ${formatarMoedaPrevia(SETEMBRO.maiorGasto.valorCentavos)}. Todos os ${DIAS_SETEMBRO} dias fechados.`,
   diasGasto: montarDiasGasto(ALTURAS_SETEMBRO, ROTULOS_SETEMBRO),

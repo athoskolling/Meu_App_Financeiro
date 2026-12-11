@@ -70,7 +70,6 @@ function criarFonteFalsa(
     Promise.resolve(
       sobrescritas.cabecalho ?? {
         rotuloStatus: modo === 'real' ? 'Sincronizado há 2 min' : 'Sincronizado hoje, 06:12',
-        emPrevia: modo === 'previa',
       },
     ),
   );
@@ -108,8 +107,6 @@ function criarResumoMes(parcial: Partial<ResumoMesVM> = {}): ResumoMesVM {
   return {
     mesTitulo: 'Outubro de 2026',
     subtitulo: 'Dia 14 de 31.',
-    podeVoltarMes: true,
-    podeAvancarMes: false,
     sobrouFormatado: 'R$ 1.325,48',
     entrouFormatado: '+R$ 3.200,00',
     saiuFormatado: '−R$ 1.874,52',
@@ -167,9 +164,9 @@ describe('QA B1: AppLayout, Cabecalho e FaixaPrevia em bordas de modo real vs pr
     mockObterFonte.mockReset();
   });
 
-  it('no modo real com emPrevia=false ou omitido, oculta FaixaPrevia e habilita botão Sincronizar agora', async () => {
+  it('no modo real, oculta FaixaPrevia e habilita botão Sincronizar agora', async () => {
     for (const cabecalho of [
-      { rotuloStatus: 'Sincronizado há 2 min', emPrevia: false },
+      { rotuloStatus: 'Sincronizado há 2 min' },
       { rotuloStatus: 'Sincronizado hoje, 10:15' },
     ]) {
       const { fonte } = criarFonteFalsa('real', { cabecalho });
@@ -191,16 +188,16 @@ describe('QA B1: AppLayout, Cabecalho e FaixaPrevia em bordas de modo real vs pr
     }
   });
 
-  it('exibição de FaixaPrevia depende estritamente de fonte.modo === "previa" (independente de cabecalho.emPrevia)', async () => {
+  it('exibição de FaixaPrevia depende estritamente de fonte.modo === "previa" (o cabeçalho não decide)', async () => {
     const casoRealIncoerente = criarFonteFalsa('real', {
-      cabecalho: { rotuloStatus: 'Sincronizado agora', emPrevia: true },
+      cabecalho: { rotuloStatus: 'Sincronizado agora' },
     });
     mockObterFonte.mockResolvedValueOnce(casoRealIncoerente.fonte);
     const htmlReal = renderToStaticMarkup(await AppLayout({ children: <div>Real</div> }));
     expect(htmlReal).not.toContain('Prévia visual com dados fictícios');
 
     const casoPreviaSemFlag = criarFonteFalsa('previa', {
-      cabecalho: { rotuloStatus: 'Prévia sem flag', emPrevia: false },
+      cabecalho: { rotuloStatus: 'Prévia sem flag' },
     });
     mockObterFonte.mockResolvedValueOnce(casoPreviaSemFlag.fonte);
     const htmlPrevia = renderToStaticMarkup(await AppLayout({ children: <div>Previa</div> }));
@@ -286,9 +283,9 @@ describe('QA B1: Sanitização de parâmetros e proteção contra entradas malfo
       await PaginaTransacoes({
         searchParams: Promise.resolve({
           mes: ['2026-09', '2026-08'],
-          conta: ['Santander', 'Caju'],
-          categoria: ['Mercado'],
-          q: ['zaffari'],
+          conta: ['santander', 'caju'],
+          categoria: ['cat-mercado'],
+          busca: ['zaffari'],
         }),
       }),
     );
@@ -308,7 +305,7 @@ describe('QA B1: Sanitização de parâmetros e proteção contra entradas malfo
       await PaginaTransacoes({
         searchParams: Promise.resolve({
           mes: 'javascript:alert(1)',
-          q: 'inexistente',
+          busca: 'inexistente',
         }),
       }),
     );
@@ -329,7 +326,7 @@ describe('QA B1: Sanitização de parâmetros e proteção contra entradas malfo
 
     const htmlComResultados = renderToStaticMarkup(
       await PaginaTransacoes({
-        searchParams: Promise.resolve({ mes: '2026-09', conta: 'Nubank conta' }),
+        searchParams: Promise.resolve({ mes: '2026-09', conta: 'nubank-conta' }),
       }),
     );
     const inputMes = extrairTags(htmlComResultados, 'input').find(
@@ -345,8 +342,8 @@ describe('QA B1: Sanitização de parâmetros e proteção contra entradas malfo
       await PaginaTransacoes({
         searchParams: Promise.resolve({
           mes: '2026-09',
-          conta: 'Caju',
-          categoria: 'Transporte',
+          conta: 'caju',
+          categoria: 'cat-transporte',
         }),
       }),
     );
@@ -355,34 +352,22 @@ describe('QA B1: Sanitização de parâmetros e proteção contra entradas malfo
     expect(htmlSemResultados).toContain('Nenhum lançamento com esses filtros.');
   });
 
-  it('PaginaRevisarPrint combina importId + estado e descarta arrays/vazios; chamada sem props usa undefined', async () => {
+  it('PaginaRevisarPrint repassa o importId e descarta arrays/vazios; chamada sem props usa undefined', async () => {
     const { fonte, espioes } = criarFonteFalsa('real');
     mockObterFonte.mockResolvedValue(fonte);
 
     await PaginaRevisarPrint({
-      searchParams: Promise.resolve({ importId: 'imp-2026-10', estado: 'erro' }),
+      searchParams: Promise.resolve({ importId: 'imp-2026-10' }),
     });
-    expect(espioes.revisarPrint).toHaveBeenLastCalledWith({
-      importId: 'imp-2026-10',
-      demo: 'erro',
-    });
+    expect(espioes.revisarPrint).toHaveBeenLastCalledWith({ importId: 'imp-2026-10' });
 
     await PaginaRevisarPrint({
-      searchParams: Promise.resolve({
-        importId: ['imp-1', 'imp-2'],
-        estado: ['confere', 'erro'],
-      }),
+      searchParams: Promise.resolve({ importId: ['imp-1', 'imp-2'] }),
     });
-    expect(espioes.revisarPrint).toHaveBeenLastCalledWith({
-      importId: undefined,
-      demo: undefined,
-    });
+    expect(espioes.revisarPrint).toHaveBeenLastCalledWith({ importId: undefined });
 
     await PaginaRevisarPrint();
-    expect(espioes.revisarPrint).toHaveBeenLastCalledWith({
-      importId: undefined,
-      demo: undefined,
-    });
+    expect(espioes.revisarPrint).toHaveBeenLastCalledWith({ importId: undefined });
   });
 
   it('PaginaContas e PaginaImportar consultam obterFonte() em modo real sem depender de previa', async () => {
@@ -398,13 +383,13 @@ describe('QA B1: Sanitização de parâmetros e proteção contra entradas malfo
 });
 
 describe('QA B1: Bordas de navegação de mês em ResumoMes e TelaTransacoes', () => {
-  it('ResumoMes não renderiza link quando podeVoltarMes/podeAvancarMes é false mesmo com href preenchido', () => {
+  it('ResumoMes sem hrefMesAnterior/hrefMesSeguinte renderiza só botões desabilitados', () => {
     const html = renderToStaticMarkup(
       <ResumoMes
         vm={{
-          ...criarResumoMes({ podeVoltarMes: false, podeAvancarMes: false }),
-          hrefMesAnterior: '/?mes=2026-09',
-          hrefMesSeguinte: '/?mes=2026-11',
+          ...criarResumoMes(),
+          hrefMesAnterior: undefined,
+          hrefMesSeguinte: undefined,
         }}
       />,
     );
@@ -424,7 +409,7 @@ describe('QA B1: Bordas de navegação de mês em ResumoMes e TelaTransacoes', (
     const htmlVazio = renderToStaticMarkup(
       <ResumoMes
         vm={{
-          ...criarResumoMes({ podeVoltarMes: true, podeAvancarMes: true }),
+          ...criarResumoMes(),
           hrefMesAnterior: '',
           hrefMesSeguinte: '',
         }}
@@ -435,7 +420,7 @@ describe('QA B1: Bordas de navegação de mês em ResumoMes e TelaTransacoes', (
     const htmlAtivo = renderToStaticMarkup(
       <ResumoMes
         vm={{
-          ...criarResumoMes({ podeVoltarMes: true, podeAvancarMes: true }),
+          ...criarResumoMes(),
           hrefMesAnterior: '/?mes=2026-09',
           hrefMesSeguinte: '/?mes=2026-11',
         }}
@@ -454,14 +439,13 @@ describe('QA B1: Bordas de navegação de mês em ResumoMes e TelaTransacoes', (
     }
   });
 
-  it('TelaTransacoes omite <nav> quando não há links nem rótulo, e usa fallback "Ver mês anterior" quando rótulo é vazio', async () => {
+  it('TelaTransacoes omite <nav> quando não há links, e o link do mês anterior diz "Ver mês anterior"', async () => {
     const base = await fontePrevia.transacoes({});
 
     const htmlSemNav = renderToStaticMarkup(
       <TelaTransacoes
         vm={{
           ...base,
-          rotuloMesAnterior: '',
           hrefMesAnterior: undefined,
           hrefMesSeguinte: undefined,
         }}
@@ -473,7 +457,6 @@ describe('QA B1: Bordas de navegação de mês em ResumoMes e TelaTransacoes', (
       <TelaTransacoes
         vm={{
           ...base,
-          rotuloMesAnterior: '',
           hrefMesAnterior: '/transacoes?mes=2026-08',
           hrefMesSeguinte: undefined,
         }}
@@ -488,7 +471,6 @@ describe('QA B1: Bordas de navegação de mês em ResumoMes e TelaTransacoes', (
       <TelaTransacoes
         vm={{
           ...base,
-          rotuloMesAnterior: '',
           hrefMesAnterior: undefined,
           hrefMesSeguinte: '/transacoes?mes=2026-10',
         }}
@@ -508,8 +490,6 @@ describe('QA B1: Bordas de navegação de mês em ResumoMes e TelaTransacoes', (
     const painelSet = await fontePrevia.painel('2026-09');
     expect(painelSet.mesTitulo).toBe('Setembro de 2026');
     expect(painelSet.diasGasto).toHaveLength(30);
-    expect(painelSet.podeVoltarMes).toBe(false);
-    expect(painelSet.podeAvancarMes).toBe(true);
     expect(painelSet.hrefMesAnterior).toBeUndefined();
     expect(painelSet.hrefMesSeguinte).toBe('/?mes=2026-10');
     expect(painelSet.pendencias).toHaveLength(0);
@@ -520,8 +500,8 @@ describe('QA B1: Bordas de navegação de mês em ResumoMes e TelaTransacoes', (
 
     const txComboSet = await fontePrevia.transacoes({
       mes: '2026-09',
-      conta: 'Santander',
-      categoria: 'Assinaturas',
+      conta: 'santander',
+      categoria: 'cat-assinaturas',
     });
     expect(txComboSet.linhas).toHaveLength(1);
     expect(txComboSet.gastosFiltroTexto).toBe('Prévia (total no servidor)');

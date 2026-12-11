@@ -26,18 +26,26 @@ const CATEGORIAS: CategoriaSimples[] = [
 ];
 const NOME_CAT = new Map(CATEGORIAS.map((c) => [c.id, c.nome]));
 
+const CONTAS = [
+  { id: 'conta-a', nome: 'Conta A' },
+  { id: 'conta-b', nome: 'Conta B' },
+];
+const ID_CONTA = new Map(CONTAS.map((c) => [c.nome, c.id]));
+
 interface Linha extends TransacaoArmazenada {
   excluida?: boolean;
 }
 
 function tx(n: number, parcial: Partial<Linha> = {}): Linha {
+  const contaNome = parcial.contaNome ?? 'Conta A';
   return {
     id: uuid(n),
     data: '2026-03-10',
     descricao: `Compra sintética ${n}`,
     valor: cents(-1000),
     tipo: 'expense',
-    contaNome: 'Conta A',
+    contaId: ID_CONTA.get(contaNome) ?? 'conta-x',
+    contaNome,
     categoriaId: CAT_OUTROS,
     categoriaNome: 'Outros',
     transferenciaCasada: false,
@@ -56,7 +64,7 @@ function repoFalso(linhas: Linha[], regrasIniciais: RegraEstabelecimento[] = [])
   };
   const vivas = () => linhas.filter((l) => l.excluida !== true);
   const repo: RepositorioTransacoes = {
-    listarContas: () => Promise.resolve(['Conta A', 'Conta B']),
+    listarContas: () => Promise.resolve(CONTAS),
     listarCategorias: () => Promise.resolve(CATEGORIAS),
     listarPeriodo: (de, ate) => {
       escritas.periodo.push([de, ate]);
@@ -181,20 +189,19 @@ describe('QA A26: mês, virada e fuso', () => {
   it('virada de ano nos links: janeiro aponta para dezembro do ano anterior', async () => {
     const { repo } = repoFalso([]);
     const vm = await listarTransacoes(deps(repo, '2026-01-31'), { mes: '2026-01' });
-    expect(vm.hrefMesAnterior).toBe('/transacoes?mes=2025-12');
-    expect(vm.rotuloMesAnterior).toBe('Carregar lançamentos de dezembro');
-    expect(vm.hrefMesSeguinte).toBeUndefined();
+    expect(vm.mesAnterior).toBe('2025-12');
+    expect(vm.mesSeguinte).toBeUndefined();
   });
 
-  it('hrefMesSeguinte não aponta para mês futuro (hoje 09/12/2026)', async () => {
+  it('mesSeguinte não aponta para mês futuro (hoje 09/12/2026)', async () => {
     const { repo } = repoFalso([]);
     const dez = await listarTransacoes(deps(repo, '2026-12-09'), { mes: '2026-12' });
-    expect(dez.hrefMesSeguinte).toBeUndefined();
+    expect(dez.mesSeguinte).toBeUndefined();
     const nov = await listarTransacoes(deps(repo, '2026-12-09'), { mes: '2026-11' });
-    expect(nov.hrefMesSeguinte).toBe('/transacoes?mes=2026-12');
+    expect(nov.mesSeguinte).toBe('2026-12');
     const futuro = await listarTransacoes(deps(repo, '2026-12-09'), { mes: '2027-06' });
-    expect(futuro.hrefMesSeguinte).toBeUndefined();
-    expect(futuro.hrefMesAnterior).toBe('/transacoes?mes=2027-05');
+    expect(futuro.mesSeguinte).toBeUndefined();
+    expect(futuro.mesAnterior).toBe('2027-05');
   });
 
   it('a 1 de março em São Paulo ainda é fevereiro (UTC já é março); a 0h de março em SP é março', () => {
@@ -270,7 +277,7 @@ describe('QA A26: busca', () => {
 });
 
 describe('QA A26: filtros de conta e categoria', () => {
-  it('conta e categoria desconhecidas viram "Todas" e não filtram', async () => {
+  it('conta e categoria desconhecidas viram "sem filtro" e não filtram', async () => {
     const linhas = [
       tx(1),
       tx(2, { contaNome: 'Conta B', categoriaId: CAT_LAZER, categoriaNome: 'Lazer' }),
@@ -281,15 +288,15 @@ describe('QA A26: filtros de conta e categoria', () => {
       conta: 'Conta Inexistente',
       categoria: 'Viagens',
     });
-    expect(vm.filtroConta).toBe('Todas');
-    expect(vm.filtroCategoria).toBe('Todas');
+    expect(vm.filtroConta).toBeUndefined();
+    expect(vm.filtroCategoria).toBeUndefined();
     expect(vm.linhas).toHaveLength(2);
   });
 
-  it('nome de conta com caixa diferente não casa (é comparação exata)', async () => {
+  it('id de conta com caixa diferente não casa (é comparação exata)', async () => {
     const { repo } = repoFalso([tx(1)]);
-    const vm = await listarTransacoes(deps(repo), { mes: '2026-03', conta: 'conta a' });
-    expect(vm.filtroConta).toBe('Todas');
+    const vm = await listarTransacoes(deps(repo), { mes: '2026-03', conta: 'CONTA-A' });
+    expect(vm.filtroConta).toBeUndefined();
   });
 
   it('filtro de conta e de categoria combinados com a busca', async () => {
@@ -316,8 +323,8 @@ describe('QA A26: filtros de conta e categoria', () => {
     const { repo } = repoFalso(linhas);
     const vm = await listarTransacoes(deps(repo), {
       mes: '2026-03',
-      conta: 'Conta A',
-      categoria: 'Mercado',
+      conta: 'conta-a',
+      categoria: CAT_MERCADO,
       busca: 'padaria',
     });
     expect(vm.linhas.map((l) => l.descricao)).toEqual(['Padaria A']);
@@ -374,7 +381,7 @@ describe('QA A26: total do filtro (gasto de verdade)', () => {
       tx(2, { valor: cents(-5000), contaNome: 'Conta B' }),
     ];
     const { repo } = repoFalso(linhas);
-    const vm = await listarTransacoes(deps(repo), { mes: '2026-03', conta: 'Conta B' });
+    const vm = await listarTransacoes(deps(repo), { mes: '2026-03', conta: 'conta-b' });
     expect(vm.gastosFiltroTexto).toBe('R$ 50,00');
   });
 
