@@ -79,6 +79,7 @@ describe('B9: ações e destaques da tela Revisar', () => {
 
     const semNovas: RevisarPrintVM = {
       ...base,
+      totalNovas: 0,
       linhas: base.linhas.filter((l) => l.duplicada),
     };
     const vazio = renderToStaticMarkup(<TelaRevisarPrint vm={semNovas} acoes={acoes} />);
