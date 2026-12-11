@@ -31,6 +31,8 @@ export function AcoesTransacao({ linha, categorias, acoes }: AcoesTransacaoProps
   const [confirmandoExclusao, setConfirmandoExclusao] = useState(false);
   const botaoConfirmar = useRef<HTMLButtonElement>(null);
   const botaoExcluir = useRef<HTMLButtonElement>(null);
+  const detalhes = useRef<HTMLDetailsElement>(null);
+  const resumo = useRef<HTMLElement>(null);
   const moverFoco = useRef<'confirmar' | 'excluir' | null>(null);
 
   // Foco (WCAG 2.4.3): o botão clicado some ao trocar de passo, então o foco vai para o novo.
@@ -54,15 +56,30 @@ export function AcoesTransacao({ linha, categorias, acoes }: AcoesTransacaoProps
   }
 
   return (
-    <details className="mt-2">
+    <details ref={detalhes} className="mt-2">
       <summary
+        ref={resumo}
         className={`inline-flex min-h-[44px] cursor-pointer items-center text-[14px] font-semibold text-primaria underline ${FOCO}`}
       >
         <span className="sr-only">Ações de {linha.descricao}: </span>
         Alterar ou excluir
       </summary>
 
-      <div className="relative z-10 mt-2 box-border grid gap-5 rounded-[12px] border border-borda bg-superficie p-4 max-sm:-ml-[84px] max-sm:w-[calc(100vw-2rem)] sm:w-full sm:max-w-[26rem]">
+      <div className="fixed inset-x-4 bottom-4 z-20 box-border grid max-h-[80vh] gap-5 overflow-y-auto rounded-[12px] border border-borda bg-superficie p-4 shadow-[0_8px_30px_rgba(0,0,0,0.25)] sm:static sm:z-auto sm:mt-2 sm:max-h-none sm:w-full sm:max-w-[26rem] sm:overflow-visible sm:shadow-none">
+        <div className="flex items-start justify-between gap-3">
+          <h3 className="m-0 text-[16px] font-semibold text-texto">{linha.descricao}</h3>
+          <button
+            type="button"
+            className={BOTAO}
+            onClick={() => {
+              if (detalhes.current) detalhes.current.open = false;
+              resumo.current?.focus();
+            }}
+          >
+            Fechar
+          </button>
+        </div>
+
         <form
           className="grid gap-3"
           noValidate
