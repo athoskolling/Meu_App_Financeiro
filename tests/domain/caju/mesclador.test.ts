@@ -346,6 +346,22 @@ describe('R4: âncora de 2 linhas com hora exige linhas únicas no que existe', 
   });
 });
 
+describe('R4-1: marcador de problema como coringa com encaixe exato existente', () => {
+  it('banco [C,B,A,C,B,A], lote [C,B,A,P,B,A]: revisão, não 3 duplicadas', () => {
+    const r = reconcileWithExisting(
+      [C, B, A, C, B, A],
+      [C, B, A, { problema: 'valor-invalido' }, B, A],
+    );
+    expect(r.ambiguous).toBe(true);
+    expect(r.motivo).toBe('linha-com-problema');
+    expect(r.matched).toEqual([]);
+  });
+  it('marcador depois da âncora, sem outro encaixe possível, não marca', () => {
+    const r = reconcileWithExisting([A, B, C], [A, B, C, { problema: 'valor-invalido' }, D]);
+    expect(r.ambiguous).toBe(false);
+  });
+});
+
 describe('propriedade: fatiar em prints sobrepostos e juntar devolve a lista original', () => {
   function gerador(seed: number): () => number {
     let s = seed;

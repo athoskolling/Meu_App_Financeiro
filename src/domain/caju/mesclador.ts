@@ -124,6 +124,51 @@ function ehForte(length: number, existing: readonly Linha[], start: number, inc:
   return true;
 }
 
+/**
+ * Primeiro encaixe que só vale tratando linha com problema (de qualquer lado) como coringa: sobreposição
+ * de 2 linhas ou mais, ao menos 1 par real igual e ao menos 1 marcador. O marcador nunca conta como
+ * linha igual, nem para a força da âncora.
+ */
+function encaixeComCoringa(existing: readonly Linha[], incoming: readonly Linha[]): Ancora | null {
+  // Sem nenhum marcador não há coringa: evita a varredura inteira no caso comum.
+  if (existing.every(valida) && incoming.every(valida)) return null;
+  for (let sv = 0; sv < existing.length; sv += 1) {
+    const length = Math.min(existing.length - sv, incoming.length);
+    if (length < 2) break;
+    let reais = 0;
+    let marcadores = 0;
+    let ok = true;
+    for (let k = 0; k < length; k += 1) {
+      const e = existing[sv + k] as Linha;
+      const i = incoming[k] as Linha;
+      if (!valida(e) || !valida(i)) {
+        marcadores += 1;
+        continue;
+      }
+      if (!mesmaLinha(e, i)) {
+        ok = false;
+        break;
+      }
+      reais += 1;
+    }
+    if (ok && reais >= 1 && marcadores >= 1) {
+      return { length, existingStart: sv, incomingEnd: length, forte: false };
+    }
+  }
+  return null;
+}
+
+function resultadoCoringa(anchor: Ancora, incoming: readonly Linha[]): ResultadoConciliacao {
+  return {
+    newRows: incoming.slice(anchor.length),
+    anchor,
+    gapWarning: false,
+    ambiguous: true,
+    motivo: 'linha-com-problema',
+    matched: [],
+  };
+}
+
 /** Compara o lote novo com o fim do que já existe (ADR-0038, seções 3 a 6). Não altera as entradas. */
 export function reconcileWithExisting(
   existingTail: readonly Linha[],
@@ -192,35 +237,15 @@ export function reconcileWithExisting(
 
   if (encaixes.length === 0) {
     const todas = [...incoming];
-    // Bug 3: linha com problema vale como coringa só para decidir se há encaixe; nunca conta como igual.
-    for (let sv = 0; sv < existingTail.length; sv += 1) {
-      const length = Math.min(existingTail.length - sv, incoming.length);
-      if (length < 2) break;
-      let reais = 0;
-      let ok = true;
-      for (let k = 0; k < length; k += 1) {
-        const e = existingTail[sv + k] as Linha;
-        const i = incoming[k] as Linha;
-        if (!valida(e) || !valida(i)) continue;
-        if (!mesmaLinha(e, i)) {
-          ok = false;
-          break;
-        }
-        reais += 1;
-      }
-      if (ok && reais >= 1) {
-        return {
-          newRows: incoming.slice(length),
-          anchor: { length, existingStart: sv, incomingEnd: length, forte: false },
-          gapWarning: false,
-          ambiguous: true,
-          motivo: 'linha-com-problema',
-          matched: [],
-        };
-      }
-    }
+    const coringa = encaixeComCoringa(existingTail, incoming);
+    if (coringa !== null) return resultadoCoringa(coringa, incoming);
     return { ...vazio, newRows: todas, gapWarning: true };
   }
+
+  // R4-1: se algum encaixe só existe tratando o marcador de problema como coringa, a linha com
+  // problema pode ser uma linha que casaria: vai para a revisão (motivo `linha-com-problema`).
+  const coringa = encaixeComCoringa(existingTail, incoming);
+  if (coringa !== null) return resultadoCoringa(coringa, incoming);
 
   // Maior sobreposição; em empate, o encaixe mais perto do fim do que existe.
   let melhor = encaixes[0] as Ancora;
