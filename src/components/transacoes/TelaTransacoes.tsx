@@ -2,9 +2,18 @@ import Link from 'next/link';
 import type { TransacoesVM } from '../../contrato';
 import { BannerDivergencia } from './BannerDivergencia';
 import { BarraFiltros } from './BarraFiltros';
+import type { AcoesTransacoes } from './acoes-transacao';
 import { TabelaTransacoes } from './TabelaTransacoes';
 
-export function TelaTransacoes({ vm, mes }: { vm: TransacoesVM; mes?: string }) {
+export function TelaTransacoes({
+  vm,
+  mes,
+  acoes,
+}: {
+  vm: TransacoesVM;
+  mes?: string;
+  acoes?: AcoesTransacoes;
+}) {
   const temNavegacaoMes = Boolean(vm.hrefMesAnterior || vm.hrefMesSeguinte);
 
   return (
@@ -38,7 +47,14 @@ export function TelaTransacoes({ vm, mes }: { vm: TransacoesVM; mes?: string }) 
         </span>
       </div>
 
-      <TabelaTransacoes linhas={vm.linhas} mes={mes} />
+      <TabelaTransacoes
+        // Mês ou filtro novo: o aviso da ação anterior não vale mais.
+        key={[mes, vm.filtroConta, vm.filtroCategoria, vm.filtroBusca].join('|')}
+        linhas={vm.linhas}
+        mes={mes}
+        categoriasEditaveis={vm.categoriasEditaveis}
+        acoes={acoes}
+      />
 
       {temNavegacaoMes ? (
         <nav

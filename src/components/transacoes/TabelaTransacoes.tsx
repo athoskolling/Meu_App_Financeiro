@@ -1,20 +1,42 @@
-import { hrefTransacoes, type LinhaTransacaoVM } from '../../contrato';
+import type { ReactNode } from 'react';
+import { hrefTransacoes, type LinhaTransacaoVM, type OpcaoVM } from '../../contrato';
+import type { AcoesTransacoes } from './acoes-transacao';
+import { AcoesTransacao } from './AcoesTransacao';
+import { ProvedorAviso } from './AvisoAcoes';
 import { EstadoVazio } from '../ui/EstadoVazio';
 import { BadgeMovimentacao, CLASSE_VALOR_MOVIMENTACAO } from '../ui/Movimentacao';
 
-export function TabelaTransacoes({ linhas, mes }: { linhas: LinhaTransacaoVM[]; mes?: string }) {
+interface TabelaTransacoesProps {
+  linhas: LinhaTransacaoVM[];
+  mes?: string;
+  /** Categorias para recategorizar e as ações; sem elas a tabela é só de leitura. */
+  categoriasEditaveis?: readonly OpcaoVM[];
+  acoes?: AcoesTransacoes;
+}
+
+export function TabelaTransacoes({
+  linhas,
+  mes,
+  categoriasEditaveis = [],
+  acoes,
+}: TabelaTransacoesProps) {
+  // A região de aviso envolve também o estado vazio: excluir a última linha do filtro não
+  // pode fazer a mensagem sumir.
+  const envolver = (conteudo: ReactNode) =>
+    acoes ? <ProvedorAviso>{conteudo}</ProvedorAviso> : conteudo;
+
   if (linhas.length === 0) {
-    return (
+    return envolver(
       <EstadoVazio
         className="mt-7"
         titulo="Nenhum lançamento com esses filtros."
         descricao="Apague a busca ou escolha outra conta ou categoria."
         acao={{ href: hrefTransacoes({ mes }), rotulo: 'Limpar filtros' }}
-      />
+      />,
     );
   }
 
-  return (
+  const tabela = (
     <div className="overflow-x-auto">
       <table className="w-full min-w-[760px] border-collapse">
         <thead>
@@ -45,6 +67,9 @@ export function TabelaTransacoes({ linhas, mes }: { linhas: LinhaTransacaoVM[]; 
               <td className="px-3 py-3.5 align-top">
                 <span className="block font-medium text-texto">{linha.descricao}</span>
                 {linha.badge ? <BadgeMovimentacao texto={linha.badge} /> : null}
+                {acoes ? (
+                  <AcoesTransacao linha={linha} categorias={categoriasEditaveis} acoes={acoes} />
+                ) : null}
               </td>
               <td className="px-3 py-3.5 align-top text-texto">{linha.categoria}</td>
               <td className="px-3 py-3.5 align-top text-texto">{linha.conta}</td>
@@ -59,4 +84,6 @@ export function TabelaTransacoes({ linhas, mes }: { linhas: LinhaTransacaoVM[]; 
       </table>
     </div>
   );
+
+  return envolver(tabela);
 }
