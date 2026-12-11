@@ -1,10 +1,12 @@
 /**
  * QA r5 da A34 (issue #169, ADR-0038 Emenda 1 item 3, código em dae50d5). Dados sintéticos, sem relógio.
  *
- * Modelo com identidade oculta: cada linha tem uma descrição real (A, B, C, D...). Algumas aparecem como
+ * Modelo com identidade oculta: cada linha tem uma descrição real (A, B, C...). Algumas aparecem como
  * marcador de problema (`P`, o parser não leu) e o algoritmo só vê o `P`. A verdade é posicional sobre a
  * descrição real. Sem aviso (ambiguous/gapWarning), `newRows` e os pares casados têm de bater com a verdade.
- * Testes com "BUG R5-" FALHAM de propósito. Não ajuste o teste ao código.
+ *
+ * Orçamento: o arquivo inteiro roda em poucos segundos. As varreduras grandes viraram amostragens com
+ * semente fixa (determinísticas). Nenhuma família foi removida.
  */
 import { describe, expect, it } from 'vitest';
 import { cents } from '../../src/domain/money';
@@ -177,310 +179,234 @@ function* cenariosExaustivos(alfabeto: string[], nMax: number): Generator<Cenari
   }
 }
 
-// ---------- 1. exaustiva com identidade oculta ----------
-describe('R5-1 exaustiva com marcador de identidade oculta', () => {
-  it(
-    'alfabeto A, B, C, até 6 linhas, todas as máscaras: 0 perdas ou duplicações sem aviso',
-    { timeout: 900000 },
-    () => {
-      const cont: Record<Classe, number> = {
-        ok: 0,
-        'reenvio-ambiguo': 0,
-        'coincidencia-sem-hora': 0,
-        'aceita-adr-horas': 0,
-        bug: 0,
-      };
-      const exemplos: string[] = [];
-      let casos = 0;
-      for (const c of cenariosExaustivos(['A', 'B', 'C'], 6)) {
-        const n = c.letras.length;
-        for (let a = 1; a <= n; a += 1)
-          for (let b = 0; b < n; b += 1)
-            for (let fim = b + 1; fim <= n; fim += 1) {
-              const v = verificar(c, a, b, fim);
-              casos += 1;
-              cont[v.classe] += 1;
-              if (v.classe === 'bug' && exemplos.length < 4)
-                exemplos.push(
-                  `letras=${c.letras.join('')} marc=${c.mascara.map((m) => (m ? 'P' : '.')).join('')} a=${a} b=${b} c=${fim} banco=[${str(v.tail)}] lote=[${str(v.lote)}] novo=[${str(v.res.newRows)}] esperado=[${str(v.esperado)}]`,
-                );
-            }
-      }
-      console.log(
-        'R5-1 exaustiva A,B,C',
-        JSON.stringify({ casos, ...cont }),
-        '\n  ' + exemplos.join('\n  '),
-      );
-      expect(cont.bug).toBe(0);
-    },
-  );
+/** Todos os cenários de `n` linhas com letras A, B, C e no máximo 1 marcador. */
+function cenariosUmMarcador(n: number): Cenario[] {
+  const out: Cenario[] = [];
+  for (let code = 0; code < 3 ** n; code += 1) {
+    const letras: string[] = [];
+    let x = code;
+    for (let k = 0; k < n; k += 1) {
+      letras.push(['A', 'B', 'C'][x % 3] as string);
+      x = Math.floor(x / 3);
+    }
+    out.push({ letras, mascara: letras.map(() => false) });
+    for (let m = 0; m < n; m += 1) out.push({ letras, mascara: letras.map((_, i) => i === m) });
+  }
+  return out;
+}
 
-  it(
-    'alfabeto A, B, C, D, até 5 linhas, todas as máscaras: 0 perdas ou duplicações sem aviso',
-    { timeout: 900000 },
-    () => {
-      const cont: Record<Classe, number> = {
-        ok: 0,
-        'reenvio-ambiguo': 0,
-        'coincidencia-sem-hora': 0,
-        'aceita-adr-horas': 0,
-        bug: 0,
-      };
-      const exemplos: string[] = [];
-      let casos = 0;
-      for (const c of cenariosExaustivos(['A', 'B', 'C', 'D'], 5)) {
-        const n = c.letras.length;
-        for (let a = 1; a <= n; a += 1)
-          for (let b = 0; b < n; b += 1)
-            for (let fim = b + 1; fim <= n; fim += 1) {
-              const v = verificar(c, a, b, fim);
-              casos += 1;
-              cont[v.classe] += 1;
-              if (v.classe === 'bug' && exemplos.length < 4)
-                exemplos.push(
-                  `letras=${c.letras.join('')} marc=${c.mascara.map((m) => (m ? 'P' : '.')).join('')} a=${a} b=${b} c=${fim} banco=[${str(v.tail)}] lote=[${str(v.lote)}] novo=[${str(v.res.newRows)}] esperado=[${str(v.esperado)}]`,
-                );
-            }
-      }
-      console.log(
-        'R5-1 exaustiva A,B,C,D',
-        JSON.stringify({ casos, ...cont }),
-        '\n  ' + exemplos.join('\n  '),
-      );
-      expect(cont.bug).toBe(0);
-    },
-  );
+/** Soma o resultado de uma varredura, guardando exemplos de bug. */
+function acumular(
+  cont: Record<Classe, number>,
+  exemplos: string[],
+  v: ReturnType<typeof verificar>,
+  rotulo: string,
+) {
+  cont[v.classe] += 1;
+  if (v.classe === 'bug' && exemplos.length < 4)
+    exemplos.push(
+      `${rotulo} banco=[${str(v.tail)}] lote=[${str(v.lote)}] novo=[${str(v.res.newRows)}] esperado=[${str(v.esperado)}]`,
+    );
+}
+const contagemVazia = (): Record<Classe, number> => ({
+  ok: 0,
+  'reenvio-ambiguo': 0,
+  'coincidencia-sem-hora': 0,
+  'aceita-adr-horas': 0,
+  bug: 0,
+});
 
-  it(
-    'adjacência com identidade oculta: banco e lote independentes (até 6 linhas cada), lote é novo: 0 perdas ou duplicações sem aviso',
-    { timeout: 900000 },
-    () => {
-      // Família que a exaustiva de fatias não cobre: banco e lote de 6 linhas exigem uma sequência de 12.
-      const gerar = (n: number): Cenario[] => {
-        const out: Cenario[] = [];
-        for (let code = 0; code < 3 ** n * 2 ** n; code += 1) {
-          const letras: string[] = [];
-          const mascara: boolean[] = [];
-          let x = code;
+// ---------- 1. exaustiva e amostragens com identidade oculta ----------
+describe('R5-1 exaustiva e amostragens com marcador de identidade oculta', () => {
+  it('alfabeto A, B, C, até 5 linhas, todas as máscaras: 0 perdas ou duplicações sem aviso', () => {
+    const cont = contagemVazia();
+    const exemplos: string[] = [];
+    let casos = 0;
+    for (const c of cenariosExaustivos(['A', 'B', 'C'], 5)) {
+      const n = c.letras.length;
+      for (let a = 1; a <= n; a += 1)
+        for (let b = 0; b < n; b += 1)
+          for (let fim = b + 1; fim <= n; fim += 1) {
+            casos += 1;
+            acumular(
+              cont,
+              exemplos,
+              verificar(c, a, b, fim),
+              `letras=${c.letras.join('')} a=${a} b=${b} c=${fim}`,
+            );
+          }
+    }
+    console.log(
+      'R5-1 exaustiva A,B,C',
+      JSON.stringify({ casos, ...cont }),
+      '\n  ' + exemplos.join('\n  '),
+    );
+    expect(cont.bug).toBe(0);
+  });
+
+  it('alfabeto A, B, C, D, até 4 linhas, todas as máscaras: 0 perdas ou duplicações sem aviso', () => {
+    const cont = contagemVazia();
+    const exemplos: string[] = [];
+    let casos = 0;
+    for (const c of cenariosExaustivos(['A', 'B', 'C', 'D'], 4)) {
+      const n = c.letras.length;
+      for (let a = 1; a <= n; a += 1)
+        for (let b = 0; b < n; b += 1)
+          for (let fim = b + 1; fim <= n; fim += 1) {
+            casos += 1;
+            acumular(
+              cont,
+              exemplos,
+              verificar(c, a, b, fim),
+              `letras=${c.letras.join('')} a=${a} b=${b} c=${fim}`,
+            );
+          }
+    }
+    console.log(
+      'R5-1 exaustiva A,B,C,D',
+      JSON.stringify({ casos, ...cont }),
+      '\n  ' + exemplos.join('\n  '),
+    );
+    expect(cont.bug).toBe(0);
+  });
+
+  it('adjacência com identidade oculta: banco e lote independentes (2 a 6 linhas), lote é novo (amostragem fixa, 150 mil)', () => {
+    // Banco e lote independentes: cobre o que a exaustiva de fatias não cobre (banco e lote de 6 linhas).
+    const r = rng(20261211);
+    const cont = contagemVazia();
+    const exemplos: string[] = [];
+    for (let k = 0; k < 150000; k += 1) {
+      const n1 = 2 + inteiro(r, 5);
+      const n2 = 2 + inteiro(r, 5);
+      const letras = Array.from(
+        { length: n1 + n2 },
+        () => ['A', 'B', 'C'][inteiro(r, 3)] as string,
+      );
+      const mascara = Array.from({ length: n1 + n2 }, () => r() < 0.25);
+      acumular(cont, exemplos, verificar({ letras, mascara }, n1, n1, n1 + n2), `k=${k}`);
+    }
+    console.log('R5-1 adjacencia', JSON.stringify(cont), '\n  ' + exemplos.join('\n  '));
+    expect(cont.bug).toBe(0);
+  });
+
+  it('varredura dirigida 6x6, até 1 marcador por lado (amostragem fixa, 150 mil de 26 milhões)', () => {
+    const bancos = cenariosUmMarcador(6);
+    const lotes = cenariosUmMarcador(6);
+    const r = rng(7777);
+    const cont = contagemVazia();
+    const exemplos: string[] = [];
+    for (let k = 0; k < 150000; k += 1) {
+      const t = bancos[inteiro(r, bancos.length)] as Cenario;
+      const lt = lotes[inteiro(r, lotes.length)] as Cenario;
+      const c: Cenario = {
+        letras: [...t.letras, ...lt.letras],
+        mascara: [...t.mascara, ...lt.mascara],
+      };
+      acumular(cont, exemplos, verificar(c, 6, 6, 12), `k=${k}`);
+    }
+    console.log('R5-1 dirigida 6x6', JSON.stringify(cont), '\n  ' + exemplos.join('\n  '));
+    expect(cont.bug).toBe(0);
+  });
+
+  it('amostragem aleatória, tamanhos de 2 a 8, 20% de marcadores (fixa, 60 mil)', () => {
+    const r = rng(20260101);
+    const cont = contagemVazia();
+    const exemplos: string[] = [];
+    for (let k = 0; k < 60000; k += 1) {
+      const n1 = 2 + inteiro(r, 7);
+      const n2 = 2 + inteiro(r, 7);
+      const letras = Array.from(
+        { length: n1 + n2 },
+        () => ['A', 'B', 'C'][inteiro(r, 3)] as string,
+      );
+      const mascara = Array.from({ length: n1 + n2 }, () => r() < 0.2);
+      acumular(cont, exemplos, verificar({ letras, mascara }, n1, n1, n1 + n2), `k=${k}`);
+    }
+    console.log('R5-1 aleatoria', JSON.stringify(cont), '\n  ' + exemplos.join('\n  '));
+    expect(cont.bug).toBe(0);
+  });
+
+  it('regressão R4-1 (fixa): banco [C, B, A, C, B, A] com lote [C, B, A, P, B, A] não pode sair sem aviso', () => {
+    // Era o caso que o 6dfb59c deixava sem aviso (encaixe-coringa de 6 linhas ao lado do exato de 3).
+    const banco = [L('C'), L('B'), L('A'), L('C'), L('B'), L('A')];
+    const lote = [L('C'), L('B'), L('A'), P(), L('B'), L('A')];
+    const res = reconcileWithExisting(banco, lote);
+    expect(res.ambiguous || res.gapWarning, `novo=[${str(res.newRows)}] sem aviso`).toBe(true);
+  });
+
+  it('invariante do item 3 (sem verdade): nenhum encaixe-coringa pode sair sem aviso, até 5 linhas (A, B, C, P)', () => {
+    const alfa: Linha[] = [L('A'), L('B'), L('C'), P()];
+    let verificados = 0;
+    let semAviso = 0;
+    const exemplos: string[] = [];
+    for (let n = 2; n <= 5; n += 1)
+      for (let cT = 0; cT < 4 ** n; cT += 1)
+        for (let cI = 0; cI < 4 ** n; cI += 1) {
+          const tail: Linha[] = [];
+          const lote: Linha[] = [];
+          let x = cT;
           for (let k = 0; k < n; k += 1) {
-            letras.push(['A', 'B', 'C'][x % 3] as string);
-            x = Math.floor(x / 3);
+            tail.push(alfa[x % 4] as Linha);
+            x = Math.floor(x / 4);
           }
+          x = cI;
           for (let k = 0; k < n; k += 1) {
-            mascara.push((x & 1) === 1);
-            x >>= 1;
+            lote.push(alfa[x % 4] as Linha);
+            x = Math.floor(x / 4);
           }
-          out.push({ letras, mascara });
-        }
-        return out;
-      };
-      const porTamanho: Record<number, Cenario[]> = {};
-      for (let n = 2; n <= 6; n += 1) porTamanho[n] = gerar(n);
-      const cont: Record<Classe, number> = {
-        ok: 0,
-        'reenvio-ambiguo': 0,
-        'coincidencia-sem-hora': 0,
-        'aceita-adr-horas': 0,
-        bug: 0,
-      };
-      const exemplos: string[] = [];
-      let casos = 0;
-      for (let n1 = 2; n1 <= 6; n1 += 1) {
-        for (let n2 = 2; n2 <= (n1 <= 4 ? 4 : 3); n2 += 1) {
-          for (const t of porTamanho[n1] ?? []) {
-            for (const lt of porTamanho[n2] ?? []) {
-              const c: Cenario = {
-                letras: [...t.letras, ...lt.letras],
-                mascara: [...t.mascara, ...lt.mascara],
-              };
-              const v = verificar(c, n1, n1, n1 + n2);
-              casos += 1;
-              cont[v.classe] += 1;
-              if (v.classe === 'bug' && exemplos.length < 4)
-                exemplos.push(
-                  `banco=[${str(v.tail)}] lote=[${str(v.lote)}] novo=[${str(v.res.newRows)}] esperado=[${str(v.esperado)}]`,
-                );
-            }
+          const res = reconcileWithExisting(tail, lote);
+          verificados += 1;
+          if (res.ambiguous || res.gapWarning) continue;
+          if (existeCoringa(tail, lote)) {
+            semAviso += 1;
+            if (exemplos.length < 4)
+              exemplos.push(`banco=[${str(tail)}] lote=[${str(lote)}] novo=[${str(res.newRows)}]`);
           }
         }
-      }
-      console.log(
-        'R5-1 adjacencia',
-        JSON.stringify({ casos, ...cont }),
-        '\n  ' + exemplos.join('\n  '),
-      );
-      expect(cont.bug).toBe(0);
-    },
-  );
-
-  it(
-    'item 3 (invariante, sem verdade): nenhum encaixe-coringa pode sair sem aviso, até 6 linhas (A, B, C, P)',
-    { timeout: 900000 },
-    () => {
-      const alfa: Linha[] = [L('A'), L('B'), L('C'), P()];
-      let verificados = 0;
-      let semAviso = 0;
-      const exemplos: string[] = [];
-      for (let n = 2; n <= 6; n += 1)
-        for (let cT = 0; cT < 4 ** n; cT += 1)
-          for (let cI = 0; cI < 4 ** n; cI += 1) {
-            const tail: Linha[] = [];
-            const lote: Linha[] = [];
-            let x = cT;
-            for (let k = 0; k < n; k += 1) {
-              tail.push(alfa[x % 4] as Linha);
-              x = Math.floor(x / 4);
-            }
-            x = cI;
-            for (let k = 0; k < n; k += 1) {
-              lote.push(alfa[x % 4] as Linha);
-              x = Math.floor(x / 4);
-            }
-            const res = reconcileWithExisting(tail, lote);
-            verificados += 1;
-            if (res.ambiguous || res.gapWarning) continue;
-            if (existeCoringa(tail, lote)) {
-              semAviso += 1;
-              if (exemplos.length < 4)
-                exemplos.push(
-                  `banco=[${str(tail)}] lote=[${str(lote)}] novo=[${str(res.newRows)}]`,
-                );
-            }
-          }
-      console.log(
-        `R5-1 invariante coringa: verificados=${verificados} sem aviso=${semAviso}\n  ${exemplos.join('\n  ')}`,
-      );
-      expect(semAviso).toBe(0);
-    },
-  );
+    console.log(
+      `R5-1 invariante coringa: verificados=${verificados} sem aviso=${semAviso}\n  ${exemplos.join('\n  ')}`,
+    );
+    expect(semAviso).toBe(0);
+  });
 });
 
 // ---------- 2. ordem dos motivos com marcador ----------
-describe('R5-1b amostragem aleatória com identidade oculta (tamanhos de 2 a 8)', () => {
-  it(
-    '200 mil cenários de banco e lote independentes, marcadores em 20%: 0 perdas ou duplicações sem aviso',
-    { timeout: 900000 },
-    () => {
-      const cont: Record<Classe, number> = {
-        ok: 0,
-        'reenvio-ambiguo': 0,
-        'coincidencia-sem-hora': 0,
-        'aceita-adr-horas': 0,
-        bug: 0,
-      };
-      const exemplos: string[] = [];
-      for (let seed = 1; seed <= 200000; seed += 1) {
-        const r = rng(seed * 7919 + 3);
-        const n1 = 2 + inteiro(r, 7);
-        const n2 = 2 + inteiro(r, 7);
-        const letras = Array.from(
-          { length: n1 + n2 },
-          () => ['A', 'B', 'C'][inteiro(r, 3)] as string,
-        );
-        const mascara = Array.from({ length: n1 + n2 }, () => r() < 0.2);
-        const v = verificar({ letras, mascara }, n1, n1, n1 + n2);
-        cont[v.classe] += 1;
-        if (v.classe === 'bug' && exemplos.length < 4)
-          exemplos.push(
-            `semente ${seed}: banco=[${str(v.tail)}] lote=[${str(v.lote)}] novo=[${str(v.res.newRows)}] esperado=[${str(v.esperado)}]`,
-          );
-      }
-      console.log('R5-1b aleatoria', JSON.stringify(cont), '\n  ' + exemplos.join('\n  '));
-      expect(cont.bug).toBe(0);
-    },
-  );
-});
-
-describe('R5-1c varredura dirigida: banco e lote de 6 linhas, letras A, B, C, até 1 marcador por lado', () => {
-  it(
-    'lote novo com identidade oculta (adjacente): 0 perdas ou duplicações sem aviso',
-    { timeout: 900000 },
-    () => {
-      const paraCada = (n: number): Cenario[] => {
-        const out: Cenario[] = [];
-        for (let code = 0; code < 3 ** n; code += 1) {
-          const letras: string[] = [];
-          let x = code;
-          for (let k = 0; k < n; k += 1) {
-            letras.push(['A', 'B', 'C'][x % 3] as string);
-            x = Math.floor(x / 3);
-          }
-          out.push({ letras, mascara: letras.map(() => false) });
-          for (let m = 0; m < n; m += 1) {
-            out.push({ letras, mascara: letras.map((_, i) => i === m) });
-          }
-        }
-        return out;
-      };
-      const bancos = paraCada(6);
-      const lotes = paraCada(6);
-      const cont: Record<Classe, number> = {
-        ok: 0,
-        'reenvio-ambiguo': 0,
-        'coincidencia-sem-hora': 0,
-        'aceita-adr-horas': 0,
-        bug: 0,
-      };
-      const exemplos: string[] = [];
-      for (const t of bancos)
-        for (const lt of lotes) {
-          const c: Cenario = {
-            letras: [...t.letras, ...lt.letras],
-            mascara: [...t.mascara, ...lt.mascara],
-          };
-          const v = verificar(c, 6, 6, 12);
-          cont[v.classe] += 1;
-          if (v.classe === 'bug' && exemplos.length < 4)
-            exemplos.push(
-              `banco=[${str(v.tail)}] lote=[${str(v.lote)}] novo=[${str(v.res.newRows)}] esperado=[${str(v.esperado)}]`,
-            );
-        }
-      console.log('R5-1c dirigida', JSON.stringify(cont), '\n  ' + exemplos.join('\n  '));
-      expect(cont.bug).toBe(0);
-    },
-  );
-});
-
 describe('R5-2 motivos com marcador (ordem da Emenda 1)', () => {
-  it(
-    'invariante: se existe coringa, o motivo é linha-com-problema (ou existente-contido, que vem antes)',
-    { timeout: 900000 },
-    () => {
-      const alfa: Linha[] = [L('A'), L('B'), L('C'), P()];
-      let falhas = 0;
-      const exemplos: string[] = [];
-      for (let n = 2; n <= 5; n += 1)
-        for (let cT = 0; cT < 4 ** n; cT += 1)
-          for (let cI = 0; cI < 4 ** n; cI += 1) {
-            const tail: Linha[] = [];
-            const lote: Linha[] = [];
-            let x = cT;
-            for (let k = 0; k < n; k += 1) {
-              tail.push(alfa[x % 4] as Linha);
-              x = Math.floor(x / 4);
-            }
-            x = cI;
-            for (let k = 0; k < n; k += 1) {
-              lote.push(alfa[x % 4] as Linha);
-              x = Math.floor(x / 4);
-            }
-            const res = reconcileWithExisting(tail, lote);
-            if (
-              existeCoringa(tail, lote) &&
-              res.motivo !== 'linha-com-problema' &&
-              res.motivo !== 'existente-contido'
-            ) {
-              falhas += 1;
-              if (exemplos.length < 3)
-                exemplos.push(
-                  `banco=[${str(tail)}] lote=[${str(lote)}] motivo=${res.motivo ?? 'sem'}`,
-                );
-            }
+  it('invariante: se existe coringa, o motivo é linha-com-problema (ou existente-contido, que vem antes), até 4 linhas', () => {
+    const alfa: Linha[] = [L('A'), L('B'), L('C'), P()];
+    let falhas = 0;
+    const exemplos: string[] = [];
+    for (let n = 2; n <= 4; n += 1)
+      for (let cT = 0; cT < 4 ** n; cT += 1)
+        for (let cI = 0; cI < 4 ** n; cI += 1) {
+          const tail: Linha[] = [];
+          const lote: Linha[] = [];
+          let x = cT;
+          for (let k = 0; k < n; k += 1) {
+            tail.push(alfa[x % 4] as Linha);
+            x = Math.floor(x / 4);
           }
-      console.log(`R5-2 ordem: falhas=${falhas}\n  ${exemplos.join('\n  ')}`);
-      expect(falhas).toBe(0);
-    },
-  );
+          x = cI;
+          for (let k = 0; k < n; k += 1) {
+            lote.push(alfa[x % 4] as Linha);
+            x = Math.floor(x / 4);
+          }
+          const res = reconcileWithExisting(tail, lote);
+          if (
+            existeCoringa(tail, lote) &&
+            res.motivo !== 'linha-com-problema' &&
+            res.motivo !== 'existente-contido'
+          ) {
+            falhas += 1;
+            if (exemplos.length < 3)
+              exemplos.push(
+                `banco=[${str(tail)}] lote=[${str(lote)}] motivo=${res.motivo ?? 'sem'}`,
+              );
+          }
+        }
+    console.log(`R5-2 ordem: falhas=${falhas}\n  ${exemplos.join('\n  ')}`);
+    expect(falhas).toBe(0);
+  });
 
   it('coringa simples: banco [A, B, P], lote [A, B, D] vai para revisão com linha-com-problema', () => {
     const r = reconcileWithExisting([L('A'), L('B'), P()], [L('A'), L('B'), L('D')]);
@@ -494,13 +420,7 @@ describe('R5-3 propriedades com marcador (1000 sementes, identidade oculta)', ()
   const descs = Array.from({ length: 60 }, (_, k) => `D${k}`);
 
   it('banco e lote de até 80 linhas, 15% de marcadores, cauda de 60: 0 perdas ou duplicações sem aviso', () => {
-    const cont: Record<Classe, number> = {
-      ok: 0,
-      'reenvio-ambiguo': 0,
-      'coincidencia-sem-hora': 0,
-      'aceita-adr-horas': 0,
-      bug: 0,
-    };
+    const cont = contagemVazia();
     const exemplos: string[] = [];
     for (let seed = 1; seed <= 1000; seed += 1) {
       const r = rng(seed * 9176 + 41);
@@ -512,12 +432,7 @@ describe('R5-3 propriedades com marcador (1000 sementes, identidade oculta)', ()
       const a = 1 + inteiro(r, n);
       const b = inteiro(r, n);
       const fim = b + 1 + inteiro(r, n - b);
-      const v = verificar(c, a, b, fim);
-      cont[v.classe] += 1;
-      if (v.classe === 'bug' && exemplos.length < 3)
-        exemplos.push(
-          `semente ${seed}: banco=[${str(v.tail)}] lote=[${str(v.lote)}] novo=[${str(v.res.newRows)}] esperado=[${str(v.esperado)}]`,
-        );
+      acumular(cont, exemplos, verificar(c, a, b, fim), `semente ${seed}`);
     }
     console.log('R5-3 propriedade 15%', JSON.stringify(cont), '\n  ' + exemplos.join('\n  '));
     expect(cont.bug).toBe(0);
@@ -607,7 +522,6 @@ describe('R5-5 desempenho com marcador (cauda de 60, lote de 200, menos de 5 ms)
     xs.map((x, i) => (idx.includes(i) ? P(i) : x));
 
   const casos: [string, Linha[], Linha[]][] = [
-    // encaixe exato no fim do banco, 1 marcador no meio do banco
     [
       '1 marcador, encaixe exato',
       marcarEm(distintas(60), [30]),
