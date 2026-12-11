@@ -596,13 +596,13 @@ describe('A37 (QA) rodada 2: F2 e a regex irmã PAREN_BODY', () => {
     expect(performance.now() - t0).toBeLessThan(300);
   });
 
-  // BUG CONHECIDO (rodada 2 do QA): PAREN_BODY ainda usa (.*) depois de (R$ + espaços; com quebra
-  // de linha no meio cai em backtracking quadrático (80 mil: ~2,6 s no Node 22).
+  // BUG CONHECIDO (rodada 2 do QA): PAREN_BODY ainda usa (.*) depois de (R$ + espaços. Sem o ')'
+  // final, o backtracking é quadrático mesmo sem quebra de linha (40 mil: ~0,6 s; 80 mil: ~2,5 s no Node 22).
   // Esperado: rejeitar em tempo linear. Quando for corrigido, este it.fails deve virar it.
   it.fails(
-    'PAREN_BODY: "(R$ " + 80 mil espaços + quebra + ")" é rejeitado em menos de 300 ms',
+    'PAREN_BODY: "(R$ " + 80 mil espaços + "x" sem fecha é rejeitado em menos de 300 ms',
     () => {
-      const entrada = `(R$ ${' '.repeat(80000)}x\ny)`;
+      const entrada = `(R$ ${' '.repeat(80000)}x`;
       const t0 = performance.now();
       expect(codigoDeErro(() => parseBRL(entrada))).toBe('invalid_format');
       expect(performance.now() - t0).toBeLessThan(300);
