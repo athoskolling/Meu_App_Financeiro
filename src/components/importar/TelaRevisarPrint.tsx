@@ -1,18 +1,23 @@
 'use client';
 
-import { useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import Link from 'next/link';
 import {
   hrefImportar,
   hrefPainel,
   type AdicionarLinhaImportadaEntrada,
-  type ResultadoAcao,
   type RevisarPrintVM,
 } from '../../contrato';
 import { CardConferenciaSaldo } from './CardConferenciaSaldo';
 import { FormularioNovaLinha } from './FormularioNovaLinha';
 import { TabelaLinhasExtraidas } from './TabelaLinhasExtraidas';
-import { ERRO_ACAO, executarAcao, idsParaDescartar, validarValorEditado } from './revisao-acoes';
+import {
+  alvoDoFocoDescarte,
+  executarAcaoRevisao,
+  idsParaDescartar,
+  validarValorEditado,
+} from './revisao-acoes';
+import type { ResultadoRevisao } from './revisao-acoes';
 
 // Larguras das barras do recorte ilustrativo (decoração da tela; não são dados do print).
 const BARRAS_RECORTE = ['62%', '48%', '70%', '54%', '66%', '44%', '58%', '72%', '50%'] as const;
@@ -30,16 +35,16 @@ export interface AcoesRevisao {
     importId: string;
     linhaId: string;
     valor: string;
-  }) => Promise<ResultadoAcao>;
-  adicionarLinha: (entrada: AdicionarLinhaImportadaEntrada) => Promise<ResultadoAcao>;
-  descartarLinha: (entrada: { importId: string; linhaId: string }) => Promise<ResultadoAcao>;
+  }) => Promise<ResultadoRevisao>;
+  adicionarLinha: (entrada: AdicionarLinhaImportadaEntrada) => Promise<ResultadoRevisao>;
+  descartarLinha: (entrada: { importId: string; linhaId: string }) => Promise<ResultadoRevisao>;
   descartarLinhas: (entrada: {
     importId: string;
     linhaIds: readonly string[];
-  }) => Promise<ResultadoAcao>;
-  confirmar: (entrada: { importId: string }) => Promise<ResultadoAcao>;
+  }) => Promise<ResultadoRevisao>;
+  confirmar: (entrada: { importId: string }) => Promise<ResultadoRevisao>;
   /** Relê o estado real da tela (depois de um erro de transporte). */
-  atualizar?: () => Promise<ResultadoAcao>;
+  atualizar?: () => Promise<ResultadoRevisao>;
 }
 
 interface TelaRevisarPrintProps {
@@ -56,19 +61,30 @@ export function TelaRevisarPrint({ vm, estadosPrevia, acoes }: TelaRevisarPrintP
   const [aviso, setAviso] = useState<string | null>(null);
   const [pedindoDescarte, setPedindoDescarte] = useState(false);
   const confirmado = vm.confirmacao.status === 'confirmado';
-  const qtdNovas = idsParaDescartar(vm.linhas).length;
+  // Quantas linhas são novas vem do VM; a tela não conta.
+  const qtdNovas = vm.totalNovas;
   const textoNovas = `${qtdNovas} ${qtdNovas === 1 ? 'linha nova' : 'linhas novas'}`;
+  const botaoOrigem = useRef<HTMLButtonElement>(null);
+  const botaoCancelar = useRef<HTMLButtonElement>(null);
+  const perguntaAntes = useRef(false);
+  const perguntaAberta = pedindoDescarte && qtdNovas > 0;
+  useEffect(() => {
+    const alvo = alvoDoFocoDescarte(perguntaAntes.current, perguntaAberta);
+    perguntaAntes.current = perguntaAberta;
+    if (alvo === 'cancelar') botaoCancelar.current?.focus();
+    if (alvo === 'origem') botaoOrigem.current?.focus();
+  }, [perguntaAberta]);
   const interativa = acoes !== undefined && !confirmado;
 
-  async function rodar(chamada: () => Promise<ResultadoAcao>): Promise<boolean> {
+  async function rodar(chamada: () => Promise<ResultadoRevisao>): Promise<boolean> {
     setOcupado(true);
     setErro(null);
     setAviso(null);
     setPerdeuResposta(false);
-    const resultado = await executarAcao(chamada);
+    const resultado = await executarAcaoRevisao(chamada);
     if (!resultado.ok) {
       setErro(resultado.mensagem);
-      if (resultado.mensagem === ERRO_ACAO) {
+      if (resultado.precisaAtualizar) {
         setPerdeuResposta(true);
         void acoes?.atualizar?.().catch(() => undefined);
       }
@@ -270,6 +286,11 @@ export function TelaRevisarPrint({ vm, estadosPrevia, acoes }: TelaRevisarPrintP
                 <button
                   type="button"
                   disabled={!vm.confirmacao.podeConfirmar || ocupado}
+                  aria-describedby={
+                    !vm.confirmacao.podeConfirmar && vm.confirmacao.mensagemBloqueio
+                      ? 'ajuda-confirmar'
+                      : undefined
+                  }
                   onClick={
                     acoes
                       ? () => void rodar(() => acoes.confirmar({ importId: vm.importId }))
@@ -283,7 +304,7 @@ export function TelaRevisarPrint({ vm, estadosPrevia, acoes }: TelaRevisarPrintP
                 >
                   {vm.confirmacao.rotuloBotao}
                 </button>
-                {pedindoDescarte && qtdNovas > 0 ? (
+                {perguntaAberta ? (
                   <span className="inline-flex flex-wrap items-center gap-3">
                     <span className="text-[14px] text-texto">
                       Descartar {textoNovas}? As linhas já importadas não mudam.
@@ -306,6 +327,7 @@ export function TelaRevisarPrint({ vm, estadosPrevia, acoes }: TelaRevisarPrintP
                       Sim, descartar {textoNovas}
                     </button>
                     <button
+                      ref={botaoCancelar}
                       type="button"
                       onClick={() => setPedindoDescarte(false)}
                       className="min-h-[48px] cursor-pointer rounded-[8px] border-0 bg-transparent px-3 text-[15px] font-medium text-destaque underline-offset-2 hover:underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-destaque"
@@ -315,6 +337,7 @@ export function TelaRevisarPrint({ vm, estadosPrevia, acoes }: TelaRevisarPrintP
                   </span>
                 ) : (
                   <button
+                    ref={botaoOrigem}
                     type="button"
                     disabled={ocupado || !acoes || qtdNovas === 0}
                     aria-describedby={qtdNovas === 0 ? 'ajuda-descartar' : undefined}
@@ -330,7 +353,9 @@ export function TelaRevisarPrint({ vm, estadosPrevia, acoes }: TelaRevisarPrintP
                   </span>
                 ) : null}
                 {!vm.confirmacao.podeConfirmar && vm.confirmacao.mensagemBloqueio ? (
-                  <span className="text-aviso-texto">{vm.confirmacao.mensagemBloqueio}</span>
+                  <span id="ajuda-confirmar" className="text-aviso-texto">
+                    {vm.confirmacao.mensagemBloqueio}
+                  </span>
                 ) : null}
               </div>
             )}
