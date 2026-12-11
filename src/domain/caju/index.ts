@@ -10,3 +10,18 @@ export {
   type Problema,
   type ResultadoCaju,
 } from './parser';
+export {
+  ANCORA_MINIMA,
+  TAMANHO_EXISTING_TAIL,
+  mergeOverlapping,
+  mesmaLinha,
+  reconcileWithExisting,
+  type Ancora,
+  type JuncaoDeMescla,
+  type Linha,
+  type LinhaCasada,
+  type LinhaComProblema,
+  type LinhaValida,
+  type ResultadoConciliacao,
+  type ResultadoMescla,
+} from './mesclador';
