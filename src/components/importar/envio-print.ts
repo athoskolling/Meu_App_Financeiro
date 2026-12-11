@@ -96,11 +96,26 @@ export async function lerResultadoEnvio(
   resposta: Pick<Response, 'status' | 'json'>,
 ): Promise<ResultadoAcao> {
   if (resposta.status === 413) return { ok: false, mensagem: ERRO_GRANDE };
+  let corpo: unknown;
   try {
-    return (await resposta.json()) as ResultadoAcao;
+    corpo = await resposta.json();
   } catch {
     return { ok: false, mensagem: ERRO_REDE };
   }
+  // Valida o formato do contrato; qualquer outra coisa vira o erro genérico.
+  if (typeof corpo === 'object' && corpo !== null && 'ok' in corpo) {
+    if (corpo.ok === true) {
+      if ('redirecionarPara' in corpo && typeof corpo.redirecionarPara === 'string') {
+        return { ok: true, redirecionarPara: corpo.redirecionarPara };
+      }
+      if (!('redirecionarPara' in corpo) || corpo.redirecionarPara === undefined) {
+        return { ok: true };
+      }
+    } else if (corpo.ok === false && 'mensagem' in corpo && typeof corpo.mensagem === 'string') {
+      return { ok: false, mensagem: corpo.mensagem };
+    }
+  }
+  return { ok: false, mensagem: ERRO_REDE };
 }
 
 /** Só aceita `YYYY-MM-DD` de um dia que existe. */
