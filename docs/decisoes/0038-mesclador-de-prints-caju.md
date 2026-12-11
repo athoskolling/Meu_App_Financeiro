@@ -100,6 +100,8 @@ O QA da A34 achou cinco casos em que as regras acima **perdiam um lançamento se
    - As linhas depois do trecho achado entram na sugestão como novas.
    - As linhas antes do trecho só entram na sugestão se o que já existe tiver menos de 60 linhas, ou seja, se for a história toda. A A35 precisa passar o histórico inteiro quando ele tiver menos de 60 linhas.
 3. **Linha com problema dentro da sobreposição.** Se existir um encaixe tratando a linha com problema como "qualquer coisa", o caso vai para a revisão, e não aparece aviso de lacuna. A linha com problema continua sem contar para a força da âncora.
+   - Vale para encaixes de **qualquer tamanho**, inclusive de 1 linha e inclusive quando a sobreposição é só a linha com problema. Exemplo da revisão: a última linha do print velho veio cortada pela borda da tela e pode ser a primeira do print novo; a regra antiga ignorava essa hipótese e, com 3 compras iguais coincidindo, descartava as linhas do print novo sem aviso.
+   - Por isso, uma linha com problema na **ponta** do que já existe, ou no **começo** do print novo, sempre leva à revisão, mesmo sem nenhuma linha em comum (por exemplo, `A, B, C, ?` seguido de `D, E, F`). Sem linha com problema, uma lacuna continua sendo aviso de lacuna.
 
 4. **Âncora com linhas repetidas.** Se duas linhas dentro da âncora escolhida são "iguais" pela regra da seção 2 (por exemplo, quatro cafés iguais, ou um café sem hora e outro com hora, que a regra também considera iguais), o caso vai para a revisão, mesmo que a âncora seja forte e única.
    - Exemplo do QA (segunda rodada): no banco há 4 pães e 1 café; chega um print com 2 pães, 2 cafés e 2 linhas M. A regra escolhia uma âncora forte que atravessava uma lacuna real e descartava linhas sem aviso.
