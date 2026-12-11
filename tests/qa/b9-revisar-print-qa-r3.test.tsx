@@ -34,10 +34,10 @@ function fonteComDescarte(descartar: unknown): void {
 const OK: ResultadoAcao = { ok: true };
 
 describe('B9 QA r3: arquivo "use server" só exporta funções async', () => {
-  // BUG R3-1 (alta, bloqueia o build): `next build` falha com "Server Actions must be async
+  // Regressão R3-1 (corrigido em 46c7350) (alta, bloqueia o build): `next build` falha com "Server Actions must be async
   // functions" por causa de `export function atualizarRevisaoAcao`. Os gates de lint, tipos e
   // testes não pegam isso; a checagem abaixo replica a regra do Next na leitura do arquivo.
-  it('[BUG R3-1 alta] todo export de acoes.ts é async (ou tipo/interface)', () => {
+  it('regressão R3-1: todo export de acoes.ts é async (ou tipo/interface)', () => {
     const exportacoes = lerArquivo(ARQUIVO_ACOES)
       .split('\n')
       .filter((linha) => /^export\s/.test(linha));
@@ -50,10 +50,10 @@ describe('B9 QA r3: arquivo "use server" só exporta funções async', () => {
 });
 
 describe('B9 QA r3: falha com exceção do servidor não afirma o que não sabe', () => {
-  // BUG R3-2 (média): a exceção do servidor pode vir depois de a fonte já ter gravado a linha.
+  // Regressão R3-2 (corrigido em 46c7350) (média): a exceção do servidor pode vir depois de a fonte já ter gravado a linha.
   // "Nenhuma linha foi descartada." e "A linha seguinte não pôde ser descartada." afirmam fatos
   // que o servidor não conhece. O texto honesto é "não foi possível confirmar".
-  it('[BUG R3-2 média] exceção na 1ª linha: não afirma que nenhuma linha saiu', async () => {
+  it('regressão R3-2: exceção na 1ª linha: não afirma que nenhuma linha saiu', async () => {
     vi.mocked(revalidatePath).mockClear();
     fonteComDescarte(vi.fn().mockRejectedValueOnce(new Error('falha X')));
     const r = await descartarLinhasAcao({ importId: 'i1', linhaIds: ['a', 'b'] });
@@ -62,7 +62,7 @@ describe('B9 QA r3: falha com exceção do servidor não afirma o que não sabe'
     expect(r.mensagem).toMatch(/não foi possível confirmar/i);
   });
 
-  it('[BUG R3-2 média] exceção na 2ª linha: não afirma que a seguinte não saiu', async () => {
+  it('regressão R3-2: exceção na 2ª linha: não afirma que a seguinte não saiu', async () => {
     fonteComDescarte(vi.fn().mockResolvedValueOnce(OK).mockRejectedValueOnce(new Error('falha X')));
     const r = await descartarLinhasAcao({ importId: 'i1', linhaIds: ['a', 'b', 'c'] });
     expect(r.ok).toBe(false);

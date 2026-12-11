@@ -68,16 +68,17 @@ describe('B9 QA r2: descarte em lote (linhas novas) com falha no servidor', () =
     fonteComDescarte(descartar);
     const r = await descartarLinhasAcao({ importId: 'i1', linhaIds: ['a', 'b', 'c'] });
     expect(r.ok).toBe(false);
-    expect(r.mensagem).toMatch(/^1 de 3 /);
+    expect(r.mensagem).toMatch(/^Não foi possível confirmar quantas linhas foram descartadas/);
     expect(revalidatePath).toHaveBeenCalledWith(PAGINAS.revisao);
   });
 
-  it('exceção logo na 1ª linha: nenhuma saiu, sem revalidar, mensagem diz que nenhuma foi descartada', async () => {
+  it('exceção logo na 1ª linha: não afirma que nenhuma saiu (mensagem de confirmação) e não revalida', async () => {
     vi.mocked(revalidatePath).mockClear();
     fonteComDescarte(vi.fn().mockRejectedValueOnce(new Error('falha X')));
     const r = await descartarLinhasAcao({ importId: 'i1', linhaIds: ['a', 'b'] });
     expect(r.ok).toBe(false);
-    expect(r.mensagem).toMatch(/^Nenhuma linha foi descartada/);
+    expect(r.mensagem).toMatch(/^Não foi possível confirmar quantas linhas foram descartadas/);
+    expect(r.mensagem).not.toMatch(/Nenhuma linha foi descartada/);
     expect(revalidatePath).not.toHaveBeenCalled();
   });
 
