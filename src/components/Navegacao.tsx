@@ -1,16 +1,17 @@
 import Link from 'next/link';
+import { hrefContas, hrefImportar, hrefPainel, hrefTransacoes, PAGINAS } from '../contrato';
 import { BotaoSair } from './BotaoSair';
 
 const ITENS_NAVEGACAO = [
-  { href: '/', rotulo: 'Painel' },
-  { href: '/transacoes', rotulo: 'Transações' },
-  { href: '/contas', rotulo: 'Contas' },
-  { href: '/importar', rotulo: 'Importar' },
+  { href: hrefPainel(), rotulo: 'Painel' },
+  { href: hrefTransacoes(), rotulo: 'Transações' },
+  { href: hrefContas(), rotulo: 'Contas' },
+  { href: hrefImportar(), rotulo: 'Importar' },
 ] as const;
 
 function estaAtivo(atual: string, href: string): boolean {
-  if (href === '/') {
-    return atual === '/';
+  if (href === PAGINAS.painel) {
+    return atual === PAGINAS.painel;
   }
   return atual === href || atual.startsWith(`${href}/`);
 }

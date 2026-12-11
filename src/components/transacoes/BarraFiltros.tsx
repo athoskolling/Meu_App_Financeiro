@@ -1,8 +1,12 @@
+import { PAGINAS, PARAMETROS_URL, type OpcaoVM } from '../../contrato';
+
 interface BarraFiltrosProps {
-  opcoesConta: string[];
-  opcoesCategoria: string[];
-  filtroConta: string;
-  filtroCategoria: string;
+  opcoesConta: OpcaoVM[];
+  opcoesCategoria: OpcaoVM[];
+  /** Id da conta filtrada; ausente = todas. */
+  filtroConta?: string;
+  /** Id da categoria filtrada; ausente = todas. */
+  filtroCategoria?: string;
   filtroBusca: string;
   mes?: string;
 }
@@ -17,25 +21,26 @@ export function BarraFiltros({
 }: BarraFiltrosProps) {
   return (
     <form
-      key={`${mes ?? ''}\0${filtroConta}\0${filtroCategoria}\0${filtroBusca}`}
+      key={`${mes ?? ''}\0${filtroConta ?? ''}\0${filtroCategoria ?? ''}\0${filtroBusca}`}
       method="get"
-      action="/transacoes"
+      action={PAGINAS.transacoes}
       className="mt-7 flex flex-wrap items-end gap-4"
     >
-      {mes ? <input type="hidden" name="mes" value={mes} /> : null}
+      {mes ? <input type="hidden" name={PARAMETROS_URL.mes} value={mes} /> : null}
       <div className="flex w-full flex-col gap-1 sm:w-auto">
         <label htmlFor="f-conta" className="text-[14px] text-texto-suave">
           Conta
         </label>
         <select
           id="f-conta"
-          name="conta"
-          defaultValue={filtroConta}
+          name={PARAMETROS_URL.conta}
+          defaultValue={filtroConta ?? ''}
           className="min-h-[44px] w-full rounded-lg border border-borda-campo bg-superficie px-3 text-[15px] text-texto sm:min-w-[180px]"
         >
+          <option value="">Todas as contas</option>
           {opcoesConta.map((conta) => (
-            <option key={conta} value={conta}>
-              {conta}
+            <option key={conta.valor} value={conta.valor}>
+              {conta.rotulo}
             </option>
           ))}
         </select>
@@ -47,13 +52,14 @@ export function BarraFiltros({
         </label>
         <select
           id="f-cat"
-          name="categoria"
-          defaultValue={filtroCategoria}
+          name={PARAMETROS_URL.categoria}
+          defaultValue={filtroCategoria ?? ''}
           className="min-h-[44px] w-full rounded-lg border border-borda-campo bg-superficie px-3 text-[15px] text-texto sm:min-w-[200px]"
         >
+          <option value="">Todas as categorias</option>
           {opcoesCategoria.map((categoria) => (
-            <option key={categoria} value={categoria}>
-              {categoria}
+            <option key={categoria.valor} value={categoria.valor}>
+              {categoria.rotulo}
             </option>
           ))}
         </select>
@@ -65,7 +71,7 @@ export function BarraFiltros({
         </label>
         <input
           id="f-busca"
-          name="q"
+          name={PARAMETROS_URL.busca}
           type="search"
           defaultValue={filtroBusca}
           placeholder="Zaffari, Uber, Spotify"

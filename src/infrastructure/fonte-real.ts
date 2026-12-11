@@ -2,12 +2,13 @@
 // até lá, lança ErroNaoImplementado. Só é usada com FONTE_DADOS=real (src/composicao/fonte.ts).
 
 import { createHash } from 'node:crypto';
-import type {
-  FonteDeDados,
-  FormularioLancamentoVM,
-  LinhaTransacaoVM,
-  NovoLancamentoEntrada,
-  ResultadoAcao,
+import {
+  hrefTransacoes,
+  type FonteDeDados,
+  type FormularioLancamentoVM,
+  type LinhaTransacaoVM,
+  type NovoLancamentoEntrada,
+  type ResultadoAcao,
 } from '../contrato';
 import {
   criarLancamentoManual,
@@ -136,7 +137,7 @@ export function criarFonteReal(deps: DependenciasFonteReal = {}): FonteDeDados {
         };
       }
       if (!r.ok) return { ok: false, mensagem: r.mensagem, campos: r.campos };
-      return { ok: true, mensagem: r.mensagem, redirecionarPara: '/transacoes' };
+      return { ok: true, mensagem: r.mensagem, redirecionarPara: hrefTransacoes() };
     },
     recategorizar: transacoes.recategorizar,
     excluirTransacao: transacoes.excluirTransacao,

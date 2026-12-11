@@ -20,8 +20,6 @@ function criarResumoMes(parcial: Partial<ResumoMesVM> = {}): ResumoMesVM {
   return {
     mesTitulo: 'Outubro de 2026',
     subtitulo: 'Dia 14 de 31.',
-    podeVoltarMes: true,
-    podeAvancarMes: false,
     sobrouFormatado: 'R$ 1.325,48',
     entrouFormatado: '+R$ 3.200,00',
     saiuFormatado: '−R$ 1.874,52',
@@ -39,9 +37,7 @@ function botaoPorAriaLabel(html: string, ariaLabel: string) {
 
 describe('QA T4.3a: ResumoMes (bordas de navegação e valores)', () => {
   it('aplica aria-label, Link com href quando habilitado e button disabled caso contrário', () => {
-    const htmlAmbosDesabilitados = renderToStaticMarkup(
-      <ResumoMes vm={criarResumoMes({ podeVoltarMes: false, podeAvancarMes: false })} />,
-    );
+    const htmlAmbosDesabilitados = renderToStaticMarkup(<ResumoMes vm={criarResumoMes()} />);
     const btnAnteriorOff = botaoPorAriaLabel(htmlAmbosDesabilitados, 'Mês anterior');
     const btnProximoOff = botaoPorAriaLabel(htmlAmbosDesabilitados, 'Próximo mês');
 
@@ -50,9 +46,7 @@ describe('QA T4.3a: ResumoMes (bordas de navegação e valores)', () => {
     expect(temAtributo(btnAnteriorOff!.attrs, 'disabled')).toBe(true);
     expect(temAtributo(btnProximoOff!.attrs, 'disabled')).toBe(true);
 
-    const htmlSemHref = renderToStaticMarkup(
-      <ResumoMes vm={criarResumoMes({ podeVoltarMes: true, podeAvancarMes: true })} />,
-    );
+    const htmlSemHref = renderToStaticMarkup(<ResumoMes vm={criarResumoMes()} />);
     expect(temAtributo(botaoPorAriaLabel(htmlSemHref, 'Mês anterior')!.attrs, 'disabled')).toBe(
       true,
     );
@@ -63,7 +57,7 @@ describe('QA T4.3a: ResumoMes (bordas de navegação e valores)', () => {
     const htmlAmbosHabilitados = renderToStaticMarkup(
       <ResumoMes
         vm={{
-          ...criarResumoMes({ podeVoltarMes: true, podeAvancarMes: true }),
+          ...criarResumoMes(),
           hrefMesAnterior: '/?mes=2026-09',
           hrefMesSeguinte: '/?mes=2026-11',
         }}
@@ -274,7 +268,7 @@ describe('QA T4.3a: CardContasConferidas (selos nao_confere/aguardando e pendên
     expect(html).toContain('bg-aviso-fundo');
     expect(html).toContain('text-aviso-texto');
     expect(html).toContain('bg-superficie-sutil');
-    expect(links.some((l) => l.href === '/transacoes?conta=Nubank+conta')).toBe(true);
+    expect(links.some((l) => l.href === '/transacoes?conta=nubank-conta')).toBe(true);
     expect(links.some((l) => l.href === '/importar')).toBe(true);
   });
 });
