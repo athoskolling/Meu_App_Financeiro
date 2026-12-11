@@ -77,15 +77,18 @@ export async function descartarLinhasAcao(entrada: {
       mensagem: `${removidas} ${plural(removidas, 'linha nova descartada', 'linhas novas descartadas')}.`,
     };
   }
-  const motivo = excecao
-    ? 'A linha seguinte não pôde ser descartada.'
-    : `A linha seguinte não pôde ser descartada: ${semPontoFinal(falha ?? '')}.`;
+  if (excecao) {
+    return {
+      ok: false,
+      mensagem:
+        'Não foi possível confirmar quantas linhas foram descartadas. Atualize a página para ver o que foi gravado.',
+    };
+  }
+  const motivo = `A linha seguinte não pôde ser descartada: ${semPontoFinal(falha ?? '')}.`;
   if (removidas === 0) {
     return {
       ok: false,
-      mensagem: excecao
-        ? 'Nenhuma linha foi descartada. Tente de novo.'
-        : `Nenhuma linha foi descartada: ${semPontoFinal(falha ?? '')}. Tente de novo.`,
+      mensagem: `Nenhuma linha foi descartada: ${semPontoFinal(falha ?? '')}. Tente de novo.`,
     };
   }
   return {
@@ -100,7 +103,8 @@ export async function confirmarImportacaoAcao(entrada: ConfirmarImportacaoEntrad
 }
 
 /** Só pede à tela para reler o estado real depois de um erro de transporte. */
-export function atualizarRevisaoAcao(): Promise<ResultadoAcao> {
+// eslint-disable-next-line @typescript-eslint/require-await -- todo export de 'use server' precisa ser async
+export async function atualizarRevisaoAcao(): Promise<ResultadoAcao> {
   revalidatePath(PAGINAS.revisao);
-  return Promise.resolve({ ok: true });
+  return { ok: true };
 }
