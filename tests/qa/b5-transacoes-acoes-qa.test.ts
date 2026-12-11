@@ -102,10 +102,14 @@ describe('QA B5: textos dos alcances e mensagens', () => {
     expect(OPCOES_ALCANCE[0]!.explicacao).toMatch(/Os outros ficam como estão/);
   });
 
-  it('B5-QA-1 (corrigido na rodada 2): o texto de "sempre" deveria avisar que lançamentos já existentes do mesmo estabelecimento também mudam', () => {
+  it('B5-QA-1 (rodada 3, decisão do cto): o texto de "sempre" avisa que as outras parecidas também mudam e que os próximos já chegam', () => {
     // A regra real (src/application/transacoes.ts, recategorizarTransacao) reaplica a categoria
     // também aos lançamentos antigos do estabelecimento que não foram categorizados à mão.
-    expect(OPCOES_ALCANCE[1]!.explicacao).toMatch(/já lançad|anteriores|já existentes|todos os/i);
+    const texto = OPCOES_ALCANCE[1]!.explicacao;
+    expect(texto).toMatch(/parecidas/);
+    expect(texto).toMatch(/do mesmo estabelecimento/);
+    expect(texto).toMatch(/não alterou à mão/);
+    expect(texto).toMatch(/próximos/);
   });
 
   it('nenhuma mensagem de erro expõe termos técnicos', () => {
@@ -235,4 +239,18 @@ describe('QA B5: estáticos (sem window.confirm, caminhos do contrato, sem cálc
     for (const { f, t } of ações)
       expect(t, f).not.toMatch(/valorCentavos|Cents|reduce\(|\bsoma\b/i);
   });
+});
+
+describe('QA B5 rodada 3: foco depois de excluir', () => {
+  it.fails(
+    'B5-R3-1 (média): a exclusão com sucesso deveria passar excluindo=true para levar o foco à região de aviso',
+    () => {
+      const fonte = readFileSync(
+        join(process.cwd(), 'src/components/transacoes/AcoesTransacao.tsx'),
+        'utf8',
+      );
+      // O chamado de excluir precisa passar `true` como terceiro argumento de executar().
+      expect(fonte).toMatch(/'Lançamento excluído\.',\s*true,?\s*\)/);
+    },
+  );
 });
