@@ -1,3 +1,16 @@
+import { FORMATOS_EXPORTACAO, ROTAS, type FormatoExportacao } from '../../contrato';
+
+const ESTILO_POR_FORMATO: Record<FormatoExportacao, { rotulo: string; classes: string }> = {
+  json: {
+    rotulo: 'Exportar JSON',
+    classes: 'bg-primaria text-sobre-primaria transition-opacity hover:opacity-95',
+  },
+  csv: {
+    rotulo: 'Exportar CSV',
+    classes: 'bg-transparent text-primaria transition-colors hover:bg-superficie-sutil',
+  },
+};
+
 export function CardBackup({ mensagem }: { mensagem: string }) {
   return (
     <section
@@ -8,22 +21,19 @@ export function CardBackup({ mensagem }: { mensagem: string }) {
       <p className="mt-1 text-[14px] text-texto-suave">{mensagem}</p>
 
       <div className="mt-4 flex flex-wrap gap-2">
-        <button
-          type="button"
-          aria-disabled="true"
-          title="Disponível após a implementação da exportação (T6.1)"
-          className="inline-flex min-h-[44px] cursor-not-allowed items-center justify-center rounded-lg border-[1.5px] border-primaria bg-primaria px-4 text-[14px] font-semibold text-sobre-primaria opacity-75"
-        >
-          Exportar JSON
-        </button>
-        <button
-          type="button"
-          aria-disabled="true"
-          title="Disponível após a implementação da exportação (T6.1)"
-          className="inline-flex min-h-[44px] cursor-not-allowed items-center justify-center rounded-lg border-[1.5px] border-primaria bg-transparent px-4 text-[14px] font-semibold text-primaria opacity-75"
-        >
-          Exportar CSV
-        </button>
+        {FORMATOS_EXPORTACAO.map((formato) => {
+          const { rotulo, classes } = ESTILO_POR_FORMATO[formato];
+          return (
+            <a
+              key={formato}
+              href={`${ROTAS.exportar}?formato=${formato}`}
+              download
+              className={`inline-flex min-h-[44px] items-center justify-center rounded-lg border-[1.5px] border-primaria px-4 text-[14px] font-semibold no-underline ${classes}`}
+            >
+              {rotulo}
+            </a>
+          );
+        })}
       </div>
     </section>
   );
