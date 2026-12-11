@@ -3,6 +3,7 @@
 // regra financeira e nada depende do navegador, então tudo é testável em Node.
 
 import { LIMITES_UPLOAD } from '../../contrato';
+import type { ResultadoAcao } from '../../contrato';
 
 export type LadoRecorte = 'topo' | 'base' | 'esquerda' | 'direita';
 
@@ -72,8 +73,55 @@ export function validarTipoDoArquivo(arquivo: { type: string }): ResultadoValida
   };
 }
 
+/**
+ * Limite do JPEG que o navegador envia. Fica abaixo de `LIMITES_UPLOAD.bytesMaximo` (4.500.000)
+ * porque o corpo da requisição leva também o envelope multipart (campos e cabeçalhos) e a
+ * plataforma pode contar isso no limite.
+ * [VERIFICAR] o limite exato do corpo da requisição na Vercel na documentação oficial; os
+ * 4.400.000 bytes são só uma folga de 100 mil bytes sobre o limite do contrato, não um número
+ * confirmado.
+ */
+export const LIMITE_ENVIO_BYTES = 4_400_000;
+
 export function cabeNoLimite(bytes: number): boolean {
-  return bytes <= LIMITES_UPLOAD.bytesMaximo;
+  return bytes <= Math.min(LIMITE_ENVIO_BYTES, LIMITES_UPLOAD.bytesMaximo);
+}
+
+export const ERRO_REDE =
+  'Não foi possível enviar agora. Confira sua conexão e toque em Enviar print.';
+export const ERRO_GRANDE = 'O print ficou grande demais, recorte só a lista e tente de novo.';
+
+/** Lê a resposta do envio. 413 (grande demais) tem mensagem própria, sem depender do corpo. */
+export async function lerResultadoEnvio(
+  resposta: Pick<Response, 'status' | 'json'>,
+): Promise<ResultadoAcao> {
+  if (resposta.status === 413) return { ok: false, mensagem: ERRO_GRANDE };
+  let corpo: unknown;
+  try {
+    corpo = await resposta.json();
+  } catch {
+    return { ok: false, mensagem: ERRO_REDE };
+  }
+  // Valida o formato do contrato; qualquer outra coisa vira o erro genérico.
+  if (typeof corpo === 'object' && corpo !== null && 'ok' in corpo) {
+    if (corpo.ok === true) {
+      if ('redirecionarPara' in corpo && typeof corpo.redirecionarPara === 'string') {
+        if (corpo.redirecionarPara.trim() === '') return { ok: false, mensagem: ERRO_REDE };
+        return { ok: true, redirecionarPara: corpo.redirecionarPara };
+      }
+      if (!('redirecionarPara' in corpo) || corpo.redirecionarPara === undefined) {
+        return { ok: true };
+      }
+    } else if (
+      corpo.ok === false &&
+      'mensagem' in corpo &&
+      typeof corpo.mensagem === 'string' &&
+      corpo.mensagem.trim() !== ''
+    ) {
+      return { ok: false, mensagem: corpo.mensagem };
+    }
+  }
+  return { ok: false, mensagem: ERRO_REDE };
 }
 
 /** Só aceita `YYYY-MM-DD` de um dia que existe. */

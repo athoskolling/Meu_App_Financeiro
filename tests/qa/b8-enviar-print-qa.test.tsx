@@ -115,10 +115,10 @@ describe('QA B8: tipo de arquivo', () => {
 });
 
 describe('QA B8: tamanho máximo', () => {
-  it('aceita até bytesMaximo e recusa um byte acima', () => {
+  it('aceita até a folga do envio (4.400.000) e recusa um byte acima (B15)', () => {
     expect(LIMITES_UPLOAD.bytesMaximo).toBe(4_500_000);
-    expect(cabeNoLimite(LIMITES_UPLOAD.bytesMaximo)).toBe(true);
-    expect(cabeNoLimite(LIMITES_UPLOAD.bytesMaximo + 1)).toBe(false);
+    expect(cabeNoLimite(4_400_000)).toBe(true);
+    expect(cabeNoLimite(4_400_001)).toBe(false);
     expect(cabeNoLimite(10_000_000)).toBe(false);
   });
 

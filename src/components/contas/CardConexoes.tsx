@@ -1,13 +1,20 @@
 import { EstadoVazio } from '../ui/EstadoVazio';
+import { FormSincronizar, type AcaoSincronizar } from './FormSincronizar';
 import type { ConexaoBancoVM } from '../../contrato';
 
 interface CardConexoesProps {
   resumoConexoes: string;
   conexoes: ConexaoBancoVM[];
   notaConexoes: string;
+  acaoSincronizar?: AcaoSincronizar;
 }
 
-export function CardConexoes({ resumoConexoes, conexoes, notaConexoes }: CardConexoesProps) {
+export function CardConexoes({
+  resumoConexoes,
+  conexoes,
+  notaConexoes,
+  acaoSincronizar,
+}: CardConexoesProps) {
   return (
     <section
       aria-label="Conexões"
@@ -25,33 +32,36 @@ export function CardConexoes({ resumoConexoes, conexoes, notaConexoes }: CardCon
           descricao="Quando você conectar um banco, ele aparece aqui."
         />
       ) : (
-        <ul className="mt-3 list-none p-0">
-          {conexoes.map((conexao) => (
-            <li
-              key={conexao.id}
-              className="flex flex-wrap items-center justify-between gap-3 border-t border-borda py-3"
-            >
-              <div className="min-w-0 flex-1">
-                <strong className="block font-semibold text-texto">{conexao.instituicao}</strong>
-                <span
-                  className={`block text-[13px] ${
-                    conexao.expirada ? 'font-medium text-aviso' : 'text-texto-suave'
-                  }`}
-                >
-                  {conexao.statusTexto}
-                </span>
-              </div>
-              <button
-                type="button"
-                aria-disabled="true"
-                title="Disponível após a integração com MeuPluggy (E3)"
-                className="inline-flex min-h-[44px] shrink-0 cursor-not-allowed items-center justify-center rounded-lg border border-borda-campo bg-transparent px-3.5 text-[14px] font-medium text-texto opacity-75"
+        <>
+          <ul className="mt-3 list-none p-0">
+            {conexoes.map((conexao) => (
+              <li
+                key={conexao.id}
+                className="flex flex-wrap items-center justify-between gap-3 border-t border-borda py-3"
               >
-                Reconectar
-              </button>
-            </li>
-          ))}
-        </ul>
+                <div className="min-w-0 flex-1">
+                  <strong className="block font-semibold text-texto">{conexao.instituicao}</strong>
+                  <span
+                    className={`block text-[13px] ${
+                      conexao.expirada ? 'font-medium text-aviso' : 'text-texto-suave'
+                    }`}
+                  >
+                    {conexao.statusTexto}
+                  </span>
+                </div>
+                {conexao.expirada && conexao.hrefReconectar ? (
+                  <a
+                    href={conexao.hrefReconectar}
+                    className="inline-flex min-h-[44px] shrink-0 items-center justify-center rounded-lg border border-borda-campo bg-transparent px-3.5 text-[14px] font-medium text-texto no-underline transition-colors hover:bg-superficie-sutil"
+                  >
+                    Reconectar
+                  </a>
+                ) : null}
+              </li>
+            ))}
+          </ul>
+          <FormSincronizar acao={acaoSincronizar} />
+        </>
       )}
 
       <p className="mt-3 text-[14px] text-texto-suave">{notaConexoes}</p>
