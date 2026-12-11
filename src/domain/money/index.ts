@@ -43,7 +43,7 @@ function digitsToNumber(digits: string): number {
 const SPACE = '[ \\u00a0\\u202f]*';
 // Aceita o hífen do teclado e o sinal de menos U+2212 que a tela exibe (ADR-0032).
 const SIGN_PREFIX = new RegExp(
-  `^(?:([+\\-\\u2212])${SPACE})?(?:R\\$${SPACE})?(?:([+\\-\\u2212])${SPACE})?(.*)$`,
+  `^(?:([+\\-\\u2212])${SPACE})?(?:R\\$${SPACE})?(?:([+\\-\\u2212])${SPACE})?([\\s\\S]*)$`,
 );
 const PAREN_BODY = new RegExp(`^\\((?:R\\$${SPACE})?(.*)\\)$`);
 const BODY = /^(\d+|\d{1,3}(?:\.\d{3})+)(?:,(\d{1,2}))?$/;

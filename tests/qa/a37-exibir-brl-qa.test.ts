@@ -469,10 +469,9 @@ describe('A37 (QA): VM real (listarTransacoes) usa o mesmo texto da prévia nas 
     );
   });
 
-  it('DIVERGÊNCIA (registrada pelo QA): gastosFiltroTexto da fonte real sai sem sinal; a prévia põe +', async () => {
-    // Pinado para que qualquer mudança apareça. Ver o relatório: ADR-0032 a) manda o formato da prévia.
+  it('gastosFiltroTexto da fonte real bate com a prévia (gasto como saída, F1)', async () => {
     const vm = await listarTransacoes(dependencias([linha(1, -1280)]), { mes: '2026-03' });
-    expect(vm.gastosFiltroTexto).toBe('R$ 12,80');
-    expect(formatarMoedaPrevia(1280, { comSinal: true })).toBe('+R$ 12,80');
+    expect(vm.gastosFiltroTexto).toBe('\u2212R$ 12,80');
+    expect(vm.gastosFiltroTexto).toBe(formatarMoedaPrevia(-1280, { comSinal: true }));
   });
 });

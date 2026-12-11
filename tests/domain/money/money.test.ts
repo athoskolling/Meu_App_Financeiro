@@ -273,4 +273,16 @@ describe('exibirBRL (ADR-0032)', () => {
   it('sinal duplo continua inválido', () => {
     expect(() => parseBRL(`${MENOS}-12,80`)).toThrow(MoneyError);
   });
+
+  it('aceita R$ colado ao sinal (R$\u221212,80), coerente com o hífen (F3)', () => {
+    expect(parseBRL(`R$${MENOS}12,80`)).toBe(-1280);
+    expect(parseBRL('R$-12,80')).toBe(-1280);
+  });
+
+  it('entrada com quebra de linha no meio é rejeitada em tempo linear (F2)', () => {
+    const entrada = `${MENOS}${' '.repeat(50000)}x\ny`;
+    const inicio = performance.now();
+    expect(() => parseBRL(entrada)).toThrow(MoneyError);
+    expect(performance.now() - inicio).toBeLessThan(100);
+  });
 });

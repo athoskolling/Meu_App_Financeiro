@@ -2,7 +2,7 @@
 // Só depende de src/domain/. O banco chega pela porta RepositorioTransacoes.
 // O ViewModel sai pronto: dinheiro formatado, totais calculados aqui (a tela não calcula regra).
 
-import { cents, exibirBRL, formatBRL, type Cents } from '../domain/money';
+import { cents, exibirBRL, type Cents } from '../domain/money';
 import { categorize, type CategoryRule } from '../domain/categories';
 import { spendingForPeriod } from '../domain/credit-card';
 import {
@@ -278,7 +278,7 @@ export async function listarTransacoes(
     ...(filtroCategoria !== undefined ? { filtroCategoria } : {}),
     filtroBusca,
     contagemTexto: filtradas.length === 1 ? '1 lançamento' : `${filtradas.length} lançamentos`,
-    gastosFiltroTexto: formatBRL(cents(resumo.totalExpenses)),
+    gastosFiltroTexto: exibirBRL(cents(0 - resumo.totalExpenses)),
     linhas: filtradas.map(paraLinha),
     categoriasEditaveis: categorias.map((c) => ({ valor: c.id, rotulo: c.nome })),
     mesAnterior: anterior,
