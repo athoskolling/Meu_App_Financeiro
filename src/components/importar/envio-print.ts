@@ -72,6 +72,13 @@ export function validarTipoDoArquivo(arquivo: { type: string }): ResultadoValida
   };
 }
 
+/** Folga de 100 KB para o envelope multipart caber no limite de 4,5 MB do servidor. */
+export const BYTES_ALVO_JPEG = 4_400_000;
+
+export function cabeComFolga(bytes: number): boolean {
+  return bytes <= BYTES_ALVO_JPEG;
+}
+
 export function cabeNoLimite(bytes: number): boolean {
   return bytes <= LIMITES_UPLOAD.bytesMaximo;
 }

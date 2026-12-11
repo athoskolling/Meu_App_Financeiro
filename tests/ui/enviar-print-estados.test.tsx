@@ -1,11 +1,13 @@
-import { describe, expect, it, vi } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { ConteudoEnviarPrint } from '../../src/components/importar/ConteudoEnviarPrint';
 import type { EstadoEnviarPrint } from '../../src/components/importar/ConteudoEnviarPrint';
 import {
+  BYTES_ALVO_JPEG,
   MARGENS_INICIAIS,
   SOBRA_MINIMA_PERCENTUAL,
   ajustarMargem,
+  cabeComFolga,
   cabeNoLimite,
   calcularAreaRecorte,
   dataValida,
@@ -15,6 +17,7 @@ import {
   temMetadadosJpeg,
   validarTipoDoArquivo,
 } from '../../src/components/importar/envio-print';
+import { prepararParaEnvio } from '../../src/components/importar/preparar-imagem';
 import { ENVIAR_PRINT_PREVIA } from '../../src/components/previa/importar';
 import { LIMITES_UPLOAD } from '../../src/contrato';
 import { extrairTags, obterAtributo, textoLimpo } from './html';
@@ -129,6 +132,14 @@ describe('B8: regras do envio', () => {
   it('respeita o tamanho máximo de LIMITES_UPLOAD', () => {
     expect(cabeNoLimite(LIMITES_UPLOAD.bytesMaximo)).toBe(true);
     expect(cabeNoLimite(LIMITES_UPLOAD.bytesMaximo + 1)).toBe(false);
+    expect(cabeNoLimite(4_500_000)).toBe(true);
+  });
+
+  it('cabeComFolga reserva margem de 100 KB para o envelope multipart', () => {
+    expect(BYTES_ALVO_JPEG).toBe(4_400_000);
+    expect(cabeComFolga(4_400_000)).toBe(true);
+    expect(cabeComFolga(4_400_001)).toBe(false);
+    expect(cabeComFolga(4_450_000)).toBe(false);
   });
 
   it('recorte: margens viram pixels e sempre sobra área', () => {
@@ -224,5 +235,241 @@ describe('B8: imagem enviada sem EXIF', () => {
 
   it('recusa arquivo que não é JPEG', () => {
     expect(() => removerMetadadosJpeg(new Uint8Array([0x89, 0x50, 0x4e, 0x47]))).toThrow();
+  });
+});
+
+function jpegSinteticoComTamanho(tamanhoTotal: number): Uint8Array {
+  const buf = new Uint8Array(tamanhoTotal);
+  buf.fill(0x12);
+  buf[0] = 0xff;
+  buf[1] = 0xd8;
+  buf.set(segmento(0xda, [1, 1, 0, 0, 0x3f, 0]), 2);
+  buf[tamanhoTotal - 2] = 0xff;
+  buf[tamanhoTotal - 1] = 0xd9;
+  return buf;
+}
+
+describe('B15: prepararParaEnvio usa cabeComFolga', () => {
+  afterEach(() => {
+    vi.unstubAllGlobals();
+  });
+
+  it('rejeita JPEG de 4.450.000 bytes (qualidade 0.9) e recomprime em 0.8 até caber em BYTES_ALVO_JPEG', async () => {
+    const qualidadesTentadas: number[] = [];
+    const contextoStub = { fillStyle: '', fillRect: vi.fn(), drawImage: vi.fn() };
+    const canvasStub = {
+      width: 0,
+      height: 0,
+      getContext: () => contextoStub,
+      toBlob: (cb: (blob: Blob | null) => void, _tipo: string, qualidade: number) => {
+        qualidadesTentadas.push(qualidade);
+        const bytes =
+          qualidade === 0.9
+            ? jpegSinteticoComTamanho(4_450_000)
+            : jpegSinteticoComTamanho(4_300_000);
+        cb(new Blob([bytes as BlobPart], { type: 'image/jpeg' }));
+      },
+    };
+    vi.stubGlobal('document', {
+      createElement: (tag: string) => (tag === 'canvas' ? canvasStub : {}),
+    });
+
+    const imagem = {
+      bitmap: { width: 1000, height: 2000, close: vi.fn() } as unknown as ImageBitmap,
+      largura: 1000,
+      altura: 2000,
+    };
+
+    const resultado = await prepararParaEnvio(imagem, MARGENS_INICIAIS);
+
+    expect(qualidadesTentadas).toEqual([0.9, 0.8]);
+    expect(resultado).not.toBeNull();
+    expect(resultado!.size).toBe(4_300_000);
+    expect(resultado!.size).toBeLessThanOrEqual(BYTES_ALVO_JPEG);
+  });
+});
+
+describe('B15: TelaEnviarPrint — erros distintos e liberação de memória', () => {
+  afterEach(() => {
+    vi.doUnmock('react');
+    vi.doUnmock('../../src/components/importar/preparar-imagem');
+    vi.doUnmock('../../src/components/importar/ConteudoEnviarPrint');
+    vi.unstubAllGlobals();
+    vi.restoreAllMocks();
+    vi.resetModules();
+  });
+
+  async function montarTela(opcoes?: {
+    prepararParaEnvio?: () => Promise<Blob | null>;
+    lerImagem?: () => Promise<{ bitmap: { close: () => void }; largura: number; altura: number }>;
+  }) {
+    vi.resetModules();
+    let estadoAtual: EstadoEnviarPrint = { tipo: 'vazio' };
+    let inicializado = false;
+    const refs: { current: unknown }[] = [];
+    let indiceRef = 0;
+    const eventos: string[] = [];
+
+    type PropsConteudo = {
+      estado: EstadoEnviarPrint;
+      aoEscolherArquivo: (arquivo: File | null) => void;
+      aoEnviar: () => void;
+    };
+
+    vi.doMock('react', () => ({
+      useState: (inicial: EstadoEnviarPrint) => {
+        if (!inicializado) {
+          estadoAtual = inicial;
+          inicializado = true;
+        }
+        const definir = (
+          proximo: EstadoEnviarPrint | ((atual: EstadoEnviarPrint) => EstadoEnviarPrint),
+        ) => {
+          estadoAtual = typeof proximo === 'function' ? proximo(estadoAtual) : proximo;
+          eventos.push(`estado:${estadoAtual.tipo}`);
+        };
+        return [estadoAtual, definir];
+      },
+      useRef: (inicial: unknown) => {
+        if (!refs[indiceRef]) refs[indiceRef] = { current: inicial };
+        return refs[indiceRef++];
+      },
+      useEffect: () => {},
+    }));
+
+    vi.doMock('../../src/components/importar/ConteudoEnviarPrint', () => ({
+      ConteudoEnviarPrint: () => null,
+    }));
+
+    const closePadrao = vi.fn(() => {
+      eventos.push('bitmap.close');
+    });
+    const lerImagemMock = vi.fn(
+      opcoes?.lerImagem ??
+        (() =>
+          Promise.resolve({
+            bitmap: { close: closePadrao },
+            largura: 800,
+            altura: 1200,
+          })),
+    );
+    const prepararMock = vi.fn(
+      opcoes?.prepararParaEnvio ??
+        (() =>
+          Promise.resolve(
+            new Blob([new Uint8Array([0xff, 0xd8, 0xff, 0xd9])], { type: 'image/jpeg' }),
+          )),
+    );
+
+    vi.doMock('../../src/components/importar/preparar-imagem', () => ({
+      lerImagem: lerImagemMock,
+      prepararParaEnvio: prepararMock,
+    }));
+
+    const revokeMock = vi.spyOn(URL, 'revokeObjectURL').mockImplementation(() => {
+      eventos.push('URL.revokeObjectURL');
+    });
+    vi.spyOn(URL, 'createObjectURL').mockReturnValue('blob:previa-sintetica');
+
+    const { TelaEnviarPrint } = await import('../../src/components/importar/TelaEnviarPrint');
+
+    const renderizar = () => {
+      indiceRef = 0;
+      const elemento = TelaEnviarPrint({ vm: ENVIAR_PRINT_PREVIA }) as unknown as {
+        props: PropsConteudo;
+      };
+      return elemento.props;
+    };
+
+    const escolherImagemValida = async () => {
+      const props = renderizar();
+      props.aoEscolherArquivo({ type: 'image/png' } as unknown as File);
+      await vi.waitFor(() => expect(estadoAtual.tipo).toBe('recortando'));
+      return renderizar();
+    };
+
+    return {
+      estadoAtual: () => estadoAtual,
+      eventos,
+      closePadrao,
+      revokeMock,
+      prepararMock,
+      renderizar,
+      escolherImagemValida,
+    };
+  }
+
+  it('exceção em prepararParaEnvio mostra ERRO_PREPARAR e não chama fetch', async () => {
+    const fetchMock = vi.fn();
+    vi.stubGlobal('fetch', fetchMock);
+    vi.stubGlobal('window', { location: { assign: vi.fn() } });
+
+    const tela = await montarTela({
+      prepararParaEnvio: () => Promise.reject(new Error('canvas falhou')),
+    });
+    const props = await tela.escolherImagemValida();
+    props.aoEnviar();
+
+    await vi.waitFor(() =>
+      expect(tela.estadoAtual()).toMatchObject({
+        tipo: 'recortando',
+        erro: 'Não consegui preparar a imagem. Recorte só a lista de lançamentos e tente de novo.',
+      }),
+    );
+    expect(fetchMock).not.toHaveBeenCalled();
+  });
+
+  it('resposta HTTP 413 mostra mensagem específica de tamanho excedido', async () => {
+    const fetchMock = vi.fn().mockResolvedValue({ status: 413 });
+    vi.stubGlobal('fetch', fetchMock);
+    vi.stubGlobal('window', { location: { assign: vi.fn() } });
+
+    const tela = await montarTela();
+    const props = await tela.escolherImagemValida();
+    props.aoEnviar();
+
+    await vi.waitFor(() =>
+      expect(tela.estadoAtual()).toMatchObject({
+        tipo: 'recortando',
+        erro: 'O print ficou grande demais. Recorte só a lista e tente de novo.',
+      }),
+    );
+    expect(fetchMock).toHaveBeenCalledTimes(1);
+  });
+
+  it('erro de rede (fetch rejeita) continua mostrando ERRO_REDE', async () => {
+    const fetchMock = vi.fn().mockRejectedValue(new TypeError('Failed to fetch'));
+    vi.stubGlobal('fetch', fetchMock);
+    vi.stubGlobal('window', { location: { assign: vi.fn() } });
+
+    const tela = await montarTela();
+    const props = await tela.escolherImagemValida();
+    props.aoEnviar();
+
+    await vi.waitFor(() =>
+      expect(tela.estadoAtual()).toMatchObject({
+        tipo: 'recortando',
+        erro: 'Não foi possível enviar agora. Confira sua conexão e toque em Enviar print.',
+      }),
+    );
+    expect(fetchMock).toHaveBeenCalledTimes(1);
+  });
+
+  it('escolher arquivo inválido após imagem aberta chama liberar() antes de ir para vazio', async () => {
+    const tela = await montarTela();
+    const props = await tela.escolherImagemValida();
+    tela.eventos.length = 0;
+
+    props.aoEscolherArquivo({ type: 'application/pdf' } as unknown as File);
+
+    await vi.waitFor(() =>
+      expect(tela.estadoAtual()).toEqual({
+        tipo: 'vazio',
+        erro: 'Este arquivo não é uma imagem aceita. Escolha um print em PNG, JPEG, HEIC ou WebP.',
+      }),
+    );
+    expect(tela.closePadrao).toHaveBeenCalledTimes(1);
+    expect(tela.revokeMock).toHaveBeenCalledWith('blob:previa-sintetica');
+    expect(tela.eventos).toEqual(['URL.revokeObjectURL', 'bitmap.close', 'estado:vazio']);
   });
 });

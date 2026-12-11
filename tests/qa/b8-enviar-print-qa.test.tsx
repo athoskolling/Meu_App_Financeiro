@@ -124,7 +124,7 @@ describe('QA B8: tamanho máximo', () => {
 
   it('a fonte de preparação confere o limite antes de devolver o JPEG', () => {
     const fonte = ler('src/components/importar/preparar-imagem.ts');
-    expect(fonte).toMatch(/cabeNoLimite\(limpo\.length\)/);
+    expect(fonte).toMatch(/cabeComFolga\(limpo\.length\)/);
     expect(fonte).toMatch(/LIMITES_UPLOAD\.tipoEnviado/);
   });
 });
@@ -191,7 +191,7 @@ describe('QA B8: removerMetadadosJpeg', () => {
 describe('QA B8: arquivo com metadados gerados pelo navegador', () => {
   it('o pipeline de preparação é a única via de envio (sem enviar o arquivo original)', () => {
     const tela = ler('src/components/importar/TelaEnviarPrint.tsx');
-    expect(tela).toMatch(/const jpeg = await prepararParaEnvio\(/);
+    expect(tela).toMatch(/jpeg = await prepararParaEnvio\(/);
     expect(tela).toMatch(/montarEnvio\(jpeg, capturadoEm\)/);
     expect(tela).not.toMatch(/montarEnvio\(arquivo/);
   });

@@ -2,7 +2,7 @@
 // limite de tamanho do contrato e limpa qualquer metadado que tenha sobrado.
 
 import { LIMITES_UPLOAD } from '../../contrato';
-import { cabeNoLimite, calcularAreaRecorte, removerMetadadosJpeg } from './envio-print';
+import { cabeComFolga, calcularAreaRecorte, removerMetadadosJpeg } from './envio-print';
 import type { MargensRecorte } from './envio-print';
 
 export interface ImagemLida {
@@ -56,7 +56,7 @@ export async function prepararParaEnvio(
       const blob = await paraJpeg(canvas, qualidade);
       if (!blob) return null;
       const limpo = removerMetadadosJpeg(new Uint8Array(await blob.arrayBuffer()));
-      if (cabeNoLimite(limpo.length)) {
+      if (cabeComFolga(limpo.length)) {
         return new Blob([limpo as BlobPart], { type: LIMITES_UPLOAD.tipoEnviado });
       }
     }

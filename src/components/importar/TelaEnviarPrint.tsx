@@ -25,6 +25,7 @@ const ERRO_ABRIR =
   'Não consegui abrir esta imagem. Tire o print de novo ou escolha um arquivo PNG ou JPEG.';
 const ERRO_PREPARAR =
   'Não consegui preparar a imagem. Recorte só a lista de lançamentos e tente de novo.';
+const ERRO_TAMANHO = 'O print ficou grande demais. Recorte só a lista e tente de novo.';
 const ERRO_REDE = 'Não foi possível enviar agora. Confira sua conexão e toque em Enviar print.';
 
 async function lerResultado(resposta: Response): Promise<ResultadoAcao> {
@@ -59,6 +60,7 @@ export function TelaEnviarPrint({ vm }: TelaEnviarPrintProps) {
     if (!arquivo) return;
     const validacao = validarTipoDoArquivo(arquivo);
     if (!validacao.ok) {
+      liberar();
       setEstado({ tipo: 'vazio', erro: validacao.mensagem });
       return;
     }
@@ -103,16 +105,26 @@ export function TelaEnviarPrint({ vm }: TelaEnviarPrintProps) {
       return;
     }
     setEstado({ tipo: 'enviando', previaUrl, margens, capturadoEm });
+    let jpeg: Blob | null;
     try {
-      const jpeg = await prepararParaEnvio(imagem.current, margens);
-      if (!jpeg) {
-        voltar(ERRO_PREPARAR);
-        return;
-      }
+      jpeg = await prepararParaEnvio(imagem.current, margens);
+    } catch {
+      voltar(ERRO_PREPARAR);
+      return;
+    }
+    if (!jpeg) {
+      voltar(ERRO_PREPARAR);
+      return;
+    }
+    try {
       const resposta = await fetch(ROTAS.enviarPrint, {
         method: 'POST',
         body: montarEnvio(jpeg, capturadoEm),
       });
+      if (resposta.status === 413) {
+        voltar(ERRO_TAMANHO);
+        return;
+      }
       const resultado = await lerResultado(resposta);
       if (!resultado.ok) {
         voltar(resultado.mensagem);
