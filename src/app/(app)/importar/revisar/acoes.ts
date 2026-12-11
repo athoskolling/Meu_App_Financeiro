@@ -11,6 +11,7 @@ import {
   type EditarLinhaImportadaEntrada,
   type ResultadoAcao,
 } from '../../../../contrato';
+import type { ResultadoRevisao } from '../../../../components/importar/revisao-acoes';
 import { obterFonte } from '../../../../composicao/fonte';
 
 function atualizarTela(resultado: ResultadoAcao): ResultadoAcao {
@@ -48,7 +49,7 @@ function plural(n: number, singular: string, pluralTexto: string): string {
 export async function descartarLinhasAcao(entrada: {
   importId: string;
   linhaIds: readonly string[];
-}): Promise<ResultadoAcao> {
+}): Promise<ResultadoRevisao> {
   const total = entrada.linhaIds.length;
   let removidas = 0;
   let falha: string | null = null;
@@ -82,6 +83,7 @@ export async function descartarLinhasAcao(entrada: {
       ok: false,
       mensagem:
         'Não foi possível confirmar quantas linhas foram descartadas. Atualize a página para ver o que foi gravado.',
+      precisaAtualizar: true,
     };
   }
   const motivo = `A linha seguinte não pôde ser descartada: ${semPontoFinal(falha ?? '')}.`;
