@@ -18,7 +18,7 @@ describe('B5: ações da tela Transações', () => {
     expect(extrairTags(html, 'details').length).toBeGreaterThanOrEqual(10);
     expect(html).toContain('Só esta transação');
     expect(html).toContain('Sempre este estabelecimento');
-    expect(html).toContain('as outras já existentes do mesmo estabelecimento');
+    expect(html).toContain('as outras parecidas do mesmo estabelecimento');
     expect(html).toContain('Salvar categoria');
     expect(html).toContain('aria-live="polite"');
     // A exclusão só aparece no segundo passo, depois do clique: ainda não está na página.

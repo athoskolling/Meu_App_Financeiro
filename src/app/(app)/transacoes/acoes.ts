@@ -45,7 +45,13 @@ export async function recategorizarAcao(entrada: RecategorizarEntrada): Promise<
   }
   try {
     const fonte = await obterFonte();
-    return atualizarTela(await fonte.recategorizar(entrada));
+    return atualizarTela(
+      await fonte.recategorizar({
+        transacaoId: texto(entrada.transacaoId),
+        categoriaId: texto(entrada.categoriaId),
+        alcance: entrada.alcance,
+      }),
+    );
   } catch {
     return { ok: false, mensagem: ERRO_ACAO_TRANSACAO };
   }
@@ -57,7 +63,7 @@ export async function excluirTransacaoAcao(
   if (texto(entrada?.transacaoId) === '') return ENTRADA_INVALIDA;
   try {
     const fonte = await obterFonte();
-    return atualizarTela(await fonte.excluirTransacao(entrada));
+    return atualizarTela(await fonte.excluirTransacao({ transacaoId: texto(entrada.transacaoId) }));
   } catch {
     return { ok: false, mensagem: ERRO_ACAO_TRANSACAO };
   }

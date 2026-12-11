@@ -48,6 +48,8 @@ export function TelaTransacoes({
       </div>
 
       <TabelaTransacoes
+        // Mês ou filtro novo: o aviso da ação anterior não vale mais.
+        key={[mes, vm.filtroConta, vm.filtroCategoria, vm.filtroBusca].join('|')}
         linhas={vm.linhas}
         mes={mes}
         categoriasEditaveis={vm.categoriasEditaveis}

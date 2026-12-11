@@ -25,7 +25,7 @@ interface AcoesTransacaoProps {
 
 export function AcoesTransacao({ linha, categorias, acoes }: AcoesTransacaoProps) {
   const id = useId();
-  const definirAviso = useDefinirAviso();
+  const { definir: definirAviso, focar: focarAviso } = useDefinirAviso();
   const [pendente, iniciar] = useTransition();
   const [erroCampo, setErroCampo] = useState<string | null>(null);
   const [confirmandoExclusao, setConfirmandoExclusao] = useState(false);
@@ -35,6 +35,13 @@ export function AcoesTransacao({ linha, categorias, acoes }: AcoesTransacaoProps
   const resumo = useRef<HTMLElement>(null);
   const moverFoco = useRef<'confirmar' | 'excluir' | null>(null);
 
+  function fechar() {
+    setConfirmandoExclusao(false);
+    setErroCampo(null);
+    if (detalhes.current) detalhes.current.open = false;
+    resumo.current?.focus();
+  }
+
   // Foco (WCAG 2.4.3): o botão clicado some ao trocar de passo, então o foco vai para o novo.
   useEffect(() => {
     if (moverFoco.current === 'confirmar') botaoConfirmar.current?.focus();
@@ -42,21 +49,38 @@ export function AcoesTransacao({ linha, categorias, acoes }: AcoesTransacaoProps
     moverFoco.current = null;
   }, [confirmandoExclusao]);
 
-  async function executar(chamada: () => ReturnType<AcoesTransacoes['excluir']>, padraoOk: string) {
+  async function executar(
+    chamada: () => ReturnType<AcoesTransacoes['excluir']>,
+    padraoOk: string,
+    excluindo = false,
+  ) {
     try {
       const resultado = await chamada();
       definirAviso({
         tipo: resultado.ok ? 'sucesso' : 'erro',
         texto: mensagemDoResultado(resultado, padraoOk),
       });
-      if (resultado.ok) setConfirmandoExclusao(false);
+      if (resultado.ok) {
+        setConfirmandoExclusao(false);
+        if (excluindo) focarAviso();
+      }
     } catch {
       definirAviso({ tipo: 'erro', texto: ERRO_ACAO_TRANSACAO });
     }
   }
 
   return (
-    <details ref={detalhes} className="mt-2">
+    <details
+      ref={detalhes}
+      name="acoes-transacao"
+      className="mt-2"
+      onKeyDown={(e) => {
+        if (e.key === 'Escape' && detalhes.current?.open) {
+          e.stopPropagation();
+          fechar();
+        }
+      }}
+    >
       <summary
         ref={resumo}
         className={`inline-flex min-h-[44px] cursor-pointer items-center text-[14px] font-semibold text-primaria underline ${FOCO}`}
@@ -68,14 +92,7 @@ export function AcoesTransacao({ linha, categorias, acoes }: AcoesTransacaoProps
       <div className="fixed inset-x-4 bottom-4 z-20 box-border grid max-h-[80vh] gap-5 overflow-y-auto rounded-[12px] border border-borda bg-superficie p-4 shadow-[0_8px_30px_rgba(0,0,0,0.25)] sm:static sm:z-auto sm:mt-2 sm:max-h-none sm:w-full sm:max-w-[26rem] sm:overflow-visible sm:shadow-none">
         <div className="flex items-start justify-between gap-3">
           <h3 className="m-0 text-[16px] font-semibold text-texto">{linha.descricao}</h3>
-          <button
-            type="button"
-            className={BOTAO}
-            onClick={() => {
-              if (detalhes.current) detalhes.current.open = false;
-              resumo.current?.focus();
-            }}
-          >
+          <button type="button" className={BOTAO} onClick={fechar}>
             Fechar
           </button>
         </div>

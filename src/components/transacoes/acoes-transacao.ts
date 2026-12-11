@@ -22,7 +22,7 @@ export const OPCOES_ALCANCE: readonly OpcaoAlcance[] = [
     valor: 'sempre_estabelecimento',
     rotulo: 'Sempre este estabelecimento',
     explicacao:
-      'Muda esta e as outras já existentes do mesmo estabelecimento que você não alterou à mão, e os próximos já chegam nessa categoria.',
+      'Muda esta e as outras parecidas do mesmo estabelecimento que você não alterou à mão, e os próximos já chegam nessa categoria.',
   },
 ];
 
