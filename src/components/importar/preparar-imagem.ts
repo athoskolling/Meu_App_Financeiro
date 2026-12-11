@@ -31,6 +31,18 @@ export async function prepararParaEnvio(
   imagem: ImagemLida,
   margens: MargensRecorte,
 ): Promise<Blob | null> {
+  try {
+    return await prepararSemTratarErro(imagem, margens);
+  } catch {
+    // Falha ao preparar (por exemplo, toBlob devolveu PNG): a tela mostra o erro de preparo.
+    return null;
+  }
+}
+
+async function prepararSemTratarErro(
+  imagem: ImagemLida,
+  margens: MargensRecorte,
+): Promise<Blob | null> {
   const area = calcularAreaRecorte(imagem.largura, imagem.altura, margens);
   for (const escala of ESCALAS) {
     const canvas = document.createElement('canvas');
