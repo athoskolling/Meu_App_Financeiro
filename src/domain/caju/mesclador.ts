@@ -38,11 +38,17 @@ export interface LinhaCasada {
   incoming: LinhaValida;
 }
 
+/** Por que o caso foi para a revisão. Só do domínio: não faz parte do contrato com a tela. */
+export type MotivoAmbiguidade =
+  'ancora-fraca' | 'encaixe-alternativo' | 'existente-contido' | 'linha-com-problema';
+
 export interface ResultadoConciliacao {
   newRows: Linha[];
   anchor: Ancora | null;
   gapWarning: boolean;
   ambiguous: boolean;
+  /** Presente só quando `ambiguous`. */
+  motivo?: MotivoAmbiguidade;
   /** Pares casados na âncora, para a A35 atualizar pendente que virou efetivado. Vazio se `ambiguous`. */
   matched: LinhaCasada[];
 }
@@ -131,7 +137,62 @@ export function reconcileWithExisting(
     }
   }
 
-  if (encaixes.length === 0) return { ...vazio, newRows: [...incoming], gapWarning: true };
+  if (encaixes.length === 0) {
+    const todas = [...incoming];
+    // Bug 2: o existente inteiro aparece no meio do lote. Há encaixe; o que vem depois é novo.
+    // O que vem antes pode já existir antes do `existingTail`. Se o existente tem menos linhas que
+    // `TAMANHO_EXISTING_TAIL`, ele é a história toda (o chamador passa tudo): então o que vem antes
+    // é novo também. Se não, fica de fora da sugestão (a revisão decide). Sempre `ambiguous`.
+    for (let p = incoming.length - existingTail.length; p >= 1; p -= 1) {
+      if (existingTail.every((e, k) => mesmaLinha(e, incoming[p + k] as Linha))) {
+        const fim = p + existingTail.length;
+        const historiaToda = existingTail.length < TAMANHO_EXISTING_TAIL;
+        return {
+          newRows: historiaToda
+            ? [...incoming.slice(0, p), ...incoming.slice(fim)]
+            : incoming.slice(fim),
+          anchor: {
+            length: existingTail.length,
+            existingStart: 0,
+            incomingEnd: fim,
+            forte: ehForte(existingTail.length, existingTail, 0, incoming.slice(p)),
+          },
+          gapWarning: false,
+          ambiguous: true,
+          motivo: 'existente-contido',
+          matched: [],
+        };
+      }
+    }
+    // Bug 3: linha com problema vale como coringa só para decidir se há encaixe; nunca conta como igual.
+    for (let sv = 0; sv < existingTail.length; sv += 1) {
+      const length = Math.min(existingTail.length - sv, incoming.length);
+      if (length < 2) break;
+      let reais = 0;
+      let ok = true;
+      for (let k = 0; k < length; k += 1) {
+        const e = existingTail[sv + k] as Linha;
+        const i = incoming[k] as Linha;
+        if (!valida(e) || !valida(i)) continue;
+        if (!mesmaLinha(e, i)) {
+          ok = false;
+          break;
+        }
+        reais += 1;
+      }
+      if (ok && reais >= 1) {
+        return {
+          newRows: incoming.slice(length),
+          anchor: { length, existingStart: sv, incomingEnd: length, forte: false },
+          gapWarning: false,
+          ambiguous: true,
+          motivo: 'linha-com-problema',
+          matched: [],
+        };
+      }
+    }
+    return { ...vazio, newRows: todas, gapWarning: true };
+  }
 
   // Maior sobreposição; em empate, o encaixe mais perto do fim do que existe.
   let melhor = encaixes[0] as Ancora;
@@ -143,8 +204,11 @@ export function reconcileWithExisting(
       melhor = e;
     }
   }
-  const outroForte = encaixes.some((e) => e !== melhor && e.forte);
-  const ambiguous = !melhor.forte || outroForte;
+  // Qualquer outro encaixe (forte ou fraco) que daria `newRows` diferente, ou outro encaixe forte,
+  // deixa o caso ambíguo: sem hora, "reenvio" e "lançamentos novos iguais" não se separam (bug 1).
+  const alternativo = encaixes.some((e) => e !== melhor && (e.length !== melhor.length || e.forte));
+  const ambiguous = !melhor.forte || alternativo;
+  const motivo: MotivoAmbiguidade = !melhor.forte ? 'ancora-fraca' : 'encaixe-alternativo';
 
   const matched: LinhaCasada[] = [];
   if (!ambiguous) {
@@ -166,6 +230,7 @@ export function reconcileWithExisting(
     anchor: melhor,
     gapWarning: false,
     ambiguous,
+    ...(ambiguous ? { motivo } : {}),
     matched,
   };
 }

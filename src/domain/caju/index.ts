@@ -22,6 +22,7 @@ export {
   type LinhaCasada,
   type LinhaComProblema,
   type LinhaValida,
+  type MotivoAmbiguidade,
   type ResultadoConciliacao,
   type ResultadoMescla,
 } from './mesclador';

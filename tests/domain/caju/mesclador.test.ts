@@ -177,8 +177,30 @@ describe('reconcileWithExisting (bordas)', () => {
   it('linha com problema no meio da sobreposição quebra o encaixe, sem perder linha', () => {
     const p: Linha = { problema: 'valor-invalido', posicao: 2 };
     const r = reconcileWithExisting([A, B, C, D, E], [C, p, E, F]);
-    expect(r.gapWarning).toBe(true);
-    expect(r.newRows).toHaveLength(4);
+    expect(r.gapWarning).toBe(false);
+    expect(r.ambiguous).toBe(true);
+    expect(r.motivo).toBe('linha-com-problema');
+    expect(r.newRows).toEqual([F]);
+  });
+  it('bug 1: cafés iguais sem hora na borda vão para a revisão, nunca perdem lançamento calado', () => {
+    const cafe = l('Cafe', -800);
+    const r = reconcileWithExisting([cafe, cafe, cafe], [cafe, cafe, cafe, D]);
+    expect(r.ambiguous).toBe(true);
+    expect(r.motivo).toBe('encaixe-alternativo');
+    expect(r.gapWarning).toBe(false);
+  });
+  it('bug 2: o fim do existente no meio do lote não vira lacuna nem duplica', () => {
+    const r = reconcileWithExisting([C, D], [A, B, C, D, E]);
+    expect(r.gapWarning).toBe(false);
+    expect(r.ambiguous).toBe(true);
+    expect(r.motivo).toBe('existente-contido');
+    expect(nomes(r.newRows)).toEqual(['A', 'B', 'E']);
+  });
+  it('bug 3: marcador de problema no lugar de uma linha do meio da sobreposição vai para a revisão', () => {
+    const r = reconcileWithExisting([A, B, C, D, E], [B, { problema: 'valor-invalido' }, D]);
+    expect(r.gapWarning).toBe(false);
+    expect(r.ambiguous).toBe(true);
+    expect(r.matched).toEqual([]);
   });
   it('linha com problema depois da âncora segue como nova', () => {
     const p: Linha = { problema: 'valor-invalido' };

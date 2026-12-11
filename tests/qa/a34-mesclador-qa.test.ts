@@ -275,20 +275,23 @@ describe('A. marcador de problema e bordas', () => {
     expect(r.matched.every((m) => m.incoming.description !== undefined)).toBe(true);
   });
 
-  it('problema dentro da sobreposição: não casa, e a lacuna é avisada (nada descartado)', () => {
+  it('problema dentro da sobreposição: não casa, e o caso vai para a revisão (bug 3)', () => {
     const ex = [L('A'), L('B'), L('C')];
     const inc = [L('A'), P(1), L('C'), L('D')];
     const r = reconcileWithExisting(ex, inc);
-    expect(r.gapWarning).toBe(true);
-    expect(r.newRows).toEqual(inc);
+    expect(r.gapWarning).toBe(false);
+    expect(r.ambiguous).toBe(true);
+    expect(r.motivo).toBe('linha-com-problema');
+    expect(r.newRows).toEqual([L('D')]);
     expect(r.matched).toEqual([]);
   });
 
-  it('print contido com linha com problema dentro: não casa, vira lacuna avisada (não some em silêncio)', () => {
+  it('print contido com linha com problema dentro: não casa e vai para a revisão (não some em silêncio)', () => {
     const ex = [L('A'), L('B'), L('C'), L('D'), L('E')];
     const inc = [L('B'), P(3), L('D')];
     const r = reconcileWithExisting(ex, inc);
-    expect(r.gapWarning).toBe(true);
+    expect(r.gapWarning).toBe(false);
+    expect(r.ambiguous).toBe(true);
     expect(r.matched).toEqual([]);
   });
 
@@ -552,12 +555,24 @@ describe('D. riscos (documentados, não corrigidos aqui)', () => {
     expect(r.ambiguous || r.gapWarning || JSON.stringify(r.newRows) === certo).toBe(true);
   });
 
-  it('D2: lote contém o fim do existente, mas começa antes dele (sem encaixe): aviso de lacuna, e a tela não pode dizer que falta print', () => {
-    // Não é perda: o aviso sai e nada é descartado. Documenta o aviso falso para a tela (B9).
+  it('D2 (bug 2): o fim do existente aparece no meio do lote: revisão, sem aviso falso de lacuna e sem duplicar C e D', () => {
+    // Existente curto (menos de 60 linhas) é a história toda: o que vem antes do encaixe também é novo.
     const existente = [L('C'), L('D')];
     const lote = [L('A'), L('B'), L('C'), L('D'), L('E')];
     const r = reconcileWithExisting(existente, lote);
-    expect(r.gapWarning).toBe(true);
-    expect(r.newRows).toEqual(lote);
+    expect(r.gapWarning).toBe(false);
+    expect(r.ambiguous).toBe(true);
+    expect(r.motivo).toBe('existente-contido');
+    expect(r.newRows).toEqual([L('A'), L('B'), L('E')]);
+    expect(r.anchor).toMatchObject({ length: 2, existingStart: 0, incomingEnd: 4 });
+  });
+
+  it('D2b (bug 2): com o existente de 60 linhas (pode haver mais antes), só o que vem depois é sugerido', () => {
+    const existente = Array.from({ length: 60 }, (_, i) => L(`Z${i}`, -100 - i));
+    const lote = [L('A'), ...existente, L('E')];
+    const r = reconcileWithExisting(existente, lote);
+    expect(r.gapWarning).toBe(false);
+    expect(r.ambiguous).toBe(true);
+    expect(r.newRows).toEqual([L('E')]);
   });
 });
