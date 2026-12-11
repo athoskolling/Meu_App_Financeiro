@@ -91,7 +91,7 @@ As linhas novas seguem para `assignIdentities` no modo `incremental` (spec 5.4).
 
 ## Emenda 1: casos que o QA da A34 achou (11/12/2026, proposta)
 
-O QA da A34 achou três casos em que as regras acima **perdiam um lançamento sem avisar** ou davam um aviso enganoso. O código da A34 já segue esta emenda. Ela endurece as regras sempre para o lado seguro: mais casos vão para a sua revisão e nenhum lançamento entra ou some sem você ver.
+O QA da A34 achou quatro casos em que as regras acima **perdiam um lançamento sem avisar** ou davam um aviso enganoso. O código da A34 já segue esta emenda. Ela endurece as regras sempre para o lado seguro: mais casos vão para a sua revisão e nenhum lançamento entra ou some sem você ver.
 
 1. **Encaixe alternativo (substitui o item 2 da seção 5).** O caso vai para a revisão quando **qualquer outro encaixe válido**, de 1 linha ou mais, forte **ou fraco**, daria um resultado diferente. Também vai para a revisão quando existe outro encaixe forte, mesmo que o resultado seja igual.
    - Exemplo do QA: no banco há 3 cafés iguais, sem hora. Chega um print com 3 cafés e uma linha nova X. A regra antiga escolhia o encaixe de 3 cafés e descartava um café que podia ser real, sem nenhum aviso.
@@ -101,6 +101,12 @@ O QA da A34 achou três casos em que as regras acima **perdiam um lançamento se
    - As linhas antes do trecho só entram na sugestão se o que já existe tiver menos de 60 linhas, ou seja, se for a história toda. A A35 precisa passar o histórico inteiro quando ele tiver menos de 60 linhas.
 3. **Linha com problema dentro da sobreposição.** Se existir um encaixe tratando a linha com problema como "qualquer coisa", o caso vai para a revisão, e não aparece aviso de lacuna. A linha com problema continua sem contar para a força da âncora.
 
-Quando vai para a revisão, o resultado traz o motivo: `ancora-fraca`, `encaixe-alternativo`, `existente-contido` ou `linha-com-problema`. O campo é só do domínio e o contrato não muda. A tela (B9 e A35) usa esse motivo para explicar o caso.
+4. **Âncora feita de linhas repetidas sem hora.** Se a âncora escolhida só tem linhas sem hora e alguma linha se repete dentro dela (por exemplo, quatro cafés iguais), o caso vai para a revisão, mesmo que a âncora seja forte e única.
+   - Exemplo do QA (segunda rodada): no banco há 4 pães e 1 café; chega um print com 2 pães, 2 cafés e 2 linhas M. A regra escolhia uma âncora forte que atravessava uma lacuna real e descartava linhas sem aviso.
+   - Com linhas distintas, ou com hora, o comportamento não muda.
+
+No caso do item 2 com 60 linhas ou mais no banco, o resultado também traz as linhas do print que ficaram **fora da sugestão** (campo `foraDaSugestao`), para a tela mostrá-las e você decidir.
+
+Quando vai para a revisão, o resultado traz o motivo: `ancora-fraca`, `encaixe-alternativo`, `existente-contido`, `linha-com-problema` ou `ancora-repetida`. O campo é só do domínio e o contrato não muda. A tela (B9 e A35) usa esse motivo para explicar o caso.
 
 **Pergunta ao dono:** aprova a emenda? A proposta do cto é **sim**. Se os prints reais (A30) mostrarem que o Caju tem a hora de cada lançamento, o item 1 quase nunca vai acontecer.
