@@ -515,3 +515,65 @@ describe('B10 QA: rota do envio', () => {
     expect(ROTAS.enviarPrint).toBe('/api/importar/print');
   });
 });
+
+// Rodada 2 (correção 1912e4f): toBlob que devolve null numa escala passa para a próxima, em vez de abortar.
+describe('B10 QA r2: toBlob nulo tenta a próxima escala', () => {
+  /** Canvas falso: `toBlob` devolve null nas escalas em `escalasNulas` (largura do canvas) e JPEG pequeno nas outras. */
+  function canvasFalso(escalasNulas: readonly number[], tamanho = 1_000_000) {
+    const chamadas: { largura: number; qualidade: number }[] = [];
+    let largura = 0;
+    const canvas = {
+      get width() {
+        return largura;
+      },
+      set width(v: number) {
+        largura = v;
+      },
+      height: 0,
+      getContext: () => ({ fillRect: () => {}, drawImage: () => {}, fillStyle: '' }),
+      toBlob: (cb: (b: Blob | null) => void, _t: string, qualidade: number) => {
+        chamadas.push({ largura, qualidade });
+        if (escalasNulas.includes(largura)) {
+          cb(null);
+          return;
+        }
+        const bytes = new Uint8Array(tamanho);
+        bytes.set([0xff, 0xd8, 0xff, 0xda, 0, 2]);
+        cb(new Blob([bytes]));
+      },
+    };
+    return { canvas, chamadas };
+  }
+
+  const imagem = { bitmap: {} as ImageBitmap, largura: 800, altura: 600 };
+
+  it('toBlob nulo na escala 1 pula para a escala 0,75 e devolve o JPEG que coube', async () => {
+    // Imagem 800x600 sem corte: escala 1 = 800 px de largura; escala 0,75 = 600 px.
+    const { canvas, chamadas } = canvasFalso([800]);
+    vi.stubGlobal('document', { createElement: () => canvas });
+    try {
+      const saida = await prepararParaEnvio(imagem, MARGENS_INICIAIS);
+      expect(saida).not.toBeNull();
+      expect(saida?.size).toBe(1_000_000);
+      // Na escala 1 só uma tentativa (a que veio nula); depois a escala 0,75 com a 1ª qualidade.
+      expect(chamadas).toEqual([
+        { largura: 800, qualidade: 0.9 },
+        { largura: 600, qualidade: 0.9 },
+      ]);
+    } finally {
+      vi.unstubAllGlobals();
+    }
+  });
+
+  it('toBlob nulo em todas as escalas: tenta as 4 escalas, uma vez cada, e devolve null sem lançar', async () => {
+    const { canvas, chamadas } = canvasFalso([800, 600, 400, 280]);
+    vi.stubGlobal('document', { createElement: () => canvas });
+    try {
+      const saida = await prepararParaEnvio(imagem, MARGENS_INICIAIS);
+      expect(saida).toBeNull();
+      expect(chamadas.map((c) => c.largura)).toEqual([800, 600, 400, 280]);
+    } finally {
+      vi.unstubAllGlobals();
+    }
+  });
+});
