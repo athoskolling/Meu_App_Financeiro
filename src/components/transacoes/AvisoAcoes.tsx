@@ -2,15 +2,22 @@
 
 import { createContext, useContext, useMemo, useRef, useState, type ReactNode } from 'react';
 
+export interface AvisoAcao {
+  tipo: 'sucesso' | 'erro';
+  texto: string;
+}
+
 interface ControleAviso {
-  /** Mostra o resultado de uma ação que deu certo; o erro fica na própria folha de ações. */
-  definir: (aviso: string) => void;
+  definir: (aviso: AvisoAcao) => void;
+  /** Tira o resultado da ação anterior quando outra começa. */
+  limpar: () => void;
   /** Leva o foco do teclado à região de aviso (a folha de ações fecha e a linha excluída já não existe). */
   focar: () => void;
 }
 
 const ContextoAviso = createContext<ControleAviso>({
   definir: () => undefined,
+  limpar: () => undefined,
   focar: () => undefined,
 });
 
@@ -24,7 +31,7 @@ export function useDefinirAviso() {
  * remonta o parágrafo (`key`), então duas mensagens iguais seguidas são anunciadas de novo.
  */
 export function ProvedorAviso({ children }: { children: ReactNode }) {
-  const [estado, setEstado] = useState<{ aviso: string | null; n: number }>({
+  const [estado, setEstado] = useState<{ aviso: AvisoAcao | null; n: number }>({
     aviso: null,
     n: 0,
   });
@@ -32,6 +39,7 @@ export function ProvedorAviso({ children }: { children: ReactNode }) {
   const controle = useMemo<ControleAviso>(
     () => ({
       definir: (aviso) => setEstado((atual) => ({ aviso, n: atual.n + 1 })),
+      limpar: () => setEstado((atual) => ({ ...atual, aviso: null })),
       focar: () => regiao.current?.focus(),
     }),
     [],
@@ -50,9 +58,13 @@ export function ProvedorAviso({ children }: { children: ReactNode }) {
         {aviso ? (
           <p
             key={n}
-            className="mt-4 mb-0 rounded-[8px] border border-confere bg-confere-fundo px-3 py-2 font-medium text-texto"
+            className={`mt-4 mb-0 rounded-[8px] border px-3 py-2 font-medium text-texto ${
+              aviso.tipo === 'erro'
+                ? 'border-erro-borda bg-erro-fundo'
+                : 'border-confere bg-confere-fundo'
+            }`}
           >
-            {aviso}
+            {aviso.texto}
           </p>
         ) : null}
       </div>

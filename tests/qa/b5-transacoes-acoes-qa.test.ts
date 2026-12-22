@@ -251,6 +251,8 @@ describe('QA B5 rodada 3: foco depois de excluir', () => {
       new URL('../../src/components/transacoes/AcoesTransacao.tsx', import.meta.url),
       'utf8',
     );
-    expect(fonte).toMatch(/definirAviso\([^;]*;\s*recolher\(\);\s*focarAviso\(\);/);
+    expect(fonte).toMatch(
+      /definirAviso\(\{ tipo: 'sucesso'[^;]*;\s*recolher\(\);\s*focarAviso\(\);/,
+    );
   });
 });

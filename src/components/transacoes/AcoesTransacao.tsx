@@ -12,6 +12,11 @@ import {
 } from './acoes-transacao';
 import { useDefinirAviso } from './AvisoAcoes';
 
+interface Erro {
+  em: 'categoria' | 'exclusao';
+  texto: string;
+}
+
 const FOCO =
   'focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-destaque';
 const BOTAO = `inline-flex min-h-[44px] cursor-pointer items-center justify-center rounded-[8px] border-[1.5px] border-texto bg-transparent px-4 text-[15px] font-semibold text-texto transition-colors hover:bg-superficie-sutil disabled:cursor-not-allowed disabled:opacity-60 ${FOCO}`;
@@ -23,22 +28,27 @@ interface AcoesTransacaoProps {
   acoes: AcoesTransacoes;
 }
 
-function ErroAcao({ texto }: { texto: string }) {
+/** Recebe o foco: o botão usado ficou desabilitado durante o envio e o perdeu. */
+function ErroAcao({ erro }: { erro: Erro }) {
+  const paragrafo = useRef<HTMLParagraphElement>(null);
+  useEffect(() => paragrafo.current?.focus(), [erro]);
   return (
     <p
+      ref={paragrafo}
+      tabIndex={-1}
       role="alert"
       className="m-0 rounded-[8px] border border-erro-borda bg-erro-fundo px-3 py-2 text-texto"
     >
-      {texto}
+      {erro.texto}
     </p>
   );
 }
 
 export function AcoesTransacao({ linha, categorias, acoes }: AcoesTransacaoProps) {
   const id = useId();
-  const { definir: definirAviso, focar: focarAviso } = useDefinirAviso();
+  const { definir: definirAviso, limpar: limparAviso, focar: focarAviso } = useDefinirAviso();
   const [pendente, iniciar] = useTransition();
-  const [erro, setErro] = useState<{ em: 'categoria' | 'exclusao'; texto: string } | null>(null);
+  const [erro, setErro] = useState<Erro | null>(null);
   const [confirmandoExclusao, setConfirmandoExclusao] = useState(false);
   const botaoConfirmar = useRef<HTMLButtonElement>(null);
   const botaoExcluir = useRef<HTMLButtonElement>(null);
@@ -64,25 +74,35 @@ export function AcoesTransacao({ linha, categorias, acoes }: AcoesTransacaoProps
     moverFoco.current = null;
   }, [confirmandoExclusao]);
 
+  function enviar(
+    chamada: () => ReturnType<AcoesTransacoes['excluir']>,
+    padraoOk: string,
+    em: Erro['em'],
+  ) {
+    // Fora da transição, para o resultado anterior sumir já no começo do envio.
+    setErro(null);
+    limparAviso();
+    iniciar(() => executar(chamada, padraoOk, em));
+  }
+
   async function executar(
     chamada: () => ReturnType<AcoesTransacoes['excluir']>,
     padraoOk: string,
-    em: 'categoria' | 'exclusao',
+    em: Erro['em'],
   ) {
-    setErro(null);
     const resultado = await chamada().catch(() => null);
     if (!resultado?.ok) {
-      // O erro fica ao lado do botão usado: no celular a folha cobre o aviso da lista.
-      setErro({
-        em,
-        texto: resultado
-          ? mensagemDoResultado(resultado, ERRO_ACAO_TRANSACAO)
-          : ERRO_ACAO_TRANSACAO,
-      });
+      const texto = resultado
+        ? mensagemDoResultado(resultado, ERRO_ACAO_TRANSACAO)
+        : ERRO_ACAO_TRANSACAO;
+      // Folha aberta: o erro fica ao lado do botão usado, porque no celular ela cobre o aviso da
+      // lista. Folha fechada durante o envio: só o aviso da lista está à vista.
+      if (detalhes.current?.open) setErro({ em, texto });
+      else definirAviso({ tipo: 'erro', texto: `${linha.descricao}: ${texto}` });
       return;
     }
     // O botão usado ficou desabilitado e perdeu o foco (ou a linha sumiu): o aviso o recebe.
-    definirAviso(mensagemDoResultado(resultado, padraoOk));
+    definirAviso({ tipo: 'sucesso', texto: mensagemDoResultado(resultado, padraoOk) });
     recolher();
     focarAviso();
   }
@@ -136,12 +156,10 @@ export function AcoesTransacao({ linha, categorias, acoes }: AcoesTransacaoProps
               setErro({ em: 'categoria', texto: validacao.mensagem });
               return;
             }
-            iniciar(() =>
-              executar(
-                () => acoes.recategorizar(validacao.entrada),
-                'Categoria alterada.',
-                'categoria',
-              ),
+            enviar(
+              () => acoes.recategorizar(validacao.entrada),
+              'Categoria alterada.',
+              'categoria',
             );
           }}
         >
@@ -150,6 +168,8 @@ export function AcoesTransacao({ linha, categorias, acoes }: AcoesTransacaoProps
               Nova categoria
             </label>
             <select
+              // `defaultValue` só vale ao montar: categoria mudada por outra linha remonta o campo.
+              key={linha.categoriaId ?? ''}
               id={`${id}-cat`}
               name="categoria"
               defaultValue={linha.categoriaId ?? ''}
@@ -192,7 +212,7 @@ export function AcoesTransacao({ linha, categorias, acoes }: AcoesTransacaoProps
             ))}
           </fieldset>
 
-          {erro?.em === 'categoria' ? <ErroAcao texto={erro.texto} /> : null}
+          {erro?.em === 'categoria' ? <ErroAcao erro={erro} /> : null}
 
           <div>
             <button type="submit" disabled={pendente} className={BOTAO}>
@@ -209,7 +229,7 @@ export function AcoesTransacao({ linha, categorias, acoes }: AcoesTransacaoProps
                   Excluir &quot;{linha.descricao}&quot; ({linha.valorFormatado})?
                 </p>
                 <p className="m-0 text-[14px] text-texto-suave">{TEXTO_EXCLUSAO}</p>
-                {erro?.em === 'exclusao' ? <ErroAcao texto={erro.texto} /> : null}
+                {erro?.em === 'exclusao' ? <ErroAcao erro={erro} /> : null}
                 <div className="flex flex-wrap gap-3">
                   <button
                     ref={botaoConfirmar}
@@ -217,12 +237,10 @@ export function AcoesTransacao({ linha, categorias, acoes }: AcoesTransacaoProps
                     disabled={pendente}
                     className={BOTAO_PERIGO}
                     onClick={() =>
-                      iniciar(() =>
-                        executar(
-                          () => acoes.excluir({ transacaoId: linha.id }),
-                          'Lançamento excluído.',
-                          'exclusao',
-                        ),
+                      enviar(
+                        () => acoes.excluir({ transacaoId: linha.id }),
+                        'Lançamento excluído.',
+                        'exclusao',
                       )
                     }
                   >

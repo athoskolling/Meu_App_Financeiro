@@ -40,6 +40,8 @@ export function FormularioLancamento({
   const [versao, setVersao] = useState(0);
   const [pendente, iniciar] = useTransition();
   const formulario = useRef<HTMLFormElement>(null);
+  const confirmacao = useRef<HTMLParagraphElement>(null);
+  const alerta = useRef<HTMLParagraphElement>(null);
 
   function enviar(e: React.SyntheticEvent<HTMLFormElement>) {
     e.preventDefault();
@@ -57,14 +59,21 @@ export function FormularioLancamento({
     });
   }
 
-  // Depois de um erro, leva o foco ao primeiro campo inválido, uma vez por resposta.
+  // Leva o foco à confirmação ou, num erro, ao primeiro campo inválido, uma vez por resposta.
   // Espera a transição acabar: enquanto pendente, os campos estão desabilitados.
   const jaFocou = useRef<Estado | null>(null);
   useEffect(() => {
-    if (pendente || !estado || estado.resultado.ok || jaFocou.current === estado) return;
+    if (pendente || !estado || jaFocou.current === estado) return;
     jaFocou.current = estado;
+    if (estado.resultado.ok) {
+      confirmacao.current?.focus();
+      return;
+    }
     const nome = alvoDoFocoErro(estado.resultado.campos);
-    if (!nome) return;
+    if (!nome) {
+      alerta.current?.focus();
+      return;
+    }
     const invalido = formulario.current?.querySelector<HTMLElement>(
       `[name="${nome}"][aria-invalid="true"], [role="radiogroup"][aria-invalid="true"]`,
     );
@@ -225,6 +234,8 @@ export function FormularioLancamento({
 
       {falha ? (
         <p
+          ref={alerta}
+          tabIndex={-1}
           role="alert"
           className="m-0 rounded-[8px] border border-erro-borda bg-erro-fundo px-3 py-2 text-texto sm:col-span-2"
         >
@@ -232,7 +243,12 @@ export function FormularioLancamento({
         </p>
       ) : null}
       {estado?.resultado.ok ? (
-        <p role="status" className="m-0 text-texto-suave sm:col-span-2">
+        <p
+          ref={confirmacao}
+          tabIndex={-1}
+          role="status"
+          className="m-0 rounded-[8px] border border-confere bg-confere-fundo px-3 py-2 font-medium text-texto sm:col-span-2"
+        >
           {estado.resultado.mensagem ?? 'Lançamento salvo.'}
         </p>
       ) : null}

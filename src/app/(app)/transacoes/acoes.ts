@@ -92,6 +92,7 @@ export async function criarLancamentoAcao(
   if (!resultado.ok) return resultado;
   revalidatePath(PAGINAS.transacoes);
   const destino = destinoSeguro(resultado.redirecionarPara);
-  if (destino) redirect(destino);
+  // Já nesta tela, redirecionar só apagaria a confirmação; a lista é relida pelo revalidatePath.
+  if (destino && destino !== PAGINAS.transacoes) redirect(destino);
   return resultado;
 }

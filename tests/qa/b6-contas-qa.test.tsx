@@ -20,6 +20,7 @@ vi.mock('react', async (importOriginal) => {
   };
 });
 
+vi.mock('next/cache', () => ({ revalidatePath: vi.fn() }));
 vi.mock('../../src/composicao/fonte', () => ({
   obterFonte: mockObterFonte,
 }));
@@ -268,7 +269,7 @@ describe('QA B6: sincronizarAgoraAcao — delegação e bordas', () => {
     expect(r3).toEqual({ ok: false, mensagem: 'Limite temporário atingido.' });
   });
 
-  it('não engole erro caso fonte.sincronizarAgora rejeite', async () => {
+  it('exceção da fonte vira mensagem sem detalhe técnico (o botão está no cabeçalho de toda tela)', async () => {
     const sincronizarAgora = vi
       .fn<FonteDeDados['sincronizarAgora']>()
       .mockRejectedValueOnce(new Error('Falha de rede sintética'));
@@ -278,7 +279,9 @@ describe('QA B6: sincronizarAgoraAcao — delegação e bordas', () => {
       sincronizarAgora,
     });
 
-    await expect(sincronizarAgoraAcao()).rejects.toThrow('Falha de rede sintética');
+    const resultado = await sincronizarAgoraAcao();
+    expect(resultado.ok).toBe(false);
+    expect(resultado.mensagem).not.toContain('Falha de rede sintética');
   });
 });
 

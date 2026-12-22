@@ -262,10 +262,17 @@ describe('B4 QA: server action criarLancamentoAcao (critérios 2 e 3, item 6)', 
   });
 
   it('sucesso com redirecionarPara interno: redireciona para ele', async () => {
-    fonteFalsa.criarLancamento.mockResolvedValue({ ok: true, redirecionarPara: '/transacoes' });
+    fonteFalsa.criarLancamento.mockResolvedValue({ ok: true, redirecionarPara: '/contas' });
     await expect(acoes.criarLancamentoAcao(null, formulario({ valor: '1,00' }))).rejects.toThrow(
-      'NEXT_REDIRECT /transacoes',
+      'NEXT_REDIRECT /contas',
     );
+  });
+
+  it('sucesso com destino na própria tela: devolve a confirmação em vez de redirecionar', async () => {
+    const salvo = { ok: true, mensagem: 'Lançamento salvo.', redirecionarPara: '/transacoes' };
+    fonteFalsa.criarLancamento.mockResolvedValue(salvo);
+    expect(await acoes.criarLancamentoAcao(null, formulario({ valor: '1,00' }))).toEqual(salvo);
+    expect(navegacao.redirect).not.toHaveBeenCalled();
   });
 
   it.each(['//evil.com', 'https://evil.com', 'http://evil.com'])(

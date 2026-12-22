@@ -15,6 +15,7 @@ vi.mock('react', async (importOriginal) => {
   };
 });
 
+vi.mock('next/cache', () => ({ revalidatePath: vi.fn() }));
 vi.mock('../../src/composicao/fonte', () => ({
   obterFonte: mockObterFonte,
 }));
