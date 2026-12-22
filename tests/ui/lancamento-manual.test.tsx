@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { redirect } from 'next/navigation';
+import { redirect, unstable_rethrow } from 'next/navigation';
 import { renderToStaticMarkup } from 'react-dom/server';
 import PaginaTransacoes from '../../src/app/(app)/transacoes/page';
 import { FormularioLancamento } from '../../src/components/lancamento/FormularioLancamento';
@@ -115,5 +115,13 @@ describe('B4: lançamento manual', () => {
     expect(falha.mensagem).toContain('Não foi possível confirmar');
     const ok = { ok: true, mensagem: 'Salvo.' } as const;
     expect(await enviarLancamento(() => Promise.resolve(ok))).toBe(ok);
+  });
+
+  it('erro de redirecionamento do Next segue adiante; erro comum não', () => {
+    const redirecionamento = Object.assign(new Error('NEXT_REDIRECT'), {
+      digest: 'NEXT_REDIRECT;push;/transacoes;307;',
+    });
+    expect(() => unstable_rethrow(redirecionamento)).toThrow(redirecionamento);
+    expect(() => unstable_rethrow(new Error('rede caiu'))).not.toThrow();
   });
 });
