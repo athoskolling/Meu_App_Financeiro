@@ -91,7 +91,7 @@ describe('B7: contraste do vermelho de destaque', () => {
 
   it('o tom claro (destaque-forte), abaixo de 4,5:1, não é usado com texto', () => {
     const telas = readdirSync('src', { recursive: true, encoding: 'utf8' })
-      .filter((nome) => nome.endsWith('.tsx'))
+      .filter((nome) => /\.tsx?$/.test(nome))
       .filter((nome) => readFileSync(`src/${nome}`, 'utf8').includes('destaque-forte'));
     expect(telas).toEqual([]);
   });
