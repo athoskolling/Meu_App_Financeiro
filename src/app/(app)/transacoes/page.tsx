@@ -3,6 +3,7 @@ import { TelaTransacoes } from '../../../components/transacoes/TelaTransacoes';
 import { obterFonte } from '../../../composicao/fonte';
 import { PARAMETROS_URL } from '../../../contrato';
 import { lerMesParametro, lerTextoParametro } from '../parametros';
+import { excluirTransacaoAcao, recategorizarAcao } from './acoes';
 
 export const metadata: Metadata = {
   title: 'Transações · Meu Financeiro',
@@ -23,5 +24,11 @@ export default async function PaginaTransacoes({ searchParams }: PaginaTransacoe
     busca: lerTextoParametro(params[PARAMETROS_URL.busca]),
   });
 
-  return <TelaTransacoes vm={vm} mes={mes} />;
+  return (
+    <TelaTransacoes
+      vm={vm}
+      mes={mes}
+      acoes={{ recategorizar: recategorizarAcao, excluir: excluirTransacaoAcao }}
+    />
+  );
 }
