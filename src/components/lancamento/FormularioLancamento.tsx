@@ -1,5 +1,6 @@
 'use client';
 
+import { unstable_rethrow } from 'next/navigation';
 import { useEffect, useRef, useState, useTransition } from 'react';
 import { criarLancamentoAcao } from '../../app/(app)/transacoes/acoes';
 import type { FormularioLancamentoVM, ResultadoAcao } from '../../contrato';
@@ -54,7 +55,9 @@ export function FormularioLancamento({
         } else {
           setEstado({ resultado, valores });
         }
-      } catch {
+      } catch (erro) {
+        // Redirecionamento e outros erros de fluxo do Next seguem adiante.
+        unstable_rethrow(erro);
         setEstado({
           resultado: {
             ok: false,

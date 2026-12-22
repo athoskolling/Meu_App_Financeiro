@@ -1,3 +1,4 @@
+import { unstable_rethrow } from 'next/navigation';
 import { describe, expect, it } from 'vitest';
 import { renderToStaticMarkup } from 'react-dom/server';
 import PaginaTransacoes from '../../src/app/(app)/transacoes/page';
@@ -98,5 +99,13 @@ describe('B4: lançamento manual', () => {
     expect(alvoDoFocoErro({ valor: 'x', data: 'y' })).toBe('data');
     expect(alvoDoFocoErro({ categoriaId: 'x', sentido: 'y' })).toBe('sentido');
     expect(alvoDoFocoErro({ outro: 'x' })).toBeUndefined();
+  });
+
+  it('erro de redirecionamento do Next segue adiante; erro comum não', () => {
+    const redirecionamento = Object.assign(new Error('NEXT_REDIRECT'), {
+      digest: 'NEXT_REDIRECT;push;/transacoes;307;',
+    });
+    expect(() => unstable_rethrow(redirecionamento)).toThrow(redirecionamento);
+    expect(() => unstable_rethrow(new Error('rede caiu'))).not.toThrow();
   });
 });

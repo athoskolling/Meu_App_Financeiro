@@ -28,6 +28,7 @@ export async function criarLancamentoAcao(
   }
   if (!resultado.ok) return resultado;
   revalidatePath(PAGINAS.transacoes);
+  revalidatePath(PAGINAS.painel);
   const destino = destinoSeguro(resultado.redirecionarPara);
   if (destino) redirect(destino);
   return resultado;
