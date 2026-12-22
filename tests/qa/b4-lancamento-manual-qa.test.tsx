@@ -279,6 +279,8 @@ describe('B4 QA: server action criarLancamentoAcao (critérios 2 e 3, item 6)', 
     fonteFalsa.criarLancamento.mockResolvedValue(salvo);
     expect(await acoes.criarLancamentoAcao(null, formulario({ valor: '1,00' }))).toEqual(salvo);
     expect(navegacao.redirect).not.toHaveBeenCalled();
+    expect(cache.revalidatePath).toHaveBeenCalledWith('/transacoes');
+    expect(cache.revalidatePath).toHaveBeenCalledWith('/');
   });
 
   it.each(['//evil.com', 'https://evil.com', 'http://evil.com'])(
@@ -613,5 +615,15 @@ describe('B4 QA r4: revalidação e tratamento de erro da ação (968eef9)', () 
     const posMensagem = catchBloco.indexOf('Não foi possível confirmar');
     expect(posRethrow).toBeGreaterThan(-1);
     expect(posMensagem).toBeGreaterThan(posRethrow);
+  });
+
+  it('componente: chama a ação só por enviarLancamento, sem catch próprio (leitura do código)', () => {
+    const fonte = readFileSync(
+      new URL('../../src/components/lancamento/FormularioLancamento.tsx', import.meta.url),
+      'utf8',
+    );
+    expect(fonte).toContain('await enviarLancamento(() => acao(null, formData))');
+    expect(fonte.match(/\bacao\(/g)).toHaveLength(1);
+    expect(fonte).not.toMatch(/\bcatch\b/);
   });
 });
