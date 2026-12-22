@@ -1,7 +1,7 @@
 'use client';
 
 import { PAGINAS, PARAMETROS_URL, type OpcaoVM } from '../../contrato';
-import { BotaoSecundario } from '../ui/Botao';
+import { BotaoSecundario } from '../ui/BotaoSecundario';
 
 interface BarraFiltrosProps {
   opcoesConta: OpcaoVM[];

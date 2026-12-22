@@ -109,7 +109,7 @@ describe('Cabecalho', () => {
     expect(obterAtributo(botao!.attrs, 'type')).toBe('button');
     expect(obterAtributo(botao!.attrs, 'aria-disabled')).toBe('true');
     expect(obterAtributo(botao!.attrs, 'title')).toBe(
-      'Disponível quando o app estiver ligado aos seus bancos',
+      'Disponível quando a conexão com o banco estiver pronta',
     );
   });
 

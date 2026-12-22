@@ -1,11 +1,10 @@
-import Link from 'next/link';
 import type { TransacoesVM } from '../../contrato';
-import { CLASSE_BOTAO_SECUNDARIO } from '../ui/Botao';
-import { TituloPagina } from '../ui/TituloPagina';
 import { BannerDivergencia } from './BannerDivergencia';
 import { BarraFiltros } from './BarraFiltros';
 import type { AcoesTransacoes } from './acoes-transacao';
 import { TabelaTransacoes } from './TabelaTransacoes';
+import { BotaoSecundario } from '../ui/BotaoSecundario';
+import { TituloPagina } from '../ui/TituloPagina';
 
 export function TelaTransacoes({
   vm,
@@ -59,15 +58,15 @@ export function TelaTransacoes({
           className="flex flex-wrap justify-center gap-3 border-t border-borda pt-7 pb-2"
         >
           {vm.hrefMesAnterior ? (
-            <Link href={vm.hrefMesAnterior} className={`${CLASSE_BOTAO_SECUNDARIO} px-6`}>
+            <BotaoSecundario href={vm.hrefMesAnterior} tom="texto" className="px-6">
               Ver mês anterior
-            </Link>
+            </BotaoSecundario>
           ) : null}
 
           {vm.hrefMesSeguinte ? (
-            <Link href={vm.hrefMesSeguinte} className={`${CLASSE_BOTAO_SECUNDARIO} px-6`}>
+            <BotaoSecundario href={vm.hrefMesSeguinte} className="px-6">
               Próximo mês
-            </Link>
+            </BotaoSecundario>
           ) : null}
         </nav>
       ) : null}

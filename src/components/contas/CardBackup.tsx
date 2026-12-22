@@ -1,15 +1,13 @@
 import { FORMATOS_EXPORTACAO, ROTAS, type FormatoExportacao } from '../../contrato';
-import { CLASSE_BOTAO_SECUNDARIO } from '../ui/Botao';
 
 const ESTILO_POR_FORMATO: Record<FormatoExportacao, { rotulo: string; classes: string }> = {
   json: {
     rotulo: 'Exportar JSON',
-    classes:
-      'inline-flex min-h-[44px] items-center justify-center rounded-lg border-[1.5px] border-primaria bg-primaria text-[14px] font-semibold text-sobre-primaria no-underline transition-opacity hover:opacity-95',
+    classes: 'bg-primaria text-sobre-primaria transition-opacity hover:opacity-95',
   },
   csv: {
     rotulo: 'Exportar CSV',
-    classes: CLASSE_BOTAO_SECUNDARIO,
+    classes: 'bg-transparent text-primaria transition-colors hover:bg-superficie-sutil',
   },
 };
 
@@ -30,7 +28,7 @@ export function CardBackup({ mensagem }: { mensagem: string }) {
               key={formato}
               href={`${ROTAS.exportar}?formato=${formato}`}
               download
-              className={`px-4 ${classes}`}
+              className={`inline-flex min-h-[44px] items-center justify-center rounded-lg border-[1.5px] border-primaria px-4 text-[14px] font-semibold no-underline ${classes}`}
             >
               {rotulo}
             </a>

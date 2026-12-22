@@ -2,9 +2,12 @@ import Link from 'next/link';
 import { hrefPainel } from '../contrato';
 import { BotaoSair } from './BotaoSair';
 import { Logo } from './Logo';
+import { BotaoIndisponivel } from './ui/BotaoIndisponivel';
 import { NavegacaoAtual } from './NavegacaoAtual';
 import { FormSincronizar } from './contas/FormSincronizar';
-import { BotaoIndisponivel } from './ui/Botao';
+
+const CLASSE_SINCRONIZAR =
+  'inline-flex min-h-[44px] cursor-pointer items-center rounded-lg border-[1.5px] border-primaria bg-transparent px-[18px] text-[14px] font-semibold text-primaria';
 
 interface CabecalhoProps {
   statusSincronizacao?: string;
@@ -27,7 +30,10 @@ export function Cabecalho({ statusSincronizacao, emPrevia = false }: CabecalhoPr
         <div className="hidden sm:flex sm:flex-wrap sm:items-center sm:gap-x-4 sm:gap-y-2">
           <span className="text-[13px] text-texto-suave">{statusSincronizacao}</span>
           {emPrevia ? (
-            <BotaoIndisponivel motivo="Disponível quando o app estiver ligado aos seus bancos">
+            <BotaoIndisponivel
+              motivo="Disponível quando a conexão com o banco estiver pronta"
+              className={CLASSE_SINCRONIZAR}
+            >
               Sincronizar agora
             </BotaoIndisponivel>
           ) : (

@@ -124,7 +124,12 @@ export function TelaRevisarPrint({ vm, estadosPrevia, acoes }: TelaRevisarPrintP
         ← Voltar para enviar
       </Link>
 
-      <TituloPagina id="titulo-revisar" ref={tituloRef} tabIndex={-1} margem="mt-1 mb-0">
+      <TituloPagina
+        id="titulo-revisar"
+        tituloRef={tituloRef}
+        tabIndex={-1}
+        className="mt-1 mb-0 outline-none"
+      >
         Revisar print do Caju
       </TituloPagina>
       <p className="mt-1.5 mb-0 text-texto-suave">{vm.subtitulo}</p>

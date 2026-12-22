@@ -9,7 +9,7 @@ export function PaginaNaoEncontrada() {
       <p className="m-0 text-[14px] font-semibold tracking-[0.08em] text-texto-suave uppercase">
         Página não encontrada
       </p>
-      <TituloPagina margem="mt-2 mb-0">Não encontramos esta página</TituloPagina>
+      <TituloPagina className="mt-2 mb-0">Não encontramos esta página</TituloPagina>
       <p className="mt-3 mb-0 text-texto">
         O endereço pode estar errado ou a página pode ter mudado de lugar.
       </p>
