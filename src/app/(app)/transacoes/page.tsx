@@ -4,6 +4,7 @@ import { TelaTransacoes } from '../../../components/transacoes/TelaTransacoes';
 import { obterFonte } from '../../../composicao/fonte';
 import { PARAMETROS_URL } from '../../../contrato';
 import { lerMesParametro, lerTextoParametro } from '../parametros';
+import { excluirTransacaoAcao, recategorizarAcao } from './acoes';
 
 export const metadata: Metadata = {
   title: 'Transações · Meu Financeiro',
@@ -30,7 +31,11 @@ export default async function PaginaTransacoes({ searchParams }: PaginaTransacoe
   return (
     <>
       <SecaoNovoLancamento vm={formulario} />
-      <TelaTransacoes vm={vm} mes={mes} />
+      <TelaTransacoes
+        vm={vm}
+        mes={mes}
+        acoes={{ recategorizar: recategorizarAcao, excluir: excluirTransacaoAcao }}
+      />
     </>
   );
 }
