@@ -1,4 +1,5 @@
 import type { Metadata } from 'next';
+import { SecaoNovoLancamento } from '../../../components/lancamento/SecaoNovoLancamento';
 import { TelaTransacoes } from '../../../components/transacoes/TelaTransacoes';
 import { obterFonte } from '../../../composicao/fonte';
 import { PARAMETROS_URL } from '../../../contrato';
@@ -17,18 +18,24 @@ export default async function PaginaTransacoes({ searchParams }: PaginaTransacoe
   const params = searchParams ? await searchParams : {};
   const mes = lerMesParametro(params[PARAMETROS_URL.mes]);
   const fonte = await obterFonte();
-  const vm = await fonte.transacoes({
-    mes,
-    conta: lerTextoParametro(params[PARAMETROS_URL.conta]),
-    categoria: lerTextoParametro(params[PARAMETROS_URL.categoria]),
-    busca: lerTextoParametro(params[PARAMETROS_URL.busca]),
-  });
+  const [vm, formulario] = await Promise.all([
+    fonte.transacoes({
+      mes,
+      conta: lerTextoParametro(params[PARAMETROS_URL.conta]),
+      categoria: lerTextoParametro(params[PARAMETROS_URL.categoria]),
+      busca: lerTextoParametro(params[PARAMETROS_URL.busca]),
+    }),
+    fonte.formularioLancamento(),
+  ]);
 
   return (
-    <TelaTransacoes
-      vm={vm}
-      mes={mes}
-      acoes={{ recategorizar: recategorizarAcao, excluir: excluirTransacaoAcao }}
-    />
+    <>
+      <SecaoNovoLancamento vm={formulario} />
+      <TelaTransacoes
+        vm={vm}
+        mes={mes}
+        acoes={{ recategorizar: recategorizarAcao, excluir: excluirTransacaoAcao }}
+      />
+    </>
   );
 }

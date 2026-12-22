@@ -1,10 +1,11 @@
 'use server';
 
-// Ações da tela Transações (B5). Cada uma valida a entrada e chama só a ação equivalente do
+// Ações da tela Transações (B5 e B4: lançamento manual). Cada uma valida a entrada e chama só a ação equivalente do
 // contrato (`FonteDeDados`); nenhuma regra financeira fica aqui. Depois de gravar, a página é
 // relida; como a URL não muda, os filtros e a busca (searchParams) continuam os mesmos.
 
 import { revalidatePath } from 'next/cache';
+import { redirect } from 'next/navigation';
 import {
   PAGINAS,
   type ExcluirTransacaoEntrada,
@@ -12,6 +13,10 @@ import {
   type ResultadoAcao,
 } from '../../../contrato';
 import { obterFonte } from '../../../composicao/fonte';
+import {
+  destinoSeguro,
+  montarEntradaLancamento,
+} from '../../../components/lancamento/lancamento-form';
 import {
   ERRO_ACAO_TRANSACAO,
   OPCOES_ALCANCE,
@@ -67,4 +72,27 @@ export async function excluirTransacaoAcao(
   } catch {
     return { ok: false, mensagem: ERRO_ACAO_TRANSACAO };
   }
+}
+
+/** Lançamento manual (B4): repassa o texto digitado; validar e converter o valor é da fonte. */
+export async function criarLancamentoAcao(
+  _anterior: ResultadoAcao | null,
+  formData: FormData,
+): Promise<ResultadoAcao> {
+  let resultado: ResultadoAcao;
+  try {
+    const fonte = await obterFonte();
+    resultado = await fonte.criarLancamento(montarEntradaLancamento(formData));
+  } catch {
+    return {
+      ok: false,
+      mensagem: 'Não foi possível salvar o lançamento agora. Tente de novo em instantes.',
+    };
+  }
+  if (!resultado.ok) return resultado;
+  revalidatePath(PAGINAS.transacoes);
+  revalidatePath(PAGINAS.painel);
+  const destino = destinoSeguro(resultado.redirecionarPara);
+  if (destino) redirect(destino);
+  return resultado;
 }

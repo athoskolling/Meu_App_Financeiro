@@ -154,7 +154,11 @@ describe('QA B5: server action src/app/(app)/transacoes/acoes.ts', () => {
   it('só exporta funções async (exigência do "use server")', async () => {
     const modulo = await import('../../src/app/(app)/transacoes/acoes');
     const nomes = Object.keys(modulo);
-    expect(nomes.sort()).toEqual(['excluirTransacaoAcao', 'recategorizarAcao']);
+    expect(nomes.sort()).toEqual([
+      'criarLancamentoAcao',
+      'excluirTransacaoAcao',
+      'recategorizarAcao',
+    ]);
     for (const nome of nomes) {
       const fn: unknown = (modulo as Record<string, unknown>)[nome];
       expect(Object.prototype.toString.call(fn), nome).toBe('[object AsyncFunction]');
