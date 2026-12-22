@@ -8,6 +8,7 @@ import {
   type AdicionarLinhaImportadaEntrada,
   type RevisarPrintVM,
 } from '../../contrato';
+import { TituloPagina } from '../ui/TituloPagina';
 import { CardConferenciaSaldo } from './CardConferenciaSaldo';
 import { FormularioNovaLinha } from './FormularioNovaLinha';
 import { TabelaLinhasExtraidas } from './TabelaLinhasExtraidas';
@@ -127,14 +128,14 @@ export function TelaRevisarPrint({ vm, estadosPrevia, acoes }: TelaRevisarPrintP
         ← Voltar para enviar
       </Link>
 
-      <h1
+      <TituloPagina
         id="titulo-revisar"
-        ref={tituloRef}
+        tituloRef={tituloRef}
         tabIndex={-1}
-        className="mt-1 mb-0 font-titulo text-[34px] font-semibold leading-[1.1] outline-none tracking-[-0.02em] text-texto sm:text-[44px]"
+        className="mt-1 mb-0 outline-none"
       >
         Revisar print do Caju
-      </h1>
+      </TituloPagina>
       <p className="mt-1.5 mb-0 text-texto-suave">{vm.subtitulo}</p>
 
       {estadosPrevia && estadosPrevia.length > 0 ? (
