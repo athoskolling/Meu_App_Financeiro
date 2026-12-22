@@ -222,14 +222,15 @@ export function AcoesTransacao({ linha, categorias, acoes }: AcoesTransacaoProps
         </form>
 
         {linha.podeExcluir ? (
-          <div className="border-t border-borda pt-4">
+          <div className="grid gap-3 border-t border-borda pt-4">
+            {/* Fora da confirmação: a folha pode ter sido fechada e reaberta durante o envio. */}
+            {erro?.em === 'exclusao' ? <ErroAcao erro={erro} /> : null}
             {confirmandoExclusao ? (
               <div className="grid gap-3">
                 <p className="m-0 font-semibold text-texto">
                   Excluir &quot;{linha.descricao}&quot; ({linha.valorFormatado})?
                 </p>
                 <p className="m-0 text-[14px] text-texto-suave">{TEXTO_EXCLUSAO}</p>
-                {erro?.em === 'exclusao' ? <ErroAcao erro={erro} /> : null}
                 <div className="flex flex-wrap gap-3">
                   <button
                     ref={botaoConfirmar}
@@ -252,6 +253,7 @@ export function AcoesTransacao({ linha, categorias, acoes }: AcoesTransacaoProps
                     className={BOTAO}
                     onClick={() => {
                       moverFoco.current = 'excluir';
+                      setErro(null);
                       setConfirmandoExclusao(false);
                     }}
                   >
@@ -263,9 +265,10 @@ export function AcoesTransacao({ linha, categorias, acoes }: AcoesTransacaoProps
               <button
                 ref={botaoExcluir}
                 type="button"
-                className={BOTAO}
+                className={`${BOTAO} justify-self-start`}
                 onClick={() => {
                   moverFoco.current = 'confirmar';
+                  setErro(null);
                   setConfirmandoExclusao(true);
                 }}
               >
