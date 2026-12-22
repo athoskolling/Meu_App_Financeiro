@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest';
+import { redirect } from 'next/navigation';
 import { renderToStaticMarkup } from 'react-dom/server';
 import PaginaTransacoes from '../../src/app/(app)/transacoes/page';
 import { FormularioLancamento } from '../../src/components/lancamento/FormularioLancamento';
@@ -7,6 +8,7 @@ import {
   destinoSeguro,
   montarEntradaLancamento,
 } from '../../src/components/lancamento/lancamento-form';
+import { enviarLancamento } from '../../src/components/lancamento/enviar-lancamento';
 import { fontePrevia } from '../../src/components/previa/fonte-previa';
 import { extrairTags, obterAtributo, textoLimpo } from './html';
 
@@ -98,5 +100,20 @@ describe('B4: lançamento manual', () => {
     expect(alvoDoFocoErro({ valor: 'x', data: 'y' })).toBe('data');
     expect(alvoDoFocoErro({ categoriaId: 'x', sentido: 'y' })).toBe('sentido');
     expect(alvoDoFocoErro({ outro: 'x' })).toBeUndefined();
+  });
+
+  it('o redirecionamento da ação não vira mensagem de falha', async () => {
+    const envio = enviarLancamento(() => Promise.resolve().then(() => redirect('/transacoes')));
+    await expect(envio).rejects.toMatchObject({
+      digest: expect.stringContaining('NEXT_REDIRECT') as string,
+    });
+  });
+
+  it('a falha de transporte vira mensagem e o resultado da ação passa sem mudança', async () => {
+    const falha = await enviarLancamento(() => Promise.reject(new TypeError('Failed to fetch')));
+    expect(falha).toMatchObject({ ok: false });
+    expect(falha.mensagem).toContain('Não foi possível confirmar');
+    const ok = { ok: true, mensagem: 'Salvo.' } as const;
+    expect(await enviarLancamento(() => Promise.resolve(ok))).toBe(ok);
   });
 });

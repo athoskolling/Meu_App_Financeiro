@@ -3,6 +3,7 @@
 import { useEffect, useRef, useState, useTransition } from 'react';
 import { criarLancamentoAcao } from '../../app/(app)/transacoes/acoes';
 import type { FormularioLancamentoVM, ResultadoAcao } from '../../contrato';
+import { enviarLancamento } from './enviar-lancamento';
 import { alvoDoFocoErro, lerValoresLancamento, type ValoresLancamento } from './lancamento-form';
 
 export type AcaoCriarLancamento = (
@@ -45,24 +46,13 @@ export function FormularioLancamento({
     const formData = new FormData(e.currentTarget);
     iniciar(async () => {
       const valores = lerValoresLancamento(formData);
-      try {
-        const resultado = await acao(null, formData);
-        if (resultado.ok) {
-          // Sucesso sem redirecionar: limpa valor e descrição, mantém conta, data e tipo.
-          setEstado({ resultado, valores: { ...valores, valor: '', descricao: '' } });
-          setVersao((n) => n + 1);
-        } else {
-          setEstado({ resultado, valores });
-        }
-      } catch {
-        setEstado({
-          resultado: {
-            ok: false,
-            mensagem:
-              'Não foi possível confirmar o resultado. Atualize a página para ver o que foi gravado.',
-          },
-          valores,
-        });
+      const resultado = await enviarLancamento(() => acao(null, formData));
+      if (resultado.ok) {
+        // Sucesso sem redirecionar: limpa valor e descrição, mantém conta, data e tipo.
+        setEstado({ resultado, valores: { ...valores, valor: '', descricao: '' } });
+        setVersao((n) => n + 1);
+      } else {
+        setEstado({ resultado, valores });
       }
     });
   }
