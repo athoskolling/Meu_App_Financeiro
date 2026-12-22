@@ -1,4 +1,5 @@
 import { LIMITES_UPLOAD } from '../../contrato';
+import { TituloPagina } from '../ui/TituloPagina';
 import type { EnviarPrintVM } from '../../contrato';
 import { hojeEmSaoPaulo, maximoDaMargem } from './envio-print';
 import type { LadoRecorte, MargensRecorte } from './envio-print';
@@ -50,9 +51,7 @@ export function ConteudoEnviarPrint({
 
   return (
     <section className="mx-auto flex w-full max-w-[460px] flex-col">
-      <h1 className="m-0 font-titulo text-[34px] font-semibold leading-[1.08] tracking-[-0.02em] text-texto sm:text-[40px]">
-        Enviar print do Caju
-      </h1>
+      <TituloPagina tamanho="menor">Enviar print do Caju</TituloPagina>
 
       <p className="mt-2 mb-0 text-texto-medio">{vm.ultimoPrintTexto}</p>
 

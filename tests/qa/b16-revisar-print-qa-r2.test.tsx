@@ -69,8 +69,8 @@ describe('B16 QA r2: outline-none no título e o contorno de foco', () => {
   });
 
   it('o título tem outline-none (classe), e o contorno global continua valendo por cima', () => {
-    const codigo = ler(TELA);
-    const m = /<h1[\s\S]*?className="([^"]*)"/.exec(codigo);
+    expect(ler(TELA)).toMatch(/<TituloPagina[^>]*tabIndex=\{-1\}/);
+    const m = /<h1[\s\S]*?className=\{`([^`]*)`/.exec(ler('src/components/ui/TituloPagina.tsx'));
     expect(m).not.toBeNull();
     expect(m![1]).toMatch(/\boutline-none\b/);
   });
