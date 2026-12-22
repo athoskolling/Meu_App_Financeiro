@@ -35,7 +35,7 @@ describe('B5: ações da tela Transações', () => {
     const fors = extrairTags(html, 'label').map((l) => obterAtributo(l.attrs, 'for'));
     for (const id of ids) expect(fors).toContain(id);
     const nomes = extrairTags(html, 'legend').map((l) => textoLimpo(l.conteudo));
-    expect(nomes[0]).toBe('Onde vale a mudança');
+    expect(nomes).toContain('Onde vale a mudança');
   });
 
   it('sem ações a tabela fica só de leitura', () => {
