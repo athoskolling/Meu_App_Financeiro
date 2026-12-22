@@ -66,7 +66,8 @@ async function prepararSemTratarErro(
     );
     for (const qualidade of QUALIDADES) {
       const blob = await paraJpeg(canvas, qualidade);
-      if (!blob) return null;
+      // `toBlob` sem resultado nesta escala: tenta a próxima escala, menor.
+      if (!blob) break;
       const limpo = removerMetadadosJpeg(new Uint8Array(await blob.arrayBuffer()));
       if (cabeNoLimite(limpo.length)) {
         return new Blob([limpo as BlobPart], { type: LIMITES_UPLOAD.tipoEnviado });

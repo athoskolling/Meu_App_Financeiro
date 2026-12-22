@@ -38,7 +38,7 @@ export function TabelaLinhasExtraidas({
   const comAcoes = aoDescartar !== undefined || aoSalvarValor !== undefined;
 
   return (
-    <div className="mt-6 overflow-x-auto">
+    <div className="relative mt-6 overflow-x-auto">
       <table className="w-full min-w-[640px] border-collapse">
         <thead>
           <tr className="text-left text-[14px] text-texto-suave">
