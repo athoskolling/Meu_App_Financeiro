@@ -23,11 +23,22 @@ interface AcoesTransacaoProps {
   acoes: AcoesTransacoes;
 }
 
+function ErroAcao({ texto }: { texto: string }) {
+  return (
+    <p
+      role="alert"
+      className="m-0 rounded-[8px] border border-erro-borda bg-erro-fundo px-3 py-2 text-texto"
+    >
+      {texto}
+    </p>
+  );
+}
+
 export function AcoesTransacao({ linha, categorias, acoes }: AcoesTransacaoProps) {
   const id = useId();
   const { definir: definirAviso, focar: focarAviso } = useDefinirAviso();
   const [pendente, iniciar] = useTransition();
-  const [erroCampo, setErroCampo] = useState<string | null>(null);
+  const [erro, setErro] = useState<{ em: 'categoria' | 'exclusao'; texto: string } | null>(null);
   const [confirmandoExclusao, setConfirmandoExclusao] = useState(false);
   const botaoConfirmar = useRef<HTMLButtonElement>(null);
   const botaoExcluir = useRef<HTMLButtonElement>(null);
@@ -36,10 +47,14 @@ export function AcoesTransacao({ linha, categorias, acoes }: AcoesTransacaoProps
   const moverFoco = useRef<'confirmar' | 'excluir' | null>(null);
 
   function fechar() {
-    setConfirmandoExclusao(false);
-    setErroCampo(null);
-    if (detalhes.current) detalhes.current.open = false;
+    recolher();
     resumo.current?.focus();
+  }
+
+  function recolher() {
+    setConfirmandoExclusao(false);
+    setErro(null);
+    if (detalhes.current) detalhes.current.open = false;
   }
 
   // Foco (WCAG 2.4.3): o botão clicado some ao trocar de passo, então o foco vai para o novo.
@@ -52,21 +67,24 @@ export function AcoesTransacao({ linha, categorias, acoes }: AcoesTransacaoProps
   async function executar(
     chamada: () => ReturnType<AcoesTransacoes['excluir']>,
     padraoOk: string,
-    excluindo = false,
+    em: 'categoria' | 'exclusao',
   ) {
-    try {
-      const resultado = await chamada();
-      definirAviso({
-        tipo: resultado.ok ? 'sucesso' : 'erro',
-        texto: mensagemDoResultado(resultado, padraoOk),
+    setErro(null);
+    const resultado = await chamada().catch(() => null);
+    if (!resultado?.ok) {
+      // O erro fica ao lado do botão usado: no celular a folha cobre o aviso da lista.
+      setErro({
+        em,
+        texto: resultado
+          ? mensagemDoResultado(resultado, ERRO_ACAO_TRANSACAO)
+          : ERRO_ACAO_TRANSACAO,
       });
-      if (resultado.ok) {
-        setConfirmandoExclusao(false);
-        if (excluindo) focarAviso();
-      }
-    } catch {
-      definirAviso({ tipo: 'erro', texto: ERRO_ACAO_TRANSACAO });
+      return;
     }
+    // O botão usado ficou desabilitado e perdeu o foco (ou a linha sumiu): o aviso o recebe.
+    definirAviso(mensagemDoResultado(resultado, padraoOk));
+    recolher();
+    focarAviso();
   }
 
   return (
@@ -89,9 +107,10 @@ export function AcoesTransacao({ linha, categorias, acoes }: AcoesTransacaoProps
         Alterar ou excluir
       </summary>
 
-      <div className="fixed inset-x-4 bottom-4 z-20 box-border grid max-h-[80vh] gap-5 overflow-y-auto rounded-[12px] border border-borda bg-superficie p-4 shadow-[0_8px_30px_rgba(0,0,0,0.25)] sm:static sm:z-auto sm:mt-2 sm:max-h-none sm:w-full sm:max-w-[26rem] sm:overflow-visible sm:shadow-none">
+      {/* No celular a folha fica acima da barra de navegação fixa (57 px + 16 px de folga). */}
+      <div className="fixed inset-x-4 bottom-[73px] z-20 box-border grid max-h-[calc(100dvh-89px)] gap-5 overflow-y-auto rounded-[12px] border border-borda bg-superficie p-4 shadow-[0_8px_30px_rgba(0,0,0,0.25)] sm:static sm:z-auto sm:mt-2 sm:max-h-none sm:w-full sm:max-w-[26rem] sm:overflow-visible sm:shadow-none">
         <div className="flex items-start justify-between gap-3">
-          <h3 className="m-0 text-[16px] font-semibold text-texto">{linha.descricao}</h3>
+          <h2 className="m-0 text-[16px] font-semibold text-texto">{linha.descricao}</h2>
           <button type="button" className={BOTAO} onClick={fechar}>
             Fechar
           </button>
@@ -114,12 +133,15 @@ export function AcoesTransacao({ linha, categorias, acoes }: AcoesTransacaoProps
               alcance: texto('alcance'),
             });
             if (!validacao.ok) {
-              setErroCampo(validacao.mensagem);
+              setErro({ em: 'categoria', texto: validacao.mensagem });
               return;
             }
-            setErroCampo(null);
             iniciar(() =>
-              executar(() => acoes.recategorizar(validacao.entrada), 'Categoria alterada.'),
+              executar(
+                () => acoes.recategorizar(validacao.entrada),
+                'Categoria alterada.',
+                'categoria',
+              ),
             );
           }}
         >
@@ -170,14 +192,7 @@ export function AcoesTransacao({ linha, categorias, acoes }: AcoesTransacaoProps
             ))}
           </fieldset>
 
-          {erroCampo ? (
-            <p
-              role="alert"
-              className="m-0 rounded-[8px] border border-erro-borda bg-erro-fundo px-3 py-2 text-texto"
-            >
-              {erroCampo}
-            </p>
-          ) : null}
+          {erro?.em === 'categoria' ? <ErroAcao texto={erro.texto} /> : null}
 
           <div>
             <button type="submit" disabled={pendente} className={BOTAO}>
@@ -194,6 +209,7 @@ export function AcoesTransacao({ linha, categorias, acoes }: AcoesTransacaoProps
                   Excluir &quot;{linha.descricao}&quot; ({linha.valorFormatado})?
                 </p>
                 <p className="m-0 text-[14px] text-texto-suave">{TEXTO_EXCLUSAO}</p>
+                {erro?.em === 'exclusao' ? <ErroAcao texto={erro.texto} /> : null}
                 <div className="flex flex-wrap gap-3">
                   <button
                     ref={botaoConfirmar}
@@ -205,7 +221,7 @@ export function AcoesTransacao({ linha, categorias, acoes }: AcoesTransacaoProps
                         executar(
                           () => acoes.excluir({ transacaoId: linha.id }),
                           'Lançamento excluído.',
-                          true,
+                          'exclusao',
                         ),
                       )
                     }

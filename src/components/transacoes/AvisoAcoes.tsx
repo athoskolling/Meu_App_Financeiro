@@ -2,14 +2,10 @@
 
 import { createContext, useContext, useMemo, useRef, useState, type ReactNode } from 'react';
 
-export interface AvisoAcao {
-  tipo: 'sucesso' | 'erro';
-  texto: string;
-}
-
 interface ControleAviso {
-  definir: (aviso: AvisoAcao | null) => void;
-  /** Leva o foco do teclado à região de aviso (a linha excluída já não existe). */
+  /** Mostra o resultado de uma ação que deu certo; o erro fica na própria folha de ações. */
+  definir: (aviso: string) => void;
+  /** Leva o foco do teclado à região de aviso (a folha de ações fecha e a linha excluída já não existe). */
   focar: () => void;
 }
 
@@ -28,7 +24,7 @@ export function useDefinirAviso() {
  * remonta o parágrafo (`key`), então duas mensagens iguais seguidas são anunciadas de novo.
  */
 export function ProvedorAviso({ children }: { children: ReactNode }) {
-  const [estado, setEstado] = useState<{ aviso: AvisoAcao | null; n: number }>({
+  const [estado, setEstado] = useState<{ aviso: string | null; n: number }>({
     aviso: null,
     n: 0,
   });
@@ -54,13 +50,9 @@ export function ProvedorAviso({ children }: { children: ReactNode }) {
         {aviso ? (
           <p
             key={n}
-            className={`mt-4 mb-0 rounded-[8px] border px-3 py-2 font-medium text-texto ${
-              aviso.tipo === 'erro'
-                ? 'border-erro-borda bg-erro-fundo'
-                : 'border-confere bg-confere-fundo'
-            }`}
+            className="mt-4 mb-0 rounded-[8px] border border-confere bg-confere-fundo px-3 py-2 font-medium text-texto"
           >
-            {aviso.texto}
+            {aviso}
           </p>
         ) : null}
       </div>

@@ -295,10 +295,10 @@ describe('QA B6: FormSincronizar — estados e bordas de feedback', () => {
     expect(mockUseActionState).toHaveBeenCalledWith(sincronizarAgoraAcao, null);
   });
 
-  it('não renderiza parágrafo nem role="alert" quando ok: true com mensagem undefined ou vazia', () => {
+  it('não mostra texto nem role="alert" quando ok: true com mensagem undefined ou vazia', () => {
     mockUseActionState.mockReturnValue([{ ok: true } satisfies ResultadoAcao, vi.fn(), false]);
     const htmlSemMensagem = renderToStaticMarkup(<FormSincronizar />);
-    expect(extrairTags(htmlSemMensagem, 'p')).toHaveLength(0);
+    expect(extrairTags(htmlSemMensagem, 'p').map((p) => p.conteudo)).toEqual(['']);
     expect(htmlSemMensagem).not.toContain('role="alert"');
 
     mockUseActionState.mockReturnValue([
@@ -307,7 +307,7 @@ describe('QA B6: FormSincronizar — estados e bordas de feedback', () => {
       false,
     ]);
     const htmlMensagemVazia = renderToStaticMarkup(<FormSincronizar />);
-    expect(extrairTags(htmlMensagemVazia, 'p')).toHaveLength(0);
+    expect(extrairTags(htmlMensagemVazia, 'p').map((p) => p.conteudo)).toEqual(['']);
     expect(htmlMensagemVazia).not.toContain('role="alert"');
   });
 

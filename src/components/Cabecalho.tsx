@@ -3,7 +3,8 @@ import { hrefPainel } from '../contrato';
 import { BotaoSair } from './BotaoSair';
 import { Logo } from './Logo';
 import { NavegacaoAtual } from './NavegacaoAtual';
-import { BotaoIndisponivel, BotaoSecundario } from './ui/Botao';
+import { FormSincronizar } from './contas/FormSincronizar';
+import { BotaoIndisponivel } from './ui/Botao';
 
 interface CabecalhoProps {
   statusSincronizacao?: string;
@@ -30,7 +31,7 @@ export function Cabecalho({ statusSincronizacao, emPrevia = false }: CabecalhoPr
               Sincronizar agora
             </BotaoIndisponivel>
           ) : (
-            <BotaoSecundario>Sincronizar agora</BotaoSecundario>
+            <FormSincronizar className="" />
           )}
         </div>
       ) : null}
