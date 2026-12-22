@@ -4,6 +4,7 @@
 // Testes que falham aqui são bugs reproduzidos; não foram ajustados para passar.
 
 import { createHash } from 'node:crypto';
+import { readFileSync } from 'node:fs';
 import { describe, expect, it, vi, beforeEach } from 'vitest';
 import type { ResultadoAcao } from '../../src/contrato';
 import * as acoes from '../../src/app/(app)/transacoes/acoes';
@@ -23,7 +24,10 @@ import type { NormalizedTransaction } from '../../src/domain/transactions';
 const fonteFalsa = vi.hoisted(() => ({ criarLancamento: vi.fn() }));
 const navegacao = vi.hoisted(() => ({
   redirect: vi.fn((destino: string) => {
-    throw new Error(`NEXT_REDIRECT ${destino}`);
+    // Imita o erro do redirect() do Next: mesmo digest (NEXT_REDIRECT;tipo;url;307;).
+    throw Object.assign(new Error(`NEXT_REDIRECT ${destino}`), {
+      digest: `NEXT_REDIRECT;replace;${destino};307;`,
+    });
   }),
 }));
 
@@ -31,7 +35,8 @@ vi.mock('../../src/composicao/fonte', () => ({
   obterFonte: () => Promise.resolve(fonteFalsa),
 }));
 vi.mock('next/navigation', () => ({ redirect: navegacao.redirect }));
-vi.mock('next/cache', () => ({ revalidatePath: vi.fn() }));
+const cache = vi.hoisted(() => ({ revalidatePath: vi.fn() }));
+vi.mock('next/cache', () => ({ revalidatePath: cache.revalidatePath }));
 
 const BASE = 'https://app.qa.invalido';
 
@@ -105,6 +110,7 @@ const ENTRADA_VALIDA: NovoLancamento = {
 beforeEach(() => {
   fonteFalsa.criarLancamento.mockReset();
   navegacao.redirect.mockClear();
+  cache.revalidatePath.mockClear();
 });
 
 describe('B4 QA: redirecionamento só para caminho interno (critério 2 e item 4)', () => {
@@ -532,5 +538,73 @@ describe('B4 QA r3: alvo do foco no erro (alvoDoFocoErro)', () => {
       );
       expect(alvoDoFocoErro(restantes)).toBe(nomes[i]);
     }
+  });
+});
+
+describe('B4 QA r4: revalidação e tratamento de erro da ação (968eef9)', () => {
+  it('sucesso com redirecionamento revalida /transacoes e / (painel) antes de redirecionar', async () => {
+    fonteFalsa.criarLancamento.mockResolvedValue({ ok: true, redirecionarPara: '/transacoes' });
+    await expect(acoes.criarLancamentoAcao(null, formulario({ valor: '1,00' }))).rejects.toThrow(
+      'NEXT_REDIRECT /transacoes',
+    );
+    expect(cache.revalidatePath).toHaveBeenCalledWith('/transacoes');
+    expect(cache.revalidatePath).toHaveBeenCalledWith('/');
+  });
+
+  it('sucesso sem redirecionamento também revalida as duas páginas', async () => {
+    fonteFalsa.criarLancamento.mockResolvedValue({ ok: true, mensagem: 'Lançamento salvo.' });
+    await acoes.criarLancamentoAcao(null, formulario({ valor: '1,00' }));
+    const chamados: string[] = cache.revalidatePath.mock.calls.map((c: unknown[]) => String(c[0]));
+    expect(chamados.sort()).toEqual(['/', '/transacoes']);
+  });
+
+  it('erro de validação não revalida nada', async () => {
+    fonteFalsa.criarLancamento.mockResolvedValue({
+      ok: false,
+      mensagem: 'x',
+      campos: { valor: 'y' },
+    });
+    await acoes.criarLancamentoAcao(null, formulario({ valor: 'abc' }));
+    expect(cache.revalidatePath).not.toHaveBeenCalled();
+  });
+
+  it('o redirect da ação sai com o digest de redirecionamento (contrato do mock, que imita o Next)', async () => {
+    fonteFalsa.criarLancamento.mockResolvedValue({ ok: true, redirecionarPara: '/transacoes' });
+    const erro = await acoes
+      .criarLancamentoAcao(null, formulario({ valor: '1,00' }))
+      .catch((e: unknown) => e);
+    expect(erro).toBeInstanceOf(Error);
+    expect(erro).toHaveProperty('digest', 'NEXT_REDIRECT;replace;/transacoes;307;');
+  });
+
+  it('unstable_rethrow do Next relança o redirect (digest NEXT_REDIRECT) e deixa passar TypeError', async () => {
+    const real = await vi.importActual<typeof import('next/navigation')>('next/navigation');
+    const redirecionamento = Object.assign(new Error('NEXT_REDIRECT'), {
+      digest: 'NEXT_REDIRECT;replace;/transacoes;307;',
+    });
+    expect(() => real.unstable_rethrow(redirecionamento)).toThrow();
+    let lancado: unknown;
+    try {
+      real.unstable_rethrow(redirecionamento);
+    } catch (e) {
+      lancado = e;
+    }
+    expect(lancado).toBe(redirecionamento);
+    // Erro comum de transporte: não é relançado, então o componente mostra a mensagem.
+    expect(() => real.unstable_rethrow(new TypeError('Failed to fetch'))).not.toThrow();
+  });
+
+  it('componente: o catch chama unstable_rethrow antes de mostrar a falha (leitura do código)', () => {
+    // Sem jsdom não dá para montar o componente; conferimos a ordem no código-fonte.
+    const fonte = readFileSync(
+      new URL('../../src/components/lancamento/FormularioLancamento.tsx', import.meta.url),
+      'utf8',
+    );
+    expect(fonte).toMatch(/import \{[^}]*unstable_rethrow[^}]*\} from 'next\/navigation'/);
+    const catchBloco = fonte.slice(fonte.indexOf('} catch (erro) {'));
+    const posRethrow = catchBloco.indexOf('unstable_rethrow(erro);');
+    const posMensagem = catchBloco.indexOf('Não foi possível confirmar');
+    expect(posRethrow).toBeGreaterThan(-1);
+    expect(posMensagem).toBeGreaterThan(posRethrow);
   });
 });
