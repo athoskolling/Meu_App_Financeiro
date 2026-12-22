@@ -1,4 +1,4 @@
-import { readFileSync } from 'node:fs';
+import { readFileSync, readdirSync } from 'node:fs';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { describe, expect, it } from 'vitest';
 import NaoEncontrado from '../../src/app/not-found';
@@ -76,5 +76,23 @@ describe('B7: estrutura e ações', () => {
     const [status] = extrairTags(renderToStaticMarkup(<FormSincronizar />), 'p');
     expect(obterAtributo(status!.attrs, 'role')).toBe('status');
     expect(textoLimpo(status!.conteudo)).toBe('');
+  });
+});
+
+describe('B7: contraste do vermelho de destaque', () => {
+  it.each([
+    ['destaque', 'fundo'],
+    ['destaque', 'superficie'],
+    ['sobre-primaria', 'destaque'],
+    ['sobre-primaria', 'erro'],
+  ])('%s sobre %s tem pelo menos 4,5:1', (texto, fundo) => {
+    expect(contraste(texto, fundo)).toBeGreaterThanOrEqual(4.5);
+  });
+
+  it('o tom claro (destaque-forte), abaixo de 4,5:1, não é usado com texto', () => {
+    const telas = readdirSync('src', { recursive: true, encoding: 'utf8' })
+      .filter((nome) => nome.endsWith('.tsx'))
+      .filter((nome) => readFileSync(`src/${nome}`, 'utf8').includes('destaque-forte'));
+    expect(telas).toEqual([]);
   });
 });

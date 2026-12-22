@@ -20,7 +20,7 @@ interface Erro {
 const FOCO =
   'focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-destaque';
 const BOTAO = `inline-flex min-h-[44px] cursor-pointer items-center justify-center rounded-[8px] border-[1.5px] border-texto bg-transparent px-4 text-[15px] font-semibold text-texto transition-colors hover:bg-superficie-sutil disabled:cursor-not-allowed disabled:opacity-60 ${FOCO}`;
-const BOTAO_PERIGO = `inline-flex min-h-[44px] cursor-pointer items-center justify-center rounded-[8px] border-[1.5px] border-destaque bg-destaque px-4 text-[15px] font-semibold text-sobre-primaria transition-colors hover:bg-destaque-forte disabled:cursor-not-allowed disabled:opacity-60 ${FOCO}`;
+const BOTAO_PERIGO = `inline-flex min-h-[44px] cursor-pointer items-center justify-center rounded-[8px] border-[1.5px] border-destaque bg-destaque px-4 text-[15px] font-semibold text-sobre-primaria transition-colors hover:border-erro hover:bg-erro disabled:cursor-not-allowed disabled:opacity-60 ${FOCO}`;
 
 interface AcoesTransacaoProps {
   linha: LinhaTransacaoVM;

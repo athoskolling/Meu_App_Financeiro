@@ -14,7 +14,7 @@ export function UltimasMovimentacoes({
         <h2 className="font-titulo text-[24px] font-semibold text-texto">Últimas movimentações</h2>
         <Link
           href={hrefTransacoes()}
-          className="inline-flex min-h-[44px] items-center font-medium text-destaque hover:text-destaque-forte hover:underline"
+          className="inline-flex min-h-[44px] items-center font-medium text-destaque hover:underline"
         >
           Ver todas
         </Link>
