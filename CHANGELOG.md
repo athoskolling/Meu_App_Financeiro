@@ -4,6 +4,14 @@ Formato baseado em [Keep a Changelog](https://keepachangelog.com/pt-BR/1.1.0/).
 
 ## [Unreleased]
 
+### Adicionado
+
+- Gate A2, regras de relatório no domínio (TypeScript puro, centavos inteiros):
+  - `spendingForPeriod`: gasto e receita do período pela data da transação; pagamento de fatura, caixinha e transferência casada fora; parcelas no mês de cada parcela; alerta de fatura paga a mais.
+  - `detectTransfers`: pares de transferência entre contas próprias, por valor e janela de dias, sem depender da ordem; transação excluída não pareia.
+  - `categorize`: regra do usuário, Renda, estabelecimento conhecido, categoria da fonte, palavra-chave e Outros, nessa ordem.
+- Testes de propriedade cruzando as três regras (A13) e testes do núcleo sem duplicatas (A38).
+
 ## [0.2] - 2026-12-08
 
 Gate Base: núcleo de domínio e as 6 telas com prévia, assinados pelo dono (ADR-0031).
