@@ -186,6 +186,24 @@ describe('T4.3a: Tela Painel e componentes puros', () => {
     expect(html).toContain('Guardado, fora dos gastos');
   });
 
+  it('4b. o valor de cada movimentação diz o tipo: receita, despesa ou fora dos gastos', () => {
+    const tipos = ['receita', 'despesa', 'fora_dos_gastos'] as const;
+    const movimentacoes = tipos.map((tipo) => ({
+      ...MOVIMENTACOES[0]!,
+      id: tipo,
+      tipo,
+      valorFormatado: `R$ ${tipo}`,
+    }));
+    const html = renderToStaticMarkup(
+      <UltimasMovimentacoes ultimasMovimentacoes={movimentacoes} />,
+    );
+    const valores = extrairTags(html, 'span').filter((s) => obterAtributo(s.attrs, 'data-estado'));
+
+    expect(
+      valores.map((s) => [obterAtributo(s.attrs, 'data-estado'), textoLimpo(s.conteudo)]),
+    ).toEqual(tipos.map((tipo) => [tipo, `R$ ${tipo}`]));
+  });
+
   it('5. CardContasConferidas: <aside> rotulado, contas e link de pendência (selos: t4.3a)', () => {
     const html = renderToStaticMarkup(
       <CardContasConferidas contasConferidas={CONTAS_CONFERIDAS} pendencias={PENDENCIAS} />,

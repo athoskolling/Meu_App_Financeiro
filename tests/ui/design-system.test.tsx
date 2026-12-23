@@ -20,6 +20,7 @@ describe('SeloConferencia (selo de conferência, manter aqui: único teste do se
 
       expect(span).toBeDefined();
       expect(textoLimpo(span!.conteudo)).toBe(texto);
+      expect(obterAtributo(span!.attrs, 'data-estado')).toBe(estado);
     },
   );
 

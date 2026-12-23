@@ -9,6 +9,7 @@ import {
   botaoPorTexto,
   extrairLinks,
   extrairTags,
+  extrairTbody,
   obterAtributo,
   renderPagina,
   temAtributo,
@@ -171,5 +172,28 @@ describe('T5.6b: Tela Revisar print do Caju (/importar/revisar)', () => {
     expect(botaoPorTexto(html, ROTULO_CONFIRMAR)).toBeUndefined();
     expect(botaoPorTexto(html, 'Descartar linhas novas')).toBeUndefined();
     expect(html).toContain('Revisada');
+  });
+
+  it('5. cada linha da revisão marca a sua situação em data-estado', () => {
+    const base = vmSintetico('confere', 'confere').linhas[0]!;
+    const situacoes = [
+      ['Nova', 'nova'],
+      ['Revisar', 'revisar'],
+      ['Revisada', 'revisada'],
+      ['Já importada', 'ja-importada'],
+    ] as const;
+    const html = renderToStaticMarkup(
+      <TelaRevisarPrint
+        vm={vmSintetico('confere', 'confere', {
+          linhas: situacoes.map(([situacao], i) => ({ ...base, id: `l-${i}`, situacao })),
+        })}
+        acoes={ACOES}
+      />,
+    );
+    const marcas = extrairTags(extrairTbody(html), 'span')
+      .filter((s) => obterAtributo(s.attrs, 'data-estado'))
+      .map((s) => [textoLimpo(s.conteudo), obterAtributo(s.attrs, 'data-estado')]);
+
+    expect(marcas).toEqual(situacoes.map(([texto, estado]) => [texto, estado]));
   });
 });

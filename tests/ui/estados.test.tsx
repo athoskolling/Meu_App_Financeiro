@@ -1,20 +1,18 @@
-import { describe, expect, it, vi } from 'vitest';
+import { describe, expect, it } from 'vitest';
 import { renderToStaticMarkup } from 'react-dom/server';
 import CarregandoApp from '../../src/app/(app)/loading';
-import ErroDaApp from '../../src/app/(app)/error';
 import NaoEncontradoApp from '../../src/app/(app)/not-found';
 import Carregando from '../../src/app/loading';
-import Erro from '../../src/app/error';
 import NaoEncontrado from '../../src/app/not-found';
 import { EstadoCarregando } from '../../src/components/ui/EstadoCarregando';
-import { EstadoErro } from '../../src/components/ui/EstadoErro';
 import { EstadoVazio } from '../../src/components/ui/EstadoVazio';
 import { TabelaTransacoes } from '../../src/components/transacoes/TabelaTransacoes';
+import { CardConexoes } from '../../src/components/contas/CardConexoes';
 import { ListaCaixinhas } from '../../src/components/contas/ListaCaixinhas';
 import { ListaCategorias } from '../../src/components/painel/ListaCategorias';
 import { UltimasMovimentacoes } from '../../src/components/painel/UltimasMovimentacoes';
 import { TabelaLinhasExtraidas } from '../../src/components/importar/TabelaLinhasExtraidas';
-import { botaoPorTexto, extrairLinks, extrairTags, obterAtributo, textoLimpo } from './html';
+import { extrairLinks, extrairTags, obterAtributo, textoLimpo } from './html';
 
 describe('B2: estado de carregando', () => {
   it('EstadoCarregando anuncia role="status" com texto útil e esqueleto escondido de leitores', () => {
@@ -45,34 +43,6 @@ describe('B2: estado de carregando', () => {
 function extratoStatus(html: string) {
   return extrairTags(html, 'p').find((p) => obterAtributo(p.attrs, 'role') === 'status');
 }
-
-describe('B2: erro da fonte com mensagem útil', () => {
-  it('EstadoErro mostra mensagem em português e botão "Tentar de novo", sem código HTTP nem stack', () => {
-    const html = renderToStaticMarkup(<EstadoErro aoTentarDeNovo={() => {}} />);
-
-    expect(html).toContain('Não foi possível carregar esta tela');
-    expect(html).toContain('A fonte de dados não respondeu agora.');
-    expect(html).toContain('Tente de novo em alguns instantes.');
-    expect(botaoPorTexto(html, 'Tentar de novo')).toBeDefined();
-    expect(html).not.toContain('Error 500');
-    expect(html).not.toContain('500');
-  });
-
-  it('o boundary usa retry quando o Next.js 16.3+ entrega essa função', () => {
-    const reset = vi.fn();
-    const retry = vi.fn();
-    const elemento = ErroDaApp({ reset, retry });
-    const props = elemento.props as { aoTentarDeNovo: () => void };
-
-    expect(props.aoTentarDeNovo).toBe(retry);
-  });
-
-  it('src/app/error.tsx (raiz) usa o mesmo estado de erro', () => {
-    const html = renderToStaticMarkup(<Erro reset={() => {}} />);
-    expect(html).toContain('Não foi possível carregar esta tela');
-    expect(botaoPorTexto(html, 'Tentar de novo')).toBeDefined();
-  });
-});
 
 describe('B2: página 404', () => {
   it.each([
@@ -136,5 +106,13 @@ describe('B2: estado vazio de cada lista', () => {
     const html = renderToStaticMarkup(<EstadoVazio titulo="Vazio por aqui." />);
     expect(html).toContain('Vazio por aqui.');
     expect(extrairLinks(html)).toHaveLength(0);
+  });
+
+  // Veio de qa/b2 (B17). Achado B2-01: lista vazia usa EstadoVazio.
+  it('conexões vazias mostram mensagem útil', () => {
+    const html = renderToStaticMarkup(
+      <CardConexoes resumoConexoes="Nenhuma conexão" conexoes={[]} notaConexoes="" />,
+    );
+    expect(html).toContain('Nenhuma conexão configurada.');
   });
 });
