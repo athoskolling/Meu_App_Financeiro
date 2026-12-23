@@ -11,14 +11,19 @@ export type AcaoSincronizar = (
 
 interface FormSincronizarProps {
   acao?: AcaoSincronizar;
+  className?: string;
 }
 
 /** Formulário cliente de sincronização manual com feedback acessível de sucesso ou erro. */
-export function FormSincronizar({ acao = sincronizarAgoraAcao }: FormSincronizarProps) {
+export function FormSincronizar({
+  acao = sincronizarAgoraAcao,
+  className = 'mt-4',
+}: FormSincronizarProps) {
   const [estado, acaoForm, pendente] = useActionState<ResultadoAcao | null, FormData>(acao, null);
+  const sucesso = estado?.ok ? estado.mensagem : undefined;
 
   return (
-    <div className="mt-4">
+    <div className={className}>
       <form action={acaoForm}>
         <button
           type="submit"
@@ -39,9 +44,10 @@ export function FormSincronizar({ acao = sincronizarAgoraAcao }: FormSincronizar
         </p>
       ) : null}
 
-      {estado && estado.ok && estado.mensagem ? (
-        <p className="mt-2 mb-0 text-[14px] text-texto-suave">{estado.mensagem}</p>
-      ) : null}
+      {/* Fica sempre na página: leitor de tela só anuncia região que já existia. */}
+      <p role="status" className={sucesso ? 'mt-2 mb-0 text-[14px] text-texto-suave' : 'sr-only'}>
+        {sucesso}
+      </p>
     </div>
   );
 }

@@ -1,4 +1,7 @@
+'use client';
+
 import { PAGINAS, PARAMETROS_URL, type OpcaoVM } from '../../contrato';
+import { BotaoSecundario } from '../ui/BotaoSecundario';
 
 interface BarraFiltrosProps {
   opcoesConta: OpcaoVM[];
@@ -9,6 +12,18 @@ interface BarraFiltrosProps {
   filtroCategoria?: string;
   filtroBusca: string;
   mes?: string;
+}
+
+/** Campo em branco não vai para a URL: só os filtros preenchidos aparecem nela. */
+export function tirarCamposVazios(dados: FormData): void {
+  for (const [nome, valor] of [...dados]) if (valor === '') dados.delete(nome);
+}
+
+function limparUrl(formulario: HTMLFormElement | null) {
+  if (!formulario) return;
+  const aoMontarDados = (evento: FormDataEvent) => tirarCamposVazios(evento.formData);
+  formulario.addEventListener('formdata', aoMontarDados);
+  return () => formulario.removeEventListener('formdata', aoMontarDados);
 }
 
 export function BarraFiltros({
@@ -22,6 +37,7 @@ export function BarraFiltros({
   return (
     <form
       key={`${mes ?? ''}\0${filtroConta ?? ''}\0${filtroCategoria ?? ''}\0${filtroBusca}`}
+      ref={limparUrl}
       method="get"
       action={PAGINAS.transacoes}
       className="mt-7 flex flex-wrap items-end gap-4"
@@ -79,12 +95,9 @@ export function BarraFiltros({
         />
       </div>
 
-      <button
-        type="submit"
-        className="inline-flex min-h-[44px] w-full cursor-pointer items-center justify-center rounded-lg border-[1.5px] border-primaria bg-transparent px-[18px] text-[14px] font-semibold text-primaria transition-colors hover:bg-primaria-fundo/40 sm:w-auto"
-      >
+      <BotaoSecundario type="submit" className="w-full px-[18px] sm:w-auto">
         Filtrar
-      </button>
+      </BotaoSecundario>
     </form>
   );
 }
