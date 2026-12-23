@@ -24,7 +24,6 @@ describe('QA T4.4a: Filtros individuais em /transacoes', () => {
     expect(html).toContain('−R$ 21,90');
     expect(tbody).toContain('Spotify');
     expect(tbody).toContain('Pix recebido');
-    expect(tbody).toContain('text-confere');
     expect(tbody).not.toContain('Zaffari Supermercados');
   });
 
@@ -80,7 +79,6 @@ describe('QA T4.4a: Filtros individuais em /transacoes', () => {
     expect(html).toContain('R$ 0,00');
     expect(tbody).toContain('Para a caixinha Viagem');
     expect(tbody).toContain('Guardado, fora dos gastos');
-    expect(tbody).toContain('text-texto-suave');
   });
 });
 

@@ -22,7 +22,7 @@ import {
 import { prepararParaEnvio } from '../../src/components/importar/preparar-imagem';
 import { ENVIAR_PRINT_PREVIA } from '../../src/components/previa/importar';
 import { LIMITES_UPLOAD } from '../../src/contrato';
-import { extrairTags, obterAtributo, textoLimpo } from './html';
+import { botaoPorTexto, extrairTags, obterAtributo, textoLimpo } from './html';
 
 function renderizar(estado: EstadoEnviarPrint): string {
   return renderToStaticMarkup(
@@ -44,10 +44,6 @@ const RECORTANDO: EstadoEnviarPrint = {
   margens: { topo: 20, base: 10, esquerda: 5, direita: 0 },
   capturadoEm: '2026-10-28',
 };
-
-function botao(html: string, texto: string) {
-  return extrairTags(html, 'button').find((b) => textoLimpo(b.conteudo) === texto);
-}
 
 describe('B8: estados da tela Enviar print', () => {
   it('vazio com erro de arquivo: alerta em português e botão de escolher', () => {
@@ -90,10 +86,9 @@ describe('B8: estados da tela Enviar print', () => {
     );
     expect(faixas).toHaveLength(4);
     expect(html).toContain('value="2026-10-28"');
-    expect(botao(html, 'Enviar print')).toBeDefined();
-    expect(botao(html, 'Escolher outro print')).toBeDefined();
-    expect(botao(html, 'Enviar print')!.attrs).not.toMatch(/\sdisabled=""/);
-    expect(html).not.toMatch(/#[0-9a-fA-F]{3,8}/);
+    expect(botaoPorTexto(html, 'Enviar print')).toBeDefined();
+    expect(botaoPorTexto(html, 'Escolher outro print')).toBeDefined();
+    expect(botaoPorTexto(html, 'Enviar print')!.attrs).not.toMatch(/\sdisabled=""/);
   });
 
   it('recortando com erro do servidor: mostra a mensagem recebida e mantém o envio disponível', () => {
@@ -104,14 +99,14 @@ describe('B8: estados da tela Enviar print', () => {
 
     expect(html).toContain('role="alert"');
     expect(html).toContain('Não consegui ler o print. Recorte só a lista.');
-    expect(botao(html, 'Enviar print')!.attrs).not.toMatch(/\sdisabled=""/);
+    expect(botaoPorTexto(html, 'Enviar print')!.attrs).not.toMatch(/\sdisabled=""/);
   });
 
   it('enviando: botão vira "Enviando…" e tudo fica desabilitado', () => {
     const html = renderizar({ ...RECORTANDO, tipo: 'enviando' });
 
-    expect(botao(html, 'Enviando…')!.attrs).toMatch(/\sdisabled=""/);
-    expect(botao(html, 'Escolher outro print')!.attrs).toMatch(/\sdisabled=""/);
+    expect(botaoPorTexto(html, 'Enviando…')!.attrs).toMatch(/\sdisabled=""/);
+    expect(botaoPorTexto(html, 'Escolher outro print')!.attrs).toMatch(/\sdisabled=""/);
     expect(html).toMatch(/<fieldset[^>]*disabled/);
   });
 

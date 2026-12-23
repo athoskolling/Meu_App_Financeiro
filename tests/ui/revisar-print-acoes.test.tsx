@@ -12,7 +12,7 @@ import {
 } from '../../src/components/importar/revisao-acoes';
 import { obterRevisarPrintPrevia } from '../../src/components/previa/importar';
 import type { RevisarPrintVM } from '../../src/contrato';
-import { extrairTags, temAtributo, textoLimpo } from './html';
+import { botaoComInicio, extrairTags, temAtributo } from './html';
 
 const acoes: AcoesRevisao = {
   editarLinha: vi.fn(),
@@ -22,26 +22,26 @@ const acoes: AcoesRevisao = {
   confirmar: vi.fn(),
 };
 
-function botao(html: string, texto: string) {
-  return extrairTags(html, 'button').find((b) => textoLimpo(b.conteudo).startsWith(texto));
-}
-
 describe('B9: ações e destaques da tela Revisar', () => {
   it('1. a página liga as ações: salvar, descartar linha, adicionar linha e confirmar aparecem', async () => {
     const html = renderToStaticMarkup(
       await PaginaRevisarPrint({ searchParams: Promise.resolve({ importId: 'confere' }) }),
     );
-    expect(botao(html, 'Salvar')).toBeDefined();
-    expect(botao(html, 'Descartar linha')).toBeDefined();
+    expect(botaoComInicio(html, 'Salvar')).toBeDefined();
+    expect(botaoComInicio(html, 'Descartar linha')).toBeDefined();
     expect(html).toContain('Adicionar linha que o app não leu');
-    expect(temAtributo(botao(html, 'Confirmar 5 lançamentos')!.attrs, 'disabled')).toBe(false);
+    expect(temAtributo(botaoComInicio(html, 'Confirmar 5 lançamentos')!.attrs, 'disabled')).toBe(
+      false,
+    );
   });
 
   it('2. saldo divergente (vindo do VM) bloqueia a confirmação e mostra o motivo; destaque de baixa confiança aparece', async () => {
     const html = renderToStaticMarkup(
       await PaginaRevisarPrint({ searchParams: Promise.resolve({ importId: 'erro' }) }),
     );
-    expect(temAtributo(botao(html, 'Confirmar 5 lançamentos')!.attrs, 'disabled')).toBe(true);
+    expect(temAtributo(botaoComInicio(html, 'Confirmar 5 lançamentos')!.attrs, 'disabled')).toBe(
+      true,
+    );
     expect(html).toContain('Corrija a linha em destaque até o saldo conferir.');
     expect(html).toContain('data-destaque="baixa-confianca"');
     expect(html).toContain('O app não teve certeza deste valor. Confira com o print.');
@@ -53,8 +53,8 @@ describe('B9: ações e destaques da tela Revisar', () => {
     );
     expect(html).toContain('data-resumo-final');
     expect(html).toContain('lidas · 5 novas · 2 já existentes · 1 corrigida');
-    expect(botao(html, 'Salvar')).toBeUndefined();
-    expect(botao(html, 'Descartar')).toBeUndefined();
+    expect(botaoComInicio(html, 'Salvar')).toBeUndefined();
+    expect(botaoComInicio(html, 'Descartar')).toBeUndefined();
     expect(html).not.toContain('Adicionar linha que o app não leu');
   });
 
@@ -74,7 +74,7 @@ describe('B9: ações e destaques da tela Revisar', () => {
   it('4b. descartar linhas novas: o botão diz o que faz e fica desabilitado, com explicação, sem linhas novas', () => {
     const base = obterRevisarPrintPrevia('confere');
     const html = renderToStaticMarkup(<TelaRevisarPrint vm={base} acoes={acoes} />);
-    expect(botao(html, 'Descartar linhas novas')).toBeDefined();
+    expect(botaoComInicio(html, 'Descartar linhas novas')).toBeDefined();
     expect(html).not.toContain('Descartar print');
 
     const semNovas: RevisarPrintVM = {
@@ -83,7 +83,9 @@ describe('B9: ações e destaques da tela Revisar', () => {
       linhas: base.linhas.filter((l) => l.duplicada),
     };
     const vazio = renderToStaticMarkup(<TelaRevisarPrint vm={semNovas} acoes={acoes} />);
-    expect(temAtributo(botao(vazio, 'Descartar linhas novas')!.attrs, 'disabled')).toBe(true);
+    expect(temAtributo(botaoComInicio(vazio, 'Descartar linhas novas')!.attrs, 'disabled')).toBe(
+      true,
+    );
     expect(vazio).toContain('Não há linhas novas para descartar.');
   });
 
@@ -105,8 +107,10 @@ describe('B9: ações e destaques da tela Revisar', () => {
 
   it('5. sem ações injetadas a tela é só leitura (nada de botões de edição)', () => {
     const html = renderToStaticMarkup(<TelaRevisarPrint vm={obterRevisarPrintPrevia('erro')} />);
-    expect(botao(html, 'Salvar')).toBeUndefined();
-    expect(temAtributo(botao(html, 'Confirmar 5 lançamentos')!.attrs, 'disabled')).toBe(true);
+    expect(botaoComInicio(html, 'Salvar')).toBeUndefined();
+    expect(temAtributo(botaoComInicio(html, 'Confirmar 5 lançamentos')!.attrs, 'disabled')).toBe(
+      true,
+    );
   });
 
   it('6. lógica pura: validações, descarte só das linhas novas e falha de rede sem lançar', async () => {

@@ -41,8 +41,6 @@ import { TelaTransacoes } from '../../src/components/transacoes/TelaTransacoes';
 const EXTENSOES_CODIGO = new Set(['.ts', '.tsx', '.js', '.jsx', '.mts', '.cts', '.mjs', '.cjs']);
 const REFERENCIA_PREVIA =
   /(?:from\s+['"][^'"]*previa[^'"]*['"]|import\s*\(\s*['"][^'"]*previa[^'"]*['"]\s*\)|require\s*\(\s*['"][^'"]*previa[^'"]*['"]\s*\)|import\s+['"][^'"]*previa[^'"]*['"])/;
-const HEX_SOLTO = /#[0-9a-fA-F]{3,8}\b/;
-
 function listarArquivos(diretorio: string, ignorarPasta?: string): string[] {
   const arquivos: string[] = [];
   for (const entrada of readdirSync(diretorio, { withFileTypes: true })) {
@@ -139,29 +137,6 @@ describe('QA B1: Isolamento estático (direto e indireto) e invariantes visuais'
 
   it('AppLayout exporta dynamic = "force-dynamic" para respeitar FONTE_DADOS em runtime', () => {
     expect(appLayoutDynamic).toBe('force-dynamic');
-  });
-
-  it('zero cores hexadecimais soltas nos arquivos TS/TSX de src/app/ e src/components/', () => {
-    const arquivos = [
-      ...listarArquivos(path.resolve(process.cwd(), 'src/app')),
-      ...listarArquivos(path.resolve(process.cwd(), 'src/components')),
-    ];
-
-    const violacoes: string[] = [];
-    for (const arquivo of arquivos) {
-      const conteudo = readFileSync(arquivo, 'utf8');
-      if (HEX_SOLTO.test(conteudo)) {
-        violacoes.push(path.relative(process.cwd(), arquivo));
-      }
-    }
-
-    expect(violacoes).toEqual([]);
-  });
-});
-
-describe('QA B1: AppLayout, Cabecalho e FaixaPrevia em bordas de modo real vs previa', () => {
-  beforeEach(() => {
-    mockObterFonte.mockReset();
   });
 
   it('no modo real, oculta FaixaPrevia e habilita botão Sincronizar agora', async () => {

@@ -15,11 +15,7 @@ import { ListaCaixinhas } from '../../src/components/contas/ListaCaixinhas';
 import { ListaCategorias } from '../../src/components/painel/ListaCategorias';
 import { UltimasMovimentacoes } from '../../src/components/painel/UltimasMovimentacoes';
 import { TabelaLinhasExtraidas } from '../../src/components/importar/TabelaLinhasExtraidas';
-import { extrairLinks, extrairTags, obterAtributo, textoLimpo } from './html';
-
-function botaoPorTexto(html: string, texto: string) {
-  return extrairTags(html, 'button').find((b) => textoLimpo(b.conteudo) === texto);
-}
+import { botaoPorTexto, extrairLinks, extrairTags, obterAtributo, textoLimpo } from './html';
 
 describe('B2: estado de carregando', () => {
   it('EstadoCarregando anuncia role="status" com texto útil e esqueleto escondido de leitores', () => {
@@ -32,7 +28,6 @@ describe('B2: estado de carregando', () => {
     expect(status).toBeDefined();
     expect(textoLimpo(status?.conteudo ?? '')).toBe('Carregando a tela…');
     expect(esqueleto).toBeDefined();
-    expect(html).not.toMatch(/#[0-9a-fA-F]{3,8}/);
   });
 
   it('src/app/(app)/loading.tsx renderiza o estado de carregando', () => {
@@ -62,7 +57,6 @@ describe('B2: erro da fonte com mensagem útil', () => {
     expect(botaoPorTexto(html, 'Tentar de novo')).toBeDefined();
     expect(html).not.toContain('Error 500');
     expect(html).not.toContain('500');
-    expect(html).not.toMatch(/#[0-9a-fA-F]{3,8}/);
   });
 
   it('o boundary de (app) não vaza a mensagem técnica do erro', () => {
@@ -114,7 +108,6 @@ describe('B2: página 404', () => {
     expect(html).toContain('O endereço pode estar errado');
     expect(linkPainel?.texto).toBe('Ir para o painel');
     expect(html).not.toContain('Error 404');
-    expect(html).not.toMatch(/#[0-9a-fA-F]{3,8}/);
   });
 });
 

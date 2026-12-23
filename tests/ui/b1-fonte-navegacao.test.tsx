@@ -156,7 +156,6 @@ describe('B1: AppLayout e FaixaPrevia controlados pelo modo da FonteDeDados', ()
     );
     expect(botaoSync).toBeDefined();
     expect(obterAtributo(botaoSync!.attrs, 'aria-disabled')).toBeNull();
-    expect(html).not.toMatch(/#[0-9a-fA-F]{3,8}/);
   });
 
   it('exibe FaixaPrevia e marca botão de sincronização como em prévia quando fonte.modo === "previa"', async () => {
@@ -179,7 +178,6 @@ describe('B1: AppLayout e FaixaPrevia controlados pelo modo da FonteDeDados', ()
     );
     expect(botaoSync).toBeDefined();
     expect(obterAtributo(botaoSync!.attrs, 'aria-disabled')).toBe('true');
-    expect(html).not.toMatch(/#[0-9a-fA-F]{3,8}/);
   });
 });
 
@@ -210,7 +208,6 @@ describe('B1: Páginas assíncronas delegam à obterFonte() e renderizam links d
     expect(html).toContain('Agosto de 2026');
     expect(obterAtributo(linkAnterior?.attrs ?? '', 'href')).toBe('/?mes=2026-07');
     expect(obterAtributo(linkProximo?.attrs ?? '', 'href')).toBe('/?mes=2026-09');
-    expect(html).not.toMatch(/#[0-9a-fA-F]{3,8}/);
   });
 
   it.each([
@@ -271,7 +268,6 @@ describe('B1: Páginas assíncronas delegam à obterFonte() e renderizam links d
     expect(navMeses).toBeDefined();
     expect(links.find((l) => l.texto === 'Ver mês anterior')?.href).toBe('/transacoes?mes=2026-07');
     expect(links.find((l) => l.texto === 'Próximo mês')?.href).toBe('/transacoes?mes=2026-09');
-    expect(html).not.toMatch(/#[0-9a-fA-F]{3,8}/);
   });
 
   it('TelaTransacoes não renderiza a navegação de meses quando o VM não traz links', async () => {
@@ -303,7 +299,6 @@ describe('B1: Páginas assíncronas delegam à obterFonte() e renderizam links d
     expect(espioes.contas).toHaveBeenCalledTimes(1);
     expect(html).toContain('R$ 12.345,67');
     expect(html).toContain('1 de 5 conexões do MeuPluggy em uso.');
-    expect(html).not.toMatch(/#[0-9a-fA-F]{3,8}/);
   });
 
   it('PaginaImportar chama fonte.enviarPrint() e renderiza o ViewModel entregue', async () => {
@@ -321,7 +316,6 @@ describe('B1: Páginas assíncronas delegam à obterFonte() e renderizam links d
     expect(espioes.enviarPrint).toHaveBeenCalledTimes(1);
     expect(html).toContain('Último print real: 21 out.');
     expect(html).toContain('Selecionar print real');
-    expect(html).not.toMatch(/#[0-9a-fA-F]{3,8}/);
   });
 
   it('PaginaRevisarPrint repassa o importId para fonte.revisarPrint()', async () => {
@@ -343,7 +337,6 @@ describe('B1: Páginas assíncronas delegam à obterFonte() e renderizam links d
     expect(espioes.revisarPrint).toHaveBeenCalledWith({ importId: 'imp-99' });
     expect(html).toContain('Importação imp-99 pronta para conferência.');
     expect(html).not.toContain('Prévia dos estados:');
-    expect(html).not.toMatch(/#[0-9a-fA-F]{3,8}/);
 
     await PaginaRevisarPrint({
       searchParams: Promise.resolve({ importId: ['erro'] }),

@@ -56,8 +56,7 @@ describe('PaginaEntrar', () => {
     const html = await renderizarEntrar();
 
     expect(html).toContain('Suas contas, conferidas.');
-    expect(html).toContain('Entrar');
-    expect(html).toContain('Confere');
+    expect(extrairTags(html, 'span').some((s) => textoLimpo(s.conteudo) === 'Confere')).toBe(true);
     expect(html).toContain(
       'Só o e-mail do dono do app tem acesso. Qualquer outra conta Google é recusada.',
     );

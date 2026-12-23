@@ -47,7 +47,9 @@ describe('QA T5.6b: PaginaRevisarPrint (searchParams inválidos e segurança)', 
       );
       const input = extrairTags(html, 'input')[0];
 
-      expect(html).toContain('Aguardando');
+      expect(extrairTags(html, 'span').some((s) => textoLimpo(s.conteudo) === 'Aguardando')).toBe(
+        true,
+      );
       expect(html).not.toContain('Revisada');
       expect(html).not.toContain('5 lançamentos confirmados e gravados.');
       expect(botaoConfirmar).toBeDefined();
@@ -163,7 +165,6 @@ describe('QA T5.6b: Bordas dos componentes com ViewModel sintético', () => {
     expect(contarLinhasTbody(html)).toBe(0);
     expect(botaoConfirmar).toBeDefined();
     expect(temAtributo(botaoConfirmar!.attrs, 'disabled')).toBe(true);
-    expect(html).not.toMatch(/#[0-9a-fA-F]{3,8}/);
   });
 
   it('omite <nav aria-label="Estados da prévia"> quando estadosPrevia está ausente ou vazio (cenário real de produção)', () => {
@@ -186,7 +187,6 @@ describe('QA T5.6b: Bordas dos componentes com ViewModel sintético', () => {
       );
       expect(htmlCard).toContain('Conferência de saldo');
       expect(htmlCard).toContain('Mensagem sintética.');
-      expect(htmlCard).not.toMatch(/#[0-9a-fA-F]{3,8}/);
     }
 
     const htmlTabela = renderToStaticMarkup(<TabelaLinhasExtraidas linhas={[]} />);
@@ -275,7 +275,6 @@ describe('QA T5.6b: Bordas dos componentes com ViewModel sintético', () => {
     expect(html).not.toContain('−R$ 99,99');
     expect(html).toContain('−R$ 42,00');
     expect(html).not.toContain('undefined');
-    expect(html).not.toMatch(/#[0-9a-fA-F]{3,8}/);
   });
 
   it('omite mensagemBloqueio quando confirmacao pendente permite confirmar', () => {

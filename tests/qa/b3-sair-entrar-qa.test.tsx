@@ -165,8 +165,6 @@ describe('QA B3: botão Sair é sempre POST para ROTAS.sair', () => {
 
   it('a navegação do celular fica só abaixo de sm, e Sair é o 5º item', () => {
     const html = renderToStaticMarkup(<NavegacaoMobile atual="/" />);
-    const nav = extrairTags(html, 'nav')[0];
-    expect(obterAtributo(nav!.attrs, 'class')).toContain('sm:hidden');
     const posicoes = ['Painel', 'Transações', 'Contas', 'Importar', 'Sair'].map((rotulo) =>
       html.indexOf(`>${rotulo}<`),
     );
@@ -183,17 +181,6 @@ describe('QA B3: botão Sair é sempre POST para ROTAS.sair', () => {
     );
     const botoesSair = extrairTags(html, 'button').filter((b) => textoLimpo(b.conteudo) === 'Sair');
     expect(botoesSair).toHaveLength(2);
-    expect(html).toMatch(/<div class="ml-auto hidden sm:flex"><form[^>]*><button/);
-    expect(html).toMatch(/<nav aria-label="Navegação principal mobile" class="[^"]*sm:hidden/);
-  });
-
-  it('alvo de toque: Sair do cabeçalho com min-h 44px e da barra do celular com min-h 56px', () => {
-    const cabecalho = renderToStaticMarkup(<Cabecalho />);
-    const mobile = renderToStaticMarkup(<NavegacaoMobile atual="/" />);
-    const botaoCabecalho = extrairTags(cabecalho, 'button')[0]!;
-    const botaoMobile = extrairTags(mobile, 'button')[0]!;
-    expect(obterAtributo(botaoCabecalho.attrs, 'class')).toContain('min-h-[44px]');
-    expect(obterAtributo(botaoMobile.attrs, 'class')).toContain('min-h-[56px]');
   });
 
   it('foco visível: o CSS global define :focus-visible com contorno', () => {

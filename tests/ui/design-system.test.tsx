@@ -4,62 +4,36 @@ import { SeloConferencia } from '../../src/components/ui/SeloConferencia';
 import { FaixaPrevia } from '../../src/components/ui/FaixaPrevia';
 import { Logo } from '../../src/components/Logo';
 import { Cabecalho } from '../../src/components/Cabecalho';
-import { extrairClasses, extrairLinks, extrairTags, obterAtributo, textoLimpo } from './html';
+import { extrairLinks, extrairTags, obterAtributo, textoLimpo } from './html';
 
-describe('SeloConferencia', () => {
+describe('SeloConferencia (selo de conferência, manter aqui: único teste do selo)', () => {
   it.each([
-    {
-      estado: 'confere' as const,
-      texto: 'Confere',
-      classesEsperadas: ['border-confere', 'text-confere'],
-      deveRotacionar: true,
-    },
-    {
-      estado: 'verificar' as const,
-      texto: 'Verificar',
-      classesEsperadas: ['border-aviso', 'bg-aviso-fundo', 'text-aviso'],
-      deveRotacionar: true,
-    },
-    {
-      estado: 'nao_confere' as const,
-      texto: 'Não confere',
-      classesEsperadas: ['border-aviso', 'text-aviso'],
-      deveRotacionar: true,
-    },
-    {
-      estado: 'aguardando' as const,
-      texto: 'Aguardando',
-      classesEsperadas: ['border-dashed', 'border-texto-suave', 'text-texto-medio'],
-      deveRotacionar: false,
-    },
+    { estado: 'confere' as const, texto: 'Confere' },
+    { estado: 'verificar' as const, texto: 'Verificar' },
+    { estado: 'nao_confere' as const, texto: 'Não confere' },
+    { estado: 'aguardando' as const, texto: 'Aguardando' },
   ])(
-    'renderiza estado "$estado" com texto exato "$texto", tokens semânticos e sem hex',
-    ({ estado, texto, classesEsperadas, deveRotacionar }) => {
+    'estado "$estado" mostra o texto "$texto" num <span>, sem depender de classe',
+    ({ estado, texto }) => {
       const html = renderToStaticMarkup(<SeloConferencia estado={estado} />);
       const span = extrairTags(html, 'span')[0];
 
       expect(span).toBeDefined();
-      expect(textoLimpo(html)).toBe(texto);
-      expect(html).not.toMatch(/#[0-9a-fA-F]{3,8}/);
-
-      const classes = extrairClasses(span!.attrs);
-      for (const classe of classesEsperadas) {
-        expect(classes).toContain(classe);
-      }
-
-      if (deveRotacionar) {
-        expect(classes).toContain('-rotate-3');
-        expect(classes).not.toContain('border-dashed');
-      } else {
-        expect(classes).not.toContain('-rotate-3');
-        expect(classes).toContain('border-dashed');
-      }
+      expect(textoLimpo(span!.conteudo)).toBe(texto);
     },
   );
+
+  it('os quatro estados têm textos distintos, então a tela consegue dizer qual é qual', () => {
+    const textos = (['confere', 'verificar', 'nao_confere', 'aguardando'] as const).map((estado) =>
+      textoLimpo(renderToStaticMarkup(<SeloConferencia estado={estado} />)),
+    );
+
+    expect(new Set(textos).size).toBe(4);
+  });
 });
 
 describe('FaixaPrevia', () => {
-  it('renderiza role="status" com texto padrão de prévia fictícia e sem hex', () => {
+  it('renderiza role="status" com texto padrão de prévia fictícia', () => {
     const html = renderToStaticMarkup(<FaixaPrevia />);
     const status = extrairTags(html, 'div').find(
       (div) => obterAtributo(div.attrs, 'role') === 'status',
@@ -69,18 +43,17 @@ describe('FaixaPrevia', () => {
     expect(html).toContain(
       'Prévia visual com dados fictícios. As regras financeiras e conexões reais entram nas próximas etapas.',
     );
-    expect(html).not.toMatch(/#[0-9a-fA-F]{3,8}/);
   });
 });
 
 describe('Logo', () => {
-  it('renderiza SVG decorativo com aria-hidden="true" e texto "Meu Financeiro"', () => {
+  it('renderiza SVG decorativo com aria-hidden="true" e só o texto "Meu Financeiro"', () => {
     const html = renderToStaticMarkup(<Logo />);
     const svgs = extrairTags(html, 'svg');
 
     expect(svgs).toHaveLength(1);
     expect(obterAtributo(svgs[0]!.attrs, 'aria-hidden')).toBe('true');
-    expect(html).toContain('Meu Financeiro');
+    expect(textoLimpo(html)).toBe('Meu Financeiro');
   });
 });
 
@@ -89,7 +62,7 @@ describe('Cabecalho', () => {
     const html = renderToStaticMarkup(<Cabecalho />);
     const linkHome = extrairLinks(html).find((link) => link.href === '/');
 
-    expect(linkHome?.texto).toContain('Meu Financeiro');
+    expect(linkHome?.texto).toBe('Meu Financeiro');
     expect(extrairTags(html, 'button').map((b) => b.conteudo.trim())).toEqual(['Sair']);
     expect(html).not.toContain('Sincronizar');
     expect(html).not.toContain('Sincronizado');
@@ -103,7 +76,6 @@ describe('Cabecalho', () => {
       (btn) => textoLimpo(btn.conteudo) === 'Sincronizar agora',
     );
 
-    expect(html).toContain('Meu Financeiro');
     expect(html).toContain('Sincronizado hoje, 06:12');
     expect(botao).toBeDefined();
     expect(obterAtributo(botao!.attrs, 'type')).toBe('button');

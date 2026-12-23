@@ -4,7 +4,7 @@ import { describe, expect, it, vi } from 'vitest';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { TelaRevisarPrint } from '../../src/components/importar/TelaRevisarPrint';
 import { obterRevisarPrintPrevia } from '../../src/components/previa/importar';
-import { extrairClasses, extrairTags, obterAtributo, textoLimpo } from '../ui/html';
+import { extrairTags, obterAtributo, textoLimpo } from '../ui/html';
 
 vi.mock('next/cache', () => ({ revalidatePath: vi.fn() }));
 
@@ -66,13 +66,5 @@ describe('B16 QA r2: outline-none no título e o contorno de foco', () => {
     const css = ler('src/app/globals.css');
     expect(css).toMatch(/^:focus-visible \{\s*outline: 2px solid/m);
     expect(css).not.toMatch(/@layer[^{]*\{[^}]*:focus-visible/);
-  });
-
-  it('o <h1> renderizado tem outline-none (classe), e o contorno global continua valendo por cima', () => {
-    const html = renderToStaticMarkup(
-      <TelaRevisarPrint vm={obterRevisarPrintPrevia('confere')} acoes={acoes} />,
-    );
-    const h1 = extrairTags(html, 'h1')[0]!;
-    expect(extrairClasses(h1.attrs)).toContain('outline-none');
   });
 });

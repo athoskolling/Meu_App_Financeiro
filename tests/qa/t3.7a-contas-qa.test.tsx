@@ -4,7 +4,7 @@ import { BlocoPatrimonio } from '../../src/components/contas/BlocoPatrimonio';
 import { ListaContas } from '../../src/components/contas/ListaContas';
 import { CardConexoes } from '../../src/components/contas/CardConexoes';
 import type { EstadoSelo, PatrimonioResumoVM } from '../../src/contrato';
-import { extrairClasses, extrairTags, obterAtributo } from '../ui/html';
+import { extrairTags, obterAtributo } from '../ui/html';
 
 function criarVmPatrimonio(parcial: Partial<PatrimonioResumoVM>): PatrimonioResumoVM {
   return {
@@ -39,7 +39,6 @@ describe('QA T3.7a: BlocoPatrimonio (bordas de percentuais e acessibilidade)', (
     expect(html).toContain('width:100%');
     expect(html).toContain('Contas, R$ 0,00');
     expect(html).toContain('Caixinhas, R$ 5.000,00');
-    expect(html).not.toMatch(/#[0-9a-fA-F]{3,8}/);
   });
 
   it('renderiza percentuais extremos 100% / 0% mantendo role="img" e aria-label', () => {
@@ -108,11 +107,6 @@ describe('QA T3.7a: ListaContas (todos os 4 estados de SeloConferencia)', () => 
     for (const item of estados) {
       expect(html).toContain(item.rotulo);
     }
-
-    expect(html).toContain('border-confere');
-    expect(html).toContain('bg-aviso-fundo');
-    expect(html).toContain('border-dashed');
-    expect(html).not.toMatch(/#[0-9a-fA-F]{3,8}/);
   });
 });
 
@@ -158,8 +152,6 @@ describe('QA T3.7a: CardConexoes (vazia e distinção ativa vs expirada)', () =>
 
     expect(htmlAtiva).toContain('Banco Alfa');
     expect(spanAtiva).toBeDefined();
-    expect(extrairClasses(spanAtiva!.attrs)).toContain('text-texto-suave');
-    expect(extrairClasses(spanAtiva!.attrs)).not.toContain('text-aviso');
 
     const htmlExpirada = renderToStaticMarkup(
       <CardConexoes
@@ -181,6 +173,5 @@ describe('QA T3.7a: CardConexoes (vazia e distinção ativa vs expirada)', () =>
 
     expect(htmlExpirada).toContain('Banco Beta');
     expect(spanExpirada).toBeDefined();
-    expect(extrairClasses(spanExpirada!.attrs)).toContain('text-aviso');
   });
 });

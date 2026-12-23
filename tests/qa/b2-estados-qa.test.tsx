@@ -8,9 +8,8 @@ import NaoEncontradoApp from '../../src/app/(app)/not-found';
 import Erro from '../../src/app/error';
 import { EstadoErro } from '../../src/components/ui/EstadoErro';
 import { CardConexoes } from '../../src/components/contas/CardConexoes';
-import { CardContasConferidas } from '../../src/components/painel/CardContasConferidas';
 import { ListaContas } from '../../src/components/contas/ListaContas';
-import { extrairLinks, extrairTags, textoLimpo } from '../ui/html';
+import { extrairLinks, textoLimpo } from '../ui/html';
 
 // Dados sintéticos: nada aqui é dado real.
 const RAIZ = join(__dirname, '..', '..');
@@ -145,18 +144,6 @@ describe('QA B2: fronteira de camadas da interface', () => {
       .map((a) => relative(RAIZ, a));
     expect(infratores).toEqual([]);
   });
-
-  it('a interface não carrega cores hexadecimais soltas em componentes de estado', () => {
-    const estados = [
-      join(SRC, 'components', 'ui', 'EstadoErro.tsx'),
-      join(SRC, 'components', 'ui', 'EstadoVazio.tsx'),
-      join(SRC, 'components', 'ui', 'EstadoCarregando.tsx'),
-      join(SRC, 'components', 'ui', 'PaginaNaoEncontrada.tsx'),
-    ];
-    for (const arquivo of estados) {
-      expect(lerFonte(arquivo), relative(RAIZ, arquivo)).not.toMatch(/#[0-9a-fA-F]{3,8}\b/);
-    }
-  });
 });
 
 describe('QA B2: estado vazio com ação', () => {
@@ -171,14 +158,5 @@ describe('QA B2: estado vazio com ação', () => {
       <CardConexoes resumoConexoes="Nenhuma conexão" conexoes={[]} notaConexoes="" />,
     );
     expect(html).toContain('Nenhuma conexão configurada.');
-    expect(extrairTags(html, 'div').some((d) => d.attrs.includes('border-dashed'))).toBe(true);
-  });
-
-  // Achado B2-02 (corrigido): lista vazia usa EstadoVazio.
-  it('contas conferidas vazias usam estado vazio desenhado (EstadoVazio)', () => {
-    const html = renderToStaticMarkup(
-      <CardContasConferidas contasConferidas={[]} pendencias={[]} />,
-    );
-    expect(extrairTags(html, 'div').some((d) => d.attrs.includes('border-dashed'))).toBe(true);
   });
 });

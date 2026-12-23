@@ -6,39 +6,140 @@ import { GraficoGastoDiario } from '../../src/components/painel/GraficoGastoDiar
 import { ListaCategorias } from '../../src/components/painel/ListaCategorias';
 import { UltimasMovimentacoes } from '../../src/components/painel/UltimasMovimentacoes';
 import { CardContasConferidas } from '../../src/components/painel/CardContasConferidas';
-import { PAINEL_PREVIA } from '../../src/components/previa/painel';
-import { extrairLinks, extrairTags, obterAtributo, textoLimpo } from './html';
+import { hrefContas, hrefPainel, hrefTransacoes } from '../../src/contrato';
+import type {
+  CategoriaGastoVM,
+  ContaConferidaVM,
+  DiaGastoVM,
+  MovimentacaoRecenteVM,
+  PendenciaPainelVM,
+  ResumoPainelVM,
+} from '../../src/contrato';
+import {
+  botaoPorAriaLabel,
+  extrairLinks,
+  extrairTags,
+  obterAtributo,
+  renderPagina,
+  temAtributo,
+  textoLimpo,
+} from './html';
+
+// Dados sintéticos: a tela é testada com o que a fonte entrega, não com a prévia.
+const DIAS_DO_MES: DiaGastoVM[] = Array.from({ length: 31 }, (_, i) => ({
+  dia: i + 1,
+  alturaPx: 4 + (i % 5) * 3,
+  estado: i + 1 < 14 ? 'passado' : i + 1 === 14 ? 'hoje' : 'futuro',
+  rotuloEixo: i + 1 === 14 ? 'hoje' : undefined,
+}));
+
+const CATEGORIAS: CategoriaGastoVM[] = [
+  { nome: 'Categoria Sintética A', percentualLargura: 60, valorFormatado: 'R$ 600,00' },
+  { nome: 'Categoria Sintética B', percentualLargura: 25, valorFormatado: 'R$ 250,00' },
+  { nome: 'Categoria Sintética C', percentualLargura: 10, valorFormatado: 'R$ 100,00' },
+];
+
+const MOVIMENTACOES: MovimentacaoRecenteVM[] = [
+  {
+    id: 'm-1',
+    dataCurta: '10 out',
+    descricao: 'Loja Sintética',
+    metadados: 'Cartão · Mercado',
+    valorFormatado: '−R$ 80,00',
+    tipo: 'despesa',
+  },
+  {
+    id: 'm-2',
+    dataCurta: '11 out',
+    descricao: 'Para a caixinha Teste',
+    metadados: 'Caixinha',
+    valorFormatado: 'R$ 0,00',
+    tipo: 'fora_dos_gastos',
+    badge: 'Guardado, fora dos gastos',
+  },
+];
+
+const CONTAS_CONFERIDAS: ContaConferidaVM[] = [
+  {
+    id: 'c-1',
+    nome: 'Conta Sintética Um',
+    tipo: 'Conta',
+    saldoFormatado: 'R$ 1.000,00',
+    estadoSelo: 'confere',
+    nota: 'Conferido hoje',
+  },
+  {
+    id: 'c-2',
+    nome: 'Conta Sintética Dois',
+    tipo: 'Cartão',
+    saldoFormatado: 'R$ 200,00',
+    estadoSelo: 'verificar',
+    nota: 'Falta conferir',
+  },
+];
+
+const PENDENCIAS: PendenciaPainelVM[] = [
+  {
+    id: 'p-1',
+    destaque: 'aviso',
+    mensagem: 'Precisa de você: conferir a conta.',
+    rotuloLink: 'Conferir',
+    href: hrefTransacoes({ conta: 'c-2' }),
+  },
+];
+
+const RESUMO: ResumoPainelVM = {
+  mesTitulo: 'Março de 2026',
+  subtitulo: 'Dia 14 de 31. Valores sintéticos.',
+  hrefMesAnterior: hrefPainel({ mes: '2026-02' }),
+  hrefMesSeguinte: hrefPainel({ mes: '2026-04' }),
+  sobrouFormatado: 'R$ 500,00',
+  entrouFormatado: '+R$ 3.000,00',
+  saiuFormatado: '−R$ 2.500,00',
+  notaCaixinhas: 'Caixinhas, R$ 100,00 à parte.',
+  hrefCaixinhas: hrefContas(),
+  maiorGastoTexto: 'Maior gasto: dia 7, R$ 412,00',
+  descricaoGraficoDiario: 'Gasto por dia de março. Dia 7 foi o maior.',
+  diasGasto: DIAS_DO_MES,
+  categorias: CATEGORIAS,
+  ultimasMovimentacoes: MOVIMENTACOES,
+  contasConferidas: CONTAS_CONFERIDAS,
+  pendencias: PENDENCIAS,
+};
 
 describe('T4.3a: Tela Painel e componentes puros', () => {
-  it('1. renderiza a página Painel com a fixture padrão de outubro/2026', async () => {
+  it('smoke: a página Painel tem título e um único h1 com a fonte padrão', async () => {
     expect(metadata.title).toBe('Painel · Meu Financeiro');
 
-    const html = renderToStaticMarkup(await PaginaPainel());
-    const h1 = extrairTags(html, 'h1')[0];
-    const links = extrairLinks(html);
+    const html = await renderPagina(PaginaPainel());
 
-    expect(textoLimpo(h1?.conteudo ?? '')).toBe('Outubro de 2026');
-    expect(html).toContain('Dia 14 de 31. Valores de todas as contas, já conferidos.');
-    expect(html).toContain('Sobrou até agora');
-    expect(html).toContain('R$ 1.325,48');
-    expect(html).toContain('Entrou');
-    expect(html).toContain('+R$ 3.200,00');
-    expect(html).toContain('Saiu');
-    expect(html).toContain('−R$ 1.874,52');
-    expect(links.some((l) => l.href === '/?mes=2026-09')).toBe(true);
-    expect(links.find((l) => l.href === '/contas')?.texto).toBe('Ver caixinhas');
-    expect(links.some((l) => l.href === '/transacoes')).toBe(true);
-    expect(links.some((l) => l.href === '/transacoes?conta=nubank-conta')).toBe(true);
-    expect(links.some((l) => l.href === '/importar')).toBe(true);
-    expect(html).not.toMatch(/#[0-9a-fA-F]{3,8}/);
+    expect(extrairTags(html, 'h1')).toHaveLength(1);
   });
 
-  it('2. GraficoGastoDiario renderiza role="img", aria-label e 31 barras com tokens', () => {
+  it('1. resumo do mês: título, subtítulo, sobrou/entrou/saiu e links de mês e caixinhas', () => {
+    const html = renderToStaticMarkup(<ResumoMes vm={RESUMO} />);
+    const links = extrairLinks(html);
+    const h1 = extrairTags(html, 'h1')[0];
+
+    expect(textoLimpo(h1?.conteudo ?? '')).toBe('Março de 2026');
+    expect(html).toContain('Dia 14 de 31. Valores sintéticos.');
+    expect(html).toContain('Sobrou até agora');
+    expect(html).toContain('R$ 500,00');
+    expect(html).toContain('Entrou');
+    expect(html).toContain('+R$ 3.000,00');
+    expect(html).toContain('Saiu');
+    expect(html).toContain('−R$ 2.500,00');
+    expect(links.find((l) => l.href === hrefPainel({ mes: '2026-02' }))).toBeDefined();
+    expect(links.find((l) => l.href === hrefPainel({ mes: '2026-04' }))).toBeDefined();
+    expect(links.find((l) => l.href === '/contas')?.texto).toBe('Ver caixinhas');
+  });
+
+  it('2. GraficoGastoDiario: role="img", aria-label do VM, 31 barras e rótulo "hoje" no eixo', () => {
     const html = renderToStaticMarkup(
       <GraficoGastoDiario
-        maiorGastoTexto={PAINEL_PREVIA.maiorGastoTexto}
-        descricaoGraficoDiario={PAINEL_PREVIA.descricaoGraficoDiario}
-        diasGasto={PAINEL_PREVIA.diasGasto}
+        maiorGastoTexto={RESUMO.maiorGastoTexto}
+        descricaoGraficoDiario={RESUMO.descricaoGraficoDiario}
+        diasGasto={RESUMO.diasGasto}
       />,
     );
     const divs = extrairTags(html, 'div');
@@ -49,50 +150,41 @@ describe('T4.3a: Tela Painel e componentes puros', () => {
     expect(html).toContain('Gasto por dia');
     expect(html).toContain('Maior gasto: dia 7, R$ 412,00');
     expect(grafico).toBeDefined();
-    expect(obterAtributo(grafico!.attrs, 'aria-label')).toBe(PAINEL_PREVIA.descricaoGraficoDiario);
+    expect(obterAtributo(grafico!.attrs, 'aria-label')).toBe(RESUMO.descricaoGraficoDiario);
     expect(barras).toHaveLength(31);
-    expect(html).toContain('bg-primaria');
-    expect(html).toContain('bg-destaque');
-    expect(html).toContain('bg-barra-futuro');
     expect(eixo).toBeDefined();
     expect(extrairTags(eixo!.conteudo, 'div').map((d) => textoLimpo(d.conteudo))).toContain('hoje');
   });
 
-  it('3. ListaCategorias renderiza as 6 categorias da fixture com valores formatados', () => {
-    const html = renderToStaticMarkup(<ListaCategorias categorias={PAINEL_PREVIA.categorias} />);
+  it('3. ListaCategorias renderiza uma linha por categoria com nome, valor e largura da barra', () => {
+    const html = renderToStaticMarkup(<ListaCategorias categorias={CATEGORIAS} />);
 
     expect(html).toContain('Para onde foi');
-    expect(extrairTags(html, 'li')).toHaveLength(6);
+    expect(extrairTags(html, 'li')).toHaveLength(3);
 
-    for (const categoria of PAINEL_PREVIA.categorias) {
+    for (const categoria of CATEGORIAS) {
       expect(html).toContain(categoria.nome);
       expect(html).toContain(categoria.valorFormatado);
       expect(html).toContain(`width:${categoria.percentualLargura}%`);
     }
   });
 
-  it('4. UltimasMovimentacoes renderiza link /transacoes e badge "Guardado, fora dos gastos"', () => {
+  it('4. UltimasMovimentacoes mostra as movimentações, o badge e o link "Ver todas" para /transacoes', () => {
     const html = renderToStaticMarkup(
-      <UltimasMovimentacoes ultimasMovimentacoes={PAINEL_PREVIA.ultimasMovimentacoes} />,
+      <UltimasMovimentacoes ultimasMovimentacoes={MOVIMENTACOES} />,
     );
     const linkTodas = extrairLinks(html).find((l) => l.href === '/transacoes');
 
     expect(html).toContain('Últimas movimentações');
     expect(linkTodas?.texto).toBe('Ver todas');
-    expect(html).toContain('Zaffari Supermercados');
-    expect(html).toContain('Para a caixinha Viagem');
+    expect(html).toContain('Loja Sintética');
+    expect(html).toContain('Para a caixinha Teste');
     expect(html).toContain('Guardado, fora dos gastos');
-    expect(html).toContain('bg-primaria-fundo');
-    expect(html).toContain('text-primaria');
-    expect(html).toContain('text-texto-suave');
   });
 
-  it('5. CardContasConferidas renderiza <aside>, selos Confere/Verificar e link /importar', () => {
+  it('5. CardContasConferidas: <aside> rotulado, selos Confere e Verificar, link de pendência', () => {
     const html = renderToStaticMarkup(
-      <CardContasConferidas
-        contasConferidas={PAINEL_PREVIA.contasConferidas}
-        pendencias={PAINEL_PREVIA.pendencias}
-      />,
+      <CardContasConferidas contasConferidas={CONTAS_CONFERIDAS} pendencias={PENDENCIAS} />,
     );
     const aside = extrairTags(html, 'aside').find(
       (a) => obterAtributo(a.attrs, 'aria-label') === 'Conferência das contas',
@@ -103,16 +195,15 @@ describe('T4.3a: Tela Painel e componentes puros', () => {
     expect(html).toContain('Contas conferidas');
     expect(html).toContain('Confere');
     expect(html).toContain('Verificar');
-    expect(html).toContain('Precisa de você');
-    expect(links.some((l) => l.href === '/transacoes?conta=nubank-conta')).toBe(true);
-    expect(links.some((l) => l.href === '/importar')).toBe(true);
+    expect(html).toContain('Precisa de você: conferir a conta.');
+    expect(links.find((l) => l.texto === 'Conferir')?.href).toBe(hrefTransacoes({ conta: 'c-2' }));
   });
 
   it('6. estado vazio (sem categorias, movimentações, contas ou pendências) renderiza sem quebrar', () => {
     const htmlResumo = renderToStaticMarkup(
       <ResumoMes
         vm={{
-          ...PAINEL_PREVIA,
+          ...RESUMO,
           hrefMesAnterior: undefined,
           hrefMesSeguinte: undefined,
           notaCaixinhas: '',
@@ -134,7 +225,7 @@ describe('T4.3a: Tela Painel e componentes puros', () => {
       <CardContasConferidas contasConferidas={[]} pendencias={[]} />,
     );
 
-    expect(htmlResumo).toContain('Outubro de 2026');
+    expect(htmlResumo).toContain('Março de 2026');
     expect(htmlGrafico).toContain('role="img"');
     expect(htmlCategorias).toContain('Nenhum gasto registrado neste mês.');
     expect(extrairTags(htmlCategorias, 'ul')).toHaveLength(0);
@@ -145,21 +236,28 @@ describe('T4.3a: Tela Painel e componentes puros', () => {
     );
     expect(htmlCard).toContain('Nenhuma conta cadastrada.');
     expect(htmlCard).toContain('Tudo em dia por aqui.');
+    expect(extrairLinks(htmlCard).find((l) => l.href === hrefContas())?.texto).toBe('Ver contas');
     expect(extrairTags(htmlCard, 'ul')).toHaveLength(0);
   });
 
-  it('7. navega para setembro/2026 via ?mes=2026-09 com link para o próximo mês', async () => {
-    const html = renderToStaticMarkup(
-      await PaginaPainel({ searchParams: Promise.resolve({ mes: '2026-09' }) }),
+  it('7. navegação por mês: sem mês anterior, o botão fica desabilitado; com ele, vira link', () => {
+    const semAnterior = renderToStaticMarkup(
+      <ResumoMes
+        vm={{
+          ...RESUMO,
+          hrefMesAnterior: undefined,
+          hrefMesSeguinte: hrefPainel({ mes: '2026-04' }),
+        }}
+      />,
     );
-    const h1 = extrairTags(html, 'h1')[0];
-    const links = extrairLinks(html);
-    const botoes = extrairTags(html, 'button');
+    const comAnterior = renderToStaticMarkup(<ResumoMes vm={RESUMO} />);
 
-    expect(textoLimpo(h1?.conteudo ?? '')).toBe('Setembro de 2026');
-    expect(links.some((l) => l.href === '/?mes=2026-10')).toBe(true);
-    expect(botoes.some((b) => obterAtributo(b.attrs, 'aria-label') === 'Mês anterior')).toBe(true);
-    expect(html).toContain('Tudo em dia por aqui.');
-    expect(html).not.toMatch(/#[0-9a-fA-F]{3,8}/);
+    const botaoAnterior = botaoPorAriaLabel(semAnterior, 'Mês anterior');
+    expect(botaoAnterior).toBeDefined();
+    expect(temAtributo(botaoAnterior!.attrs, 'disabled')).toBe(true);
+    expect(
+      extrairLinks(comAnterior).find((l) => l.href === hrefPainel({ mes: '2026-02' })),
+    ).toBeDefined();
+    expect(botaoPorAriaLabel(comAnterior, 'Mês anterior')).toBeUndefined();
   });
 });

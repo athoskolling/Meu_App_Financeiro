@@ -11,7 +11,7 @@ import {
 import { obterRevisarPrintPrevia } from '../../src/components/previa/importar';
 import { obterFonte } from '../../src/composicao/fonte';
 import type { FonteDeDados, RevisarPrintVM } from '../../src/contrato';
-import { extrairTags, obterAtributo, temAtributo, textoLimpo } from './html';
+import { botaoComInicio, obterAtributo, temAtributo } from './html';
 
 vi.mock('next/cache', () => ({ revalidatePath: vi.fn() }));
 vi.mock('../../src/composicao/fonte', async (importOriginal) => {
@@ -26,10 +26,6 @@ const acoes = {
   descartarLinhas: vi.fn(),
   confirmar: vi.fn(),
 };
-
-function botao(html: string, inicio: string) {
-  return extrairTags(html, 'button').find((b) => textoLimpo(b.conteudo).startsWith(inicio));
-}
 
 describe('B16: achados baixos da B9', () => {
   it('1. exceção em descartarLinhasAcao e erro de transporte marcam precisaAtualizar (sem comparar texto)', async () => {
@@ -63,19 +59,23 @@ describe('B16: achados baixos da B9', () => {
       <TelaRevisarPrint vm={obterRevisarPrintPrevia('confere')} acoes={acoes} />,
     );
     expect(html).not.toMatch(/autofocus/i);
-    expect(botao(html, 'Descartar linhas novas')).toBeDefined();
+    expect(botaoComInicio(html, 'Descartar linhas novas')).toBeDefined();
   });
 
   it('3. a quantidade de linhas novas vem de vm.totalNovas, não da contagem das linhas', () => {
     const base = obterRevisarPrintPrevia('confere');
     const comZero: RevisarPrintVM = { ...base, totalNovas: 0 };
     const html0 = renderToStaticMarkup(<TelaRevisarPrint vm={comZero} acoes={acoes} />);
-    expect(temAtributo(botao(html0, 'Descartar linhas novas')!.attrs, 'disabled')).toBe(true);
+    expect(temAtributo(botaoComInicio(html0, 'Descartar linhas novas')!.attrs, 'disabled')).toBe(
+      true,
+    );
     expect(html0).toContain('Não há linhas novas para descartar.');
 
     const comSete: RevisarPrintVM = { ...base, totalNovas: 7 };
     const html7 = renderToStaticMarkup(<TelaRevisarPrint vm={comSete} acoes={acoes} />);
-    expect(temAtributo(botao(html7, 'Descartar linhas novas')!.attrs, 'disabled')).toBe(false);
+    expect(temAtributo(botaoComInicio(html7, 'Descartar linhas novas')!.attrs, 'disabled')).toBe(
+      false,
+    );
     expect(html7).not.toContain('Não há linhas novas para descartar.');
   });
 
@@ -83,7 +83,7 @@ describe('B16: achados baixos da B9', () => {
     const html = renderToStaticMarkup(
       <TelaRevisarPrint vm={obterRevisarPrintPrevia('erro')} acoes={acoes} />,
     );
-    const confirmar = botao(html, 'Confirmar 5 lançamentos')!;
+    const confirmar = botaoComInicio(html, 'Confirmar 5 lançamentos')!;
     const id = obterAtributo(confirmar.attrs, 'aria-describedby');
     expect(id).toBe('ajuda-confirmar');
     const alvo = new RegExp(`id="${id}"[^>]*>\\s*Corrija a linha em destaque`).test(html);
@@ -93,7 +93,7 @@ describe('B16: achados baixos da B9', () => {
       <TelaRevisarPrint vm={obterRevisarPrintPrevia('confere')} acoes={acoes} />,
     );
     expect(
-      obterAtributo(botao(liberado, 'Confirmar 5 lançamentos')!.attrs, 'aria-describedby'),
+      obterAtributo(botaoComInicio(liberado, 'Confirmar 5 lançamentos')!.attrs, 'aria-describedby'),
     ).toBeNull();
   });
 });
