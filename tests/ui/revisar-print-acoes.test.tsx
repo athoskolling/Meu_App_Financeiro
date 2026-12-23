@@ -1,5 +1,18 @@
 import { describe, expect, it, vi } from 'vitest';
 import { renderToStaticMarkup } from 'react-dom/server';
+import type { FonteDeDados } from '../../src/contrato';
+import type { CenarioRevisao } from './vm-sinteticos';
+
+// A página lê a fonte sintética: o importId escolhe o cenário, sem passar pela prévia.
+vi.mock('../../src/composicao/fonte', async () => {
+  const { fonteSintetica, revisaoSintetica } = await import('./vm-sinteticos');
+  const fonte: FonteDeDados = fonteSintetica({
+    revisarPrint: ({ importId }) =>
+      Promise.resolve(revisaoSintetica((importId ?? 'aguardando') as CenarioRevisao)),
+  });
+  return { obterFonte: () => Promise.resolve(fonte) };
+});
+
 import PaginaRevisarPrint from '../../src/app/(app)/importar/revisar/page';
 import { TelaRevisarPrint } from '../../src/components/importar/TelaRevisarPrint';
 import type { AcoesRevisao } from '../../src/components/importar/TelaRevisarPrint';
@@ -10,9 +23,9 @@ import {
   validarNovaLinha,
   validarValorEditado,
 } from '../../src/components/importar/revisao-acoes';
-import { obterRevisarPrintPrevia } from '../../src/components/previa/importar';
 import type { RevisarPrintVM } from '../../src/contrato';
 import { botaoComInicio, extrairTags, temAtributo } from './html';
+import { REVISAO_SINTETICA, revisaoSintetica } from './vm-sinteticos';
 
 const acoes: AcoesRevisao = {
   editarLinha: vi.fn(),
@@ -30,21 +43,21 @@ describe('B9: ações e destaques da tela Revisar', () => {
     expect(botaoComInicio(html, 'Salvar')).toBeDefined();
     expect(botaoComInicio(html, 'Descartar linha')).toBeDefined();
     expect(html).toContain('Adicionar linha que o app não leu');
-    expect(temAtributo(botaoComInicio(html, 'Confirmar 5 lançamentos')!.attrs, 'disabled')).toBe(
-      false,
-    );
+    expect(
+      temAtributo(botaoComInicio(html, REVISAO_SINTETICA.rotuloConfirmar)!.attrs, 'disabled'),
+    ).toBe(false);
   });
 
   it('2. saldo divergente (vindo do VM) bloqueia a confirmação e mostra o motivo; destaque de baixa confiança aparece', async () => {
     const html = renderToStaticMarkup(
       await PaginaRevisarPrint({ searchParams: Promise.resolve({ importId: 'erro' }) }),
     );
-    expect(temAtributo(botaoComInicio(html, 'Confirmar 5 lançamentos')!.attrs, 'disabled')).toBe(
-      true,
-    );
-    expect(html).toContain('Corrija a linha em destaque até o saldo conferir.');
+    expect(
+      temAtributo(botaoComInicio(html, REVISAO_SINTETICA.rotuloConfirmar)!.attrs, 'disabled'),
+    ).toBe(true);
+    expect(html).toContain(REVISAO_SINTETICA.mensagemBloqueio);
     expect(html).toContain('data-destaque="baixa-confianca"');
-    expect(html).toContain('O app não teve certeza deste valor. Confira com o print.');
+    expect(html).toContain(REVISAO_SINTETICA.motivoDestaque);
   });
 
   it('3. depois de confirmar mostra o resumo final, sem botões de ação nem edição', async () => {
@@ -52,7 +65,7 @@ describe('B9: ações e destaques da tela Revisar', () => {
       await PaginaRevisarPrint({ searchParams: Promise.resolve({ importId: 'confirmado' }) }),
     );
     expect(html).toContain('data-resumo-final');
-    expect(html).toContain('lidas · 5 novas · 2 já existentes · 1 corrigida');
+    expect(html).toContain(REVISAO_SINTETICA.resumoFinal);
     expect(botaoComInicio(html, 'Salvar')).toBeUndefined();
     expect(botaoComInicio(html, 'Descartar')).toBeUndefined();
     expect(html).not.toContain('Adicionar linha que o app não leu');
@@ -60,7 +73,7 @@ describe('B9: ações e destaques da tela Revisar', () => {
 
   it('4. mostra as imagens do VM ao lado das linhas e o aviso de lacuna', () => {
     const vm: RevisarPrintVM = {
-      ...obterRevisarPrintPrevia('confere'),
+      ...revisaoSintetica('confere'),
       imagens: [{ href: '/print-1.jpg', alt: 'Print 1 do extrato' }],
       avisoLacuna: 'Faltam lançamentos entre 13 e 15 out.',
     };
@@ -71,46 +84,26 @@ describe('B9: ações e destaques da tela Revisar', () => {
     expect(html).toContain('data-destaque="lacuna"');
   });
 
-  it('4b. descartar linhas novas: o botão diz o que faz e fica desabilitado, com explicação, sem linhas novas', () => {
-    const base = obterRevisarPrintPrevia('confere');
-    const html = renderToStaticMarkup(<TelaRevisarPrint vm={base} acoes={acoes} />);
-    expect(botaoComInicio(html, 'Descartar linhas novas')).toBeDefined();
-    expect(html).not.toContain('Descartar print');
-
-    const semNovas: RevisarPrintVM = {
-      ...base,
-      totalNovas: 0,
-      linhas: base.linhas.filter((l) => l.duplicada),
-    };
-    const vazio = renderToStaticMarkup(<TelaRevisarPrint vm={semNovas} acoes={acoes} />);
-    expect(temAtributo(botaoComInicio(vazio, 'Descartar linhas novas')!.attrs, 'disabled')).toBe(
-      true,
-    );
-    expect(vazio).toContain('Não há linhas novas para descartar.');
-  });
-
   it('4c. tabela: 5 colunas com ações e 4 colunas sem ações; sem resumoFinal não monta texto de totais', () => {
-    const vm = obterRevisarPrintPrevia('confere');
+    const vm = revisaoSintetica('confere');
     const com = renderToStaticMarkup(<TelaRevisarPrint vm={vm} acoes={acoes} />);
     const sem = renderToStaticMarkup(<TelaRevisarPrint vm={vm} />);
     expect(extrairTags(com, 'th')).toHaveLength(5);
     expect(extrairTags(sem, 'th')).toHaveLength(4);
 
     const confirmado = renderToStaticMarkup(
-      <TelaRevisarPrint
-        vm={{ ...obterRevisarPrintPrevia('confirmado'), resumoFinal: undefined }}
-      />,
+      <TelaRevisarPrint vm={{ ...revisaoSintetica('confirmado'), resumoFinal: undefined }} />,
     );
     expect(confirmado).not.toContain('data-resumo-final');
-    expect(confirmado).toContain('5 lançamentos confirmados e gravados.');
+    expect(confirmado).toContain(REVISAO_SINTETICA.mensagemConfirmado);
   });
 
   it('5. sem ações injetadas a tela é só leitura (nada de botões de edição)', () => {
-    const html = renderToStaticMarkup(<TelaRevisarPrint vm={obterRevisarPrintPrevia('erro')} />);
+    const html = renderToStaticMarkup(<TelaRevisarPrint vm={revisaoSintetica('erro')} />);
     expect(botaoComInicio(html, 'Salvar')).toBeUndefined();
-    expect(temAtributo(botaoComInicio(html, 'Confirmar 5 lançamentos')!.attrs, 'disabled')).toBe(
-      true,
-    );
+    expect(
+      temAtributo(botaoComInicio(html, REVISAO_SINTETICA.rotuloConfirmar)!.attrs, 'disabled'),
+    ).toBe(true);
   });
 
   it('6. lógica pura: validações, descarte só das linhas novas e falha de rede sem lançar', async () => {

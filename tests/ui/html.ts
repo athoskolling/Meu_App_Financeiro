@@ -140,6 +140,11 @@ export function botaoComInicio(html: string, inicio: string): TagHtml | undefine
   return extrairTags(html, 'button').find((b) => textoLimpo(b.conteudo).startsWith(inicio));
 }
 
+/** Link cujo texto visível é exatamente `texto`. */
+export function linkPorTexto(html: string, texto: string): TagHtml | undefined {
+  return extrairTags(html, 'a').find((a) => textoLimpo(a.conteudo) === texto);
+}
+
 /** Botão pelo `aria-label`, para os que não têm texto visível. */
 export function botaoPorAriaLabel(html: string, rotulo: string): TagHtml | undefined {
   return extrairTags(html, 'button').find((b) => obterAtributo(b.attrs, 'aria-label') === rotulo);

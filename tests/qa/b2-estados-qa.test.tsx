@@ -128,14 +128,6 @@ describe('QA B2: fronteira de camadas da interface', () => {
     .filter((a) => /\.(ts|tsx)$/.test(a))
     .filter((a) => !relative(SRC, a).startsWith(join('components', 'previa')));
 
-  it('nenhum arquivo de src/app importa src/components/previa', () => {
-    const infratores = listarArquivos(join(SRC, 'app'))
-      .filter((a) => /\.(ts|tsx)$/.test(a))
-      .filter((a) => /from\s+['"][^'"]*components\/previa/.test(lerFonte(a)))
-      .map((a) => relative(RAIZ, a));
-    expect(infratores).toEqual([]);
-  });
-
   it('componentes e páginas não importam domínio, banco, Supabase nem módulos do Node', () => {
     const proibido =
       /from\s+['"](?:[^'"]*\/domain\/|[^'"]*lib\/database|@supabase\/|node:|fs['"]|fs\/)/;

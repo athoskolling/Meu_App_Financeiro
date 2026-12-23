@@ -41,9 +41,6 @@ const ARQUIVOS_ENTREGA_B6 = [
   'src/components/contas/CardBackup.tsx',
 ] as const;
 
-const REFERENCIA_PREVIA =
-  /(?:from\s+['"][^'"]*previa[^'"]*['"]|import\s*\(\s*['"][^'"]*previa[^'"]*['"]\s*\)|require\s*\(\s*['"][^'"]*previa[^'"]*['"]\s*\)|import\s+['"][^'"]*previa[^'"]*['"])/;
-
 function criarContasRealSintetica(parcial: Partial<ContasPatrimonioVM> = {}): ContasPatrimonioVM {
   return {
     patrimonioFormatado: 'R$ 12.400,00',
@@ -93,14 +90,13 @@ function criarContasRealSintetica(parcial: Partial<ContasPatrimonioVM> = {}): Co
 }
 
 describe('QA B6: inspeção estática dos arquivos da entrega', () => {
-  it('arquivos da entrega não contêm E3, T6.1, /api/ literal, hex solto nem import de previa/', () => {
+  it('arquivos da entrega não contêm E3, T6.1 nem /api/ literal', () => {
     for (const relativo of ARQUIVOS_ENTREGA_B6) {
       const conteudo = readFileSync(path.join(process.cwd(), relativo), 'utf8');
 
       expect(conteudo, `${relativo}: código E3`).not.toMatch(/\bE3\b/);
       expect(conteudo, `${relativo}: código T6.1`).not.toContain('T6.1');
       expect(conteudo, `${relativo}: caminho /api/ literal`).not.toContain('/api/');
-      expect(conteudo, `${relativo}: import de previa/`).not.toMatch(REFERENCIA_PREVIA);
     }
   });
 

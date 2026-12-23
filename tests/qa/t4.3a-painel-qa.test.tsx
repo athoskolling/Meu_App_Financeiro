@@ -3,11 +3,18 @@ import { renderToStaticMarkup } from 'react-dom/server';
 import { ResumoMes } from '../../src/components/painel/ResumoMes';
 import { GraficoGastoDiario } from '../../src/components/painel/GraficoGastoDiario';
 import { ListaCategorias } from '../../src/components/painel/ListaCategorias';
-import { UltimasMovimentacoes } from '../../src/components/painel/UltimasMovimentacoes';
 import { CardContasConferidas } from '../../src/components/painel/CardContasConferidas';
-import { PAINEL_PREVIA } from '../../src/components/previa/painel';
-import type { DiaGastoVM, ResumoMesVM } from '../../src/contrato';
-import { extrairLinks, extrairTags, obterAtributo, temAtributo, textoLimpo } from '../ui/html';
+import type { DiaGastoVM, PendenciaPainelVM, ResumoMesVM } from '../../src/contrato';
+import { hrefImportar, hrefTransacoes } from '../../src/contrato';
+import {
+  botaoPorAriaLabel,
+  extrairClasses,
+  extrairLinks,
+  extrairTags,
+  obterAtributo,
+  temAtributo,
+  textoLimpo,
+} from '../ui/html';
 
 function criarResumoMes(parcial: Partial<ResumoMesVM> = {}): ResumoMesVM {
   return {
@@ -22,11 +29,22 @@ function criarResumoMes(parcial: Partial<ResumoMesVM> = {}): ResumoMesVM {
   };
 }
 
-function botaoPorAriaLabel(html: string, ariaLabel: string) {
-  return extrairTags(html, 'button').find(
-    (btn) => obterAtributo(btn.attrs, 'aria-label') === ariaLabel,
-  );
-}
+const PENDENCIAS: PendenciaPainelVM[] = [
+  {
+    id: 'p-aviso',
+    destaque: 'aviso',
+    mensagem: 'Pendência sintética de aviso.',
+    rotuloLink: 'Conferir',
+    href: hrefTransacoes({ conta: 'conta-sint' }),
+  },
+  {
+    id: 'p-neutro',
+    destaque: 'neutro',
+    mensagem: 'Pendência sintética neutra.',
+    rotuloLink: 'Enviar print',
+    href: hrefImportar(),
+  },
+];
 
 describe('QA T4.3a: ResumoMes (bordas de navegação e valores)', () => {
   it('aplica aria-label, Link com href quando habilitado e button disabled caso contrário', () => {
@@ -91,24 +109,26 @@ describe('QA T4.3a: ResumoMes (bordas de navegação e valores)', () => {
 });
 
 describe('QA T4.3a: GraficoGastoDiario (31 barras, tokens e bordas de calendário)', () => {
-  it('renderiza exatamente 31 barras na prévia: 1 bg-destaque (hoje), 13 bg-primaria e 17 bg-barra-futuro', () => {
+  // Único arquivo das barras do gráfico (B13). A cor da barra é o único sinal de passado, hoje e
+  // futuro: as classes ficam até a tela expor um data-estado (pedido para a Parte B).
+  it('renderiza uma barra por dia (31) e a cor de cada estado: 1 hoje, 13 passados e 17 futuros', () => {
+    const dias: DiaGastoVM[] = Array.from({ length: 31 }, (_, i) => ({
+      dia: i + 1,
+      alturaPx: 5,
+      estado: i + 1 < 14 ? 'passado' : i + 1 === 14 ? 'hoje' : 'futuro',
+    }));
     const html = renderToStaticMarkup(
-      <GraficoGastoDiario
-        maiorGastoTexto={PAINEL_PREVIA.maiorGastoTexto}
-        descricaoGraficoDiario={PAINEL_PREVIA.descricaoGraficoDiario}
-        diasGasto={PAINEL_PREVIA.diasGasto}
-      />,
+      <GraficoGastoDiario maiorGastoTexto="x" descricaoGraficoDiario="y" diasGasto={dias} />,
     );
     const barras = extrairTags(html, 'div').filter(
       (d) => obterAtributo(d.attrs, 'data-dia') !== null,
     );
+    const comCor = (cor: string) => barras.filter((b) => extrairClasses(b.attrs).includes(cor));
 
     expect(barras).toHaveLength(31);
-
-    const hoje = barras.filter((b) => obterAtributo(b.attrs, 'data-dia') === '14');
-
-    expect(hoje).toHaveLength(1);
-    expect(obterAtributo(hoje[0]!.attrs, 'data-dia')).toBe('14');
+    expect(comCor('bg-destaque').map((b) => obterAtributo(b.attrs, 'data-dia'))).toEqual(['14']);
+    expect(comCor('bg-primaria')).toHaveLength(13);
+    expect(comCor('bg-barra-futuro')).toHaveLength(17);
   });
 
   it('suporta mês de 29 dias (ano bissexto) e lista vazia sem renderizar eixo', () => {
@@ -164,6 +184,10 @@ describe('QA T4.3a: ListaCategorias (larguras decimais e zero)', () => {
       />,
     );
 
+    // Veio de tests/ui/painel (B13): título e uma linha por categoria, com o nome.
+    expect(html).toContain('Para onde foi');
+    expect(extrairTags(html, 'li')).toHaveLength(3);
+    for (const nome of ['Moradia', 'Centavos', 'Zerada']) expect(html).toContain(nome);
     expect(html).toContain('width:100%');
     expect(html).toContain('R$ 2.500,00');
     expect(html).toContain('width:0.4%');
@@ -173,55 +197,8 @@ describe('QA T4.3a: ListaCategorias (larguras decimais e zero)', () => {
   });
 });
 
-describe('QA T4.3a: UltimasMovimentacoes (cores semânticas exatas por tipo)', () => {
-  it('aplica text-confere para receita, text-texto (não text-texto-suave) para despesa e text-texto-suave para fora_dos_gastos', () => {
-    const html = renderToStaticMarkup(
-      <UltimasMovimentacoes
-        ultimasMovimentacoes={[
-          {
-            id: 'r1',
-            dataCurta: '1 out',
-            descricao: 'Salário',
-            metadados: 'Santander',
-            valorFormatado: '+R$ 3.200,00',
-            tipo: 'receita',
-          },
-          {
-            id: 'd1',
-            dataCurta: '2 out',
-            descricao: 'Mercado',
-            metadados: 'Nubank cartão',
-            valorFormatado: '−R$ 50,00',
-            tipo: 'despesa',
-          },
-          {
-            id: 'f1',
-            dataCurta: '3 out',
-            descricao: 'Caixinha',
-            metadados: 'Nubank conta',
-            valorFormatado: '−R$ 400,00',
-            tipo: 'fora_dos_gastos',
-            badge: 'Guardado, fora dos gastos',
-          },
-        ]}
-      />,
-    );
-
-    const spans = extrairTags(html, 'span');
-    const spanReceita = spans.find((s) => s.conteudo === '+R$ 3.200,00');
-    const spanDespesa = spans.find((s) => s.conteudo === '−R$ 50,00');
-    const spanFora = spans.find((s) => s.conteudo === '−R$ 400,00');
-
-    expect(spanReceita).toBeDefined();
-    expect(spanDespesa).toBeDefined();
-    expect(spanFora).toBeDefined();
-
-    expect(html).toContain('Guardado, fora dos gastos');
-  });
-});
-
 describe('QA T4.3a: CardContasConferidas (selos nao_confere/aguardando e pendências)', () => {
-  it('renderiza selos nao_confere e aguardando e diferencia pendências aviso e neutro', () => {
+  it('renderiza os 4 selos (um por conta) e as pendências aviso e neutro (único arquivo dos selos do painel)', () => {
     const html = renderToStaticMarkup(
       <CardContasConferidas
         contasConferidas={[
@@ -241,17 +218,35 @@ describe('QA T4.3a: CardContasConferidas (selos nao_confere/aguardando e pendên
             estadoSelo: 'aguardando',
             nota: 'Aguardando print',
           },
+          {
+            id: 'c3',
+            nome: 'Conta C',
+            tipo: 'Conta',
+            saldoFormatado: 'R$ 1,00',
+            estadoSelo: 'confere',
+            nota: 'Conferida',
+          },
+          {
+            id: 'c4',
+            nome: 'Conta D',
+            tipo: 'Cartão',
+            saldoFormatado: 'R$ 2,00',
+            estadoSelo: 'verificar',
+            nota: 'Falta conferir',
+          },
         ]}
-        pendencias={PAINEL_PREVIA.pendencias}
+        pendencias={PENDENCIAS}
       />,
     );
     const links = extrairLinks(html);
 
-    expect(html).toContain('Não confere');
-    expect(extrairTags(html, 'span').some((s) => textoLimpo(s.conteudo) === 'Aguardando')).toBe(
-      true,
-    );
-    expect(links.some((l) => l.href === '/transacoes?conta=nubank-conta')).toBe(true);
+    const selos = extrairTags(html, 'span').map((s) => textoLimpo(s.conteudo));
+    for (const rotulo of ['Não confere', 'Aguardando', 'Confere', 'Verificar']) {
+      expect(selos).toContain(rotulo);
+    }
+    expect(html).toContain('Pendência sintética de aviso.');
+    expect(html).toContain('Pendência sintética neutra.');
+    expect(links.some((l) => l.href === '/transacoes?conta=conta-sint')).toBe(true);
     expect(links.some((l) => l.href === '/importar')).toBe(true);
   });
 });

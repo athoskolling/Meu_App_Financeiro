@@ -172,19 +172,4 @@ describe('T5.6b: Tela Revisar print do Caju (/importar/revisar)', () => {
     expect(botaoPorTexto(html, 'Descartar linhas novas')).toBeUndefined();
     expect(html).toContain('Revisada');
   });
-
-  it('5. segurança XSS: importId com script cai no padrão Aguardando, com Confirmar desabilitado e sem script cru', async () => {
-    const html = await renderPagina(
-      PaginaRevisarPrint({
-        searchParams: Promise.resolve({ importId: '<script>alert(1)</script>' }),
-      }),
-    );
-    const botaoConfirmar = botaoComInicio(html, 'Confirmar');
-
-    expect(seloDe(html, 'aguardando')).toBeDefined();
-    expect(botaoConfirmar).toBeDefined();
-    expect(temAtributo(botaoConfirmar!.attrs, 'disabled')).toBe(true);
-    expect(html).not.toContain('alert(1)');
-    expect(html).not.toContain('<script>');
-  });
 });

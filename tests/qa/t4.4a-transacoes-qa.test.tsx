@@ -1,9 +1,24 @@
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import { renderToStaticMarkup } from 'react-dom/server';
+import type { FiltrosTransacoes, FonteDeDados, TransacoesVM } from '../../src/contrato';
+import { hrefTransacoes } from '../../src/contrato';
+
+// B13: a página lê uma fonte sintética. O filtro em si é da fonte (a prévia o testa em
+// x3-contrato-v2-qa e b7-acabamento-qa); aqui fica o que é da tela: repassar o filtro e mostrar
+// a contagem e o total exatamente como vêm, sem somar nada.
+const { espiaoTransacoes } = vi.hoisted(() => ({
+  espiaoTransacoes: vi.fn<(f: FiltrosTransacoes) => Promise<TransacoesVM>>(),
+}));
+vi.mock('../../src/composicao/fonte', async () => {
+  const { fonteSintetica } = await import('../ui/vm-sinteticos');
+  const fonte: FonteDeDados = fonteSintetica({ transacoes: espiaoTransacoes });
+  return { obterFonte: () => Promise.resolve(fonte) };
+});
+
 import PaginaTransacoes from '../../src/app/(app)/transacoes/page';
 import { TelaTransacoes } from '../../src/components/transacoes/TelaTransacoes';
+// Só para conferir a própria prévia (singular da contagem e chaves de protótipo).
 import { obterTransacoesPrevia } from '../../src/components/previa/transacoes';
-import type { TransacoesVM } from '../../src/contrato';
 import {
   contarLinhasTbody,
   extrairTags,
@@ -11,147 +26,129 @@ import {
   obterAtributo,
   textoLimpo,
 } from '../ui/html';
+import { linhaTransacaoSintetica, transacoesSinteticas } from '../ui/vm-sinteticos';
 
 describe('QA T4.4a: Filtros individuais em /transacoes', () => {
-  it('filtra por conta=Santander exibindo 2 lançamentos (Spotify e Pix recebido) e gasto −R$ 21,90', async () => {
-    const html = renderToStaticMarkup(
-      await PaginaTransacoes({ searchParams: Promise.resolve({ conta: 'santander' }) }),
+  it.each([
+    {
+      rotulo: 'conta',
+      params: { conta: 'conta-sint-a' },
+      esperado: { conta: 'conta-sint-a' },
+      contagem: '2 lançamentos',
+      gastos: '−R$ 21,90',
+      linhas: 2,
+    },
+    {
+      rotulo: 'outra conta',
+      params: { conta: 'conta-sint-b' },
+      esperado: { conta: 'conta-sint-b' },
+      contagem: '4 lançamentos',
+      gastos: '−R$ 347,12',
+      linhas: 4,
+    },
+    {
+      rotulo: 'categoria, no singular',
+      params: { categoria: 'cat-sint' },
+      esperado: { categoria: 'cat-sint' },
+      contagem: '1 lançamento',
+      gastos: '−R$ 187,42',
+      linhas: 1,
+    },
+    {
+      rotulo: 'busca com caixa e espaços',
+      params: { busca: '  UBER  ' },
+      esperado: { busca: '  UBER  ' },
+      contagem: '1 lançamento',
+      gastos: '−R$ 9,90',
+      linhas: 1,
+    },
+  ])(
+    'filtro por $rotulo: repassa o valor à fonte e mostra contagem e total do VM',
+    async ({ params, esperado, contagem, gastos, linhas }) => {
+      espiaoTransacoes.mockReset();
+      espiaoTransacoes.mockResolvedValue(
+        transacoesSinteticas({
+          contagemTexto: contagem,
+          gastosFiltroTexto: gastos,
+          linhas: Array.from({ length: linhas }, (_, i) => linhaTransacaoSintetica(`f-${i}`)),
+        }),
+      );
+      const html = renderToStaticMarkup(
+        await PaginaTransacoes({ searchParams: Promise.resolve(params) }),
+      );
+
+      expect(espiaoTransacoes).toHaveBeenCalledWith({
+        mes: undefined,
+        conta: undefined,
+        categoria: undefined,
+        busca: undefined,
+        ...esperado,
+      });
+      expect(contarLinhasTbody(html)).toBe(linhas);
+      expect(html).toContain(contagem);
+      expect(html).toContain(gastos);
+    },
+  );
+
+  it('categoria fora dos gastos: a linha mostra o selo do VM e o total R$ 0,00 como veio', async () => {
+    espiaoTransacoes.mockReset();
+    espiaoTransacoes.mockResolvedValue(
+      transacoesSinteticas({
+        contagemTexto: '1 lançamento',
+        gastosFiltroTexto: 'R$ 0,00',
+        linhas: [
+          linhaTransacaoSintetica('g-1', {
+            descricao: 'Para a caixinha Sintética',
+            valorFormatado: 'R$ 0,00',
+            tipo: 'fora_dos_gastos',
+            badge: 'Guardado, fora dos gastos',
+            podeExcluir: false,
+          }),
+        ],
+      }),
     );
-    const tbody = extrairTbody(html);
-
-    expect(contarLinhasTbody(html)).toBe(2);
-    expect(html).toContain('2 lançamentos');
-    expect(html).toContain('−R$ 21,90');
-    expect(tbody).toContain('Spotify');
-    expect(tbody).toContain('Pix recebido');
-    expect(tbody).not.toContain('Zaffari Supermercados');
-  });
-
-  it('filtra por conta=Caju exibindo 2 lançamentos e gasto −R$ 44,30', async () => {
-    const html = renderToStaticMarkup(
-      await PaginaTransacoes({ searchParams: Promise.resolve({ conta: 'caju' }) }),
-    );
-    const tbody = extrairTbody(html);
-
-    expect(contarLinhasTbody(html)).toBe(2);
-    expect(html).toContain('2 lançamentos');
-    expect(html).toContain('−R$ 44,30');
-    expect(tbody).toContain('Padaria Pão Quente');
-    expect(tbody).toContain('Restaurante Central');
-  });
-
-  it('filtra por conta=Nubank cartão exibindo 4 lançamentos e gasto −R$ 347,12', async () => {
-    const html = renderToStaticMarkup(
-      await PaginaTransacoes({ searchParams: Promise.resolve({ conta: 'nubank-cartao' }) }),
-    );
-    const tbody = extrairTbody(html);
-
-    expect(contarLinhasTbody(html)).toBe(4);
-    expect(html).toContain('4 lançamentos');
-    expect(html).toContain('−R$ 347,12');
-    expect(tbody).toContain('Zaffari Supermercados');
-    expect(tbody).toContain('Uber');
-    expect(tbody).toContain('Fone Bluetooth');
-    expect(tbody).toContain('Cinemark');
-  });
-
-  it('filtra por categoria=Mercado exibindo 1 lançamento no singular e gasto −R$ 187,42', async () => {
-    const html = renderToStaticMarkup(
-      await PaginaTransacoes({ searchParams: Promise.resolve({ categoria: 'cat-mercado' }) }),
-    );
-    const tbody = extrairTbody(html);
-
-    expect(contarLinhasTbody(html)).toBe(1);
-    expect(html).toContain('1 lançamento');
-    expect(html).not.toContain('1 lançamentos');
-    expect(html).toContain('−R$ 187,42');
-    expect(tbody).toContain('Zaffari Supermercados');
-  });
-
-  it('filtra por categoria=Guardado exibindo 1 lançamento fora dos gastos e gasto R$ 0,00', async () => {
     const html = renderToStaticMarkup(
       await PaginaTransacoes({ searchParams: Promise.resolve({ categoria: 'cat-guardado' }) }),
     );
     const tbody = extrairTbody(html);
 
     expect(contarLinhasTbody(html)).toBe(1);
-    expect(html).toContain('1 lançamento');
-    expect(html).toContain('R$ 0,00');
-    expect(tbody).toContain('Para a caixinha Viagem');
+    expect(tbody).toContain('Para a caixinha Sintética');
     expect(tbody).toContain('Guardado, fora dos gastos');
+    expect(html).toContain('R$ 0,00');
   });
 });
 
-describe('QA T4.4a: Bordas de searchParams inválidos e maliciosos', () => {
-  it('ignora arrays em conta/busca e chaves de protótipo (__proto__, constructor) sem quebrar nem vazar dados', async () => {
-    const htmlArray = renderToStaticMarkup(
-      await PaginaTransacoes({
-        searchParams: Promise.resolve({
-          conta: ['nubank-conta'],
-          busca: ['uber'],
-        }),
-      }),
-    );
-    expect(contarLinhasTbody(htmlArray)).toBe(10);
-    expect(htmlArray).toContain('10 lançamentos');
+describe('QA T4.4a: Bordas de searchParams inválidos e maliciosos (comportamento da prévia)', () => {
+  it('chaves de protótipo (__proto__, constructor) não filtram nem quebram a prévia', () => {
+    const base = obterTransacoesPrevia();
+    const proto = obterTransacoesPrevia({ conta: '__proto__', categoria: 'constructor' });
 
-    const htmlProto = renderToStaticMarkup(
-      await PaginaTransacoes({
-        searchParams: Promise.resolve({
-          conta: '__proto__',
-          categoria: 'constructor',
-        }),
-      }),
-    );
-    expect(contarLinhasTbody(htmlProto)).toBe(10);
-    expect(htmlProto).toContain('10 lançamentos');
-    expect(htmlProto).not.toContain('__proto__');
-    expect(htmlProto).not.toContain('constructor');
+    expect(proto.linhas.map((l) => l.id)).toEqual(base.linhas.map((l) => l.id));
+    expect(proto.contagemTexto).toBe(base.contagemTexto);
+    expect(proto.filtroConta).toBeUndefined();
+    expect(proto.filtroCategoria).toBeUndefined();
   });
 
-  it('trata combinação com fallback de prévia no servidor sem somar valores na UI', async () => {
-    const html = renderToStaticMarkup(
-      await PaginaTransacoes({
-        searchParams: Promise.resolve({
-          conta: 'nubank-cartao',
-          categoria: 'cat-mercado',
-        }),
-      }),
-    );
+  it('a prévia escreve a contagem no singular quando a busca acha um só lançamento', () => {
+    const unica = obterTransacoesPrevia()
+      .linhas.map((l) => obterTransacoesPrevia({ busca: l.descricao }))
+      .find((vm) => vm.linhas.length === 1);
 
-    expect(contarLinhasTbody(html)).toBe(1);
-    expect(html).toContain('1 lançamento');
-    expect(html).toContain('Prévia (total no servidor)');
-  });
-});
-
-describe('QA T4.4a: Busca case-insensitive', () => {
-  it('busca case-insensitive e com espaços extras (zaffari e "  UBER  ") encontra 1 lançamento no singular', async () => {
-    const htmlZaffari = renderToStaticMarkup(
-      await PaginaTransacoes({ searchParams: Promise.resolve({ busca: 'zaffari' }) }),
-    );
-    expect(contarLinhasTbody(htmlZaffari)).toBe(1);
-    expect(htmlZaffari).toContain('1 lançamento');
-    expect(htmlZaffari).not.toContain('1 lançamentos');
-    expect(extrairTbody(htmlZaffari)).toContain('Zaffari Supermercados');
-
-    const htmlUber = renderToStaticMarkup(
-      await PaginaTransacoes({ searchParams: Promise.resolve({ busca: '  UBER  ' }) }),
-    );
-    expect(contarLinhasTbody(htmlUber)).toBe(1);
-    expect(htmlUber).toContain('1 lançamento');
-    expect(htmlUber).not.toContain('1 lançamentos');
-    expect(extrairTbody(htmlUber)).toContain('Uber');
+    expect(unica).toBeDefined();
+    expect(unica!.contagemTexto).toBe('1 lançamento');
   });
 });
 
 describe('QA T4.4a: Acessibilidade e estados opcionais de TelaTransacoes', () => {
-  it('renderiza <table> com <th scope="col"> nas 5 colunas e link de setembro para ?mes=2026-09', async () => {
+  it('renderiza <table> com <th scope="col"> nas 5 colunas e o link do mês anterior do VM', () => {
     const html = renderToStaticMarkup(
-      await PaginaTransacoes({ searchParams: Promise.resolve({}) }),
+      <TelaTransacoes
+        vm={transacoesSinteticas({ hrefMesAnterior: hrefTransacoes({ mes: '2026-02' }) })}
+      />,
     );
     const ths = extrairTags(html, 'th');
-    const linkSetembro = extrairTags(html, 'a').find(
+    const linkAnterior = extrairTags(html, 'a').find(
       (a) => textoLimpo(a.conteudo) === 'Ver mês anterior',
     );
 
@@ -169,18 +166,28 @@ describe('QA T4.4a: Acessibilidade e estados opcionais de TelaTransacoes', () =>
       'Conta',
       'Valor',
     ]);
-    expect(linkSetembro).toBeDefined();
-    expect(obterAtributo(linkSetembro!.attrs, 'href')).toBe('/transacoes?mes=2026-09');
+    expect(linkAnterior).toBeDefined();
+    expect(obterAtributo(linkAnterior!.attrs, 'href')).toBe('/transacoes?mes=2026-02');
   });
 
   it('omite BannerDivergencia quando alertaDivergencia é undefined', () => {
-    const vmSemAlerta: TransacoesVM = {
-      ...obterTransacoesPrevia(),
-      alertaDivergencia: undefined,
-    };
-
-    const html = renderToStaticMarkup(<TelaTransacoes vm={vmSemAlerta} />);
+    const html = renderToStaticMarkup(
+      <TelaTransacoes vm={transacoesSinteticas({ alertaDivergencia: undefined })} />,
+    );
     expect(html).not.toContain('role="status"');
-    expect(html).not.toContain('Filtrar Nubank conta');
+
+    const comAlerta = renderToStaticMarkup(
+      <TelaTransacoes
+        vm={transacoesSinteticas({
+          alertaDivergencia: {
+            mensagem: 'Divergência sintética.',
+            rotuloAcao: 'Filtrar conta sintética',
+            hrefAcao: hrefTransacoes({ conta: 'conta-sint' }),
+          },
+        })}
+      />,
+    );
+    expect(comAlerta).toContain('role="status"');
+    expect(comAlerta).toContain('Filtrar conta sintética');
   });
 });

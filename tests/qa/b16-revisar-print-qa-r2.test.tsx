@@ -3,8 +3,8 @@ import path from 'node:path';
 import { describe, expect, it, vi } from 'vitest';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { TelaRevisarPrint } from '../../src/components/importar/TelaRevisarPrint';
-import { obterRevisarPrintPrevia } from '../../src/components/previa/importar';
 import { extrairTags, obterAtributo, textoLimpo } from '../ui/html';
+import { revisaoSintetica } from '../ui/vm-sinteticos';
 
 vi.mock('next/cache', () => ({ revalidatePath: vi.fn() }));
 
@@ -26,7 +26,7 @@ const acoes = {
 describe('B16 QA r2: título como alvo de foco programático', () => {
   it('o <h1> tem tabIndex -1: fica fora da ordem do Tab, mas recebe foco pelo programa', () => {
     const html = renderToStaticMarkup(
-      <TelaRevisarPrint vm={obterRevisarPrintPrevia('confere')} acoes={acoes} />,
+      <TelaRevisarPrint vm={revisaoSintetica('confere')} acoes={acoes} />,
     );
     const h1 = extrairTags(html, 'h1')[0]!;
     expect(textoLimpo(h1.conteudo)).toBe('Revisar print do Caju');
@@ -35,14 +35,14 @@ describe('B16 QA r2: título como alvo de foco programático', () => {
 
   it('o título é o único elemento com id "titulo-revisar" na página', () => {
     const html = renderToStaticMarkup(
-      <TelaRevisarPrint vm={obterRevisarPrintPrevia('erro')} acoes={acoes} />,
+      <TelaRevisarPrint vm={revisaoSintetica('erro')} acoes={acoes} />,
     );
     expect(html.match(/id="titulo-revisar"/g)).toHaveLength(1);
   });
 
   it('nenhum botão ou link da tela tem tabIndex positivo (não atrapalha a ordem do Tab)', () => {
     const html = renderToStaticMarkup(
-      <TelaRevisarPrint vm={obterRevisarPrintPrevia('erro')} acoes={acoes} />,
+      <TelaRevisarPrint vm={revisaoSintetica('erro')} acoes={acoes} />,
     );
     const positivos = [...html.matchAll(/tabindex="([1-9]\d*)"/g)];
     expect(positivos).toEqual([]);

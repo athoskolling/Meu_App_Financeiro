@@ -29,10 +29,7 @@ import {
 } from '../../src/components/importar/envio-print';
 import type { LadoRecorte, MargensRecorte } from '../../src/components/importar/envio-print';
 import { prepararParaEnvio } from '../../src/components/importar/preparar-imagem';
-import {
-  obterEstadosPreviaRevisao,
-  obterRevisarPrintPrevia,
-} from '../../src/components/previa/importar';
+import { obterEstadosPreviaRevisao } from '../../src/components/previa/importar';
 import {
   CONFERENCIA_PRINT_DADOS,
   CONTAS_DADOS_PREVIA,
@@ -42,6 +39,7 @@ import {
 } from '../../src/components/previa/dados';
 import { LIMITES_UPLOAD, ROTAS } from '../../src/contrato';
 import { extrairTags, temAtributo, textoLimpo } from '../ui/html';
+import { REVISAO_SINTETICA, revisaoSintetica, type CenarioRevisao } from '../ui/vm-sinteticos';
 
 const RAIZ = process.cwd();
 
@@ -280,7 +278,7 @@ describe('B10 QA critério 2: saldo divergente bloqueia a confirmação', () => 
       confirmado: 'sem-botao',
     };
     for (const [codigo, bloqueado] of Object.entries(esperado)) {
-      const vm = obterRevisarPrintPrevia(codigo);
+      const vm = revisaoSintetica(codigo as CenarioRevisao);
       const html = renderToStaticMarkup(
         <TelaRevisarPrint
           vm={vm}
@@ -303,12 +301,12 @@ describe('B10 QA critério 2: saldo divergente bloqueia a confirmação', () => 
   it('saldo diverge: o motivo aparece na tela e o botão aponta para ele (aria-describedby)', () => {
     const acoes = ACOES_FALSAS;
     const html = renderToStaticMarkup(
-      <TelaRevisarPrint vm={obterRevisarPrintPrevia('erro')} acoes={acoes} />,
+      <TelaRevisarPrint vm={revisaoSintetica('erro')} acoes={acoes} />,
     );
     expect(html).toContain('id="ajuda-confirmar"');
     expect(html).toContain('aria-describedby="ajuda-confirmar"');
-    expect(html).toContain('Corrija a linha em destaque até o saldo conferir.');
-    expect(html).toContain('Diferença de R$ 1,00');
+    expect(html).toContain(REVISAO_SINTETICA.mensagemBloqueio);
+    expect(html).toContain('Sintético: diferença de R$ 1,00.');
   });
 
   it('a interface não calcula saldo: os componentes de revisão não importam o domínio', () => {
@@ -350,7 +348,7 @@ describe('B10 QA critério 3: layout em 360 px', () => {
   it('[BUG B10-1] o wrapper com scroll horizontal da tabela é posicionado (relative), para os sr-only não escaparem', () => {
     const acoes = ACOES_FALSAS;
     const html = renderToStaticMarkup(
-      <TelaRevisarPrint vm={obterRevisarPrintPrevia('erro')} acoes={acoes} />,
+      <TelaRevisarPrint vm={revisaoSintetica('erro')} acoes={acoes} />,
     );
     const wrappers = extrairTags(html, 'div').filter(
       (d) => temAtributo(d.attrs, 'class') && /overflow-x-auto/.test(d.attrs),

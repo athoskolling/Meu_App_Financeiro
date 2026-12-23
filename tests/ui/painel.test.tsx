@@ -134,7 +134,7 @@ describe('T4.3a: Tela Painel e componentes puros', () => {
     expect(links.find((l) => l.href === '/contas')?.texto).toBe('Ver caixinhas');
   });
 
-  it('2. GraficoGastoDiario: role="img", aria-label do VM, 31 barras e rótulo "hoje" no eixo', () => {
+  it('2. GraficoGastoDiario: role="img", aria-label do VM e rótulo "hoje" no eixo (barras: t4.3a)', () => {
     const html = renderToStaticMarkup(
       <GraficoGastoDiario
         maiorGastoTexto={RESUMO.maiorGastoTexto}
@@ -144,29 +144,14 @@ describe('T4.3a: Tela Painel e componentes puros', () => {
     );
     const divs = extrairTags(html, 'div');
     const grafico = divs.find((d) => obterAtributo(d.attrs, 'role') === 'img');
-    const barras = divs.filter((d) => obterAtributo(d.attrs, 'data-dia') !== null);
     const eixo = divs.find((d) => obterAtributo(d.attrs, 'aria-hidden') === 'true');
 
     expect(html).toContain('Gasto por dia');
     expect(html).toContain('Maior gasto: dia 7, R$ 412,00');
     expect(grafico).toBeDefined();
     expect(obterAtributo(grafico!.attrs, 'aria-label')).toBe(RESUMO.descricaoGraficoDiario);
-    expect(barras).toHaveLength(31);
     expect(eixo).toBeDefined();
     expect(extrairTags(eixo!.conteudo, 'div').map((d) => textoLimpo(d.conteudo))).toContain('hoje');
-  });
-
-  it('3. ListaCategorias renderiza uma linha por categoria com nome, valor e largura da barra', () => {
-    const html = renderToStaticMarkup(<ListaCategorias categorias={CATEGORIAS} />);
-
-    expect(html).toContain('Para onde foi');
-    expect(extrairTags(html, 'li')).toHaveLength(3);
-
-    for (const categoria of CATEGORIAS) {
-      expect(html).toContain(categoria.nome);
-      expect(html).toContain(categoria.valorFormatado);
-      expect(html).toContain(`width:${categoria.percentualLargura}%`);
-    }
   });
 
   it('4. UltimasMovimentacoes mostra as movimentações, o badge e o link "Ver todas" para /transacoes', () => {
@@ -178,11 +163,12 @@ describe('T4.3a: Tela Painel e componentes puros', () => {
     expect(html).toContain('Últimas movimentações');
     expect(linkTodas?.texto).toBe('Ver todas');
     expect(html).toContain('Loja Sintética');
+    expect(html).toContain('−R$ 80,00');
     expect(html).toContain('Para a caixinha Teste');
     expect(html).toContain('Guardado, fora dos gastos');
   });
 
-  it('5. CardContasConferidas: <aside> rotulado, selos Confere e Verificar, link de pendência', () => {
+  it('5. CardContasConferidas: <aside> rotulado, contas e link de pendência (selos: t4.3a)', () => {
     const html = renderToStaticMarkup(
       <CardContasConferidas contasConferidas={CONTAS_CONFERIDAS} pendencias={PENDENCIAS} />,
     );
@@ -193,8 +179,7 @@ describe('T4.3a: Tela Painel e componentes puros', () => {
 
     expect(aside).toBeDefined();
     expect(html).toContain('Contas conferidas');
-    expect(html).toContain('Confere');
-    expect(html).toContain('Verificar');
+    expect(html).toContain('Conta Sintética Um');
     expect(html).toContain('Precisa de você: conferir a conta.');
     expect(links.find((l) => l.texto === 'Conferir')?.href).toBe(hrefTransacoes({ conta: 'c-2' }));
   });

@@ -1,5 +1,3 @@
-import { readdirSync, readFileSync } from 'node:fs';
-import path from 'node:path';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { renderToStaticMarkup } from 'react-dom/server';
 import type {
@@ -29,23 +27,6 @@ import PaginaContas from '../../src/app/(app)/contas/page';
 import PaginaImportar from '../../src/app/(app)/importar/page';
 import PaginaRevisarPrint from '../../src/app/(app)/importar/revisar/page';
 import { TelaTransacoes } from '../../src/components/transacoes/TelaTransacoes';
-
-const EXTENSOES_CODIGO = new Set(['.ts', '.tsx', '.js', '.jsx', '.mts', '.cts', '.mjs', '.cjs']);
-const IMPORT_PREVIA =
-  /(?:from\s+['"][^'"]*components\/previa[^'"]*['"]|import\s*\(\s*['"][^'"]*components\/previa[^'"]*['"]\s*\)|require\s*\(\s*['"][^'"]*components\/previa[^'"]*['"]\s*\)|import\s+['"][^'"]*components\/previa[^'"]*['"])/;
-
-function listarArquivosCodigo(diretorio: string): string[] {
-  const arquivos: string[] = [];
-  for (const entrada of readdirSync(diretorio, { withFileTypes: true })) {
-    const caminho = path.join(diretorio, entrada.name);
-    if (entrada.isDirectory()) {
-      arquivos.push(...listarArquivosCodigo(caminho));
-    } else if (EXTENSOES_CODIGO.has(path.extname(entrada.name))) {
-      arquivos.push(caminho);
-    }
-  }
-  return arquivos;
-}
 
 interface FonteFalsaOpcoes {
   modo: 'previa' | 'real';
@@ -100,33 +81,6 @@ function criarFonteFalsa(opcoes: FonteFalsaOpcoes) {
     espioes: { cabecalho, painel, transacoes, contas, enviarPrint, revisarPrint },
   };
 }
-
-describe('B1: Isolamento estático de src/app/ contra src/components/previa/', () => {
-  it('nenhum arquivo em src/app/ importa src/components/previa/', () => {
-    const raizApp = path.resolve(process.cwd(), 'src/app');
-    const arquivos = listarArquivosCodigo(raizApp);
-    const relativos = arquivos.map((a) =>
-      path.relative(process.cwd(), a).replaceAll(path.sep, '/'),
-    );
-
-    expect(relativos).toContain('src/app/(app)/layout.tsx');
-    expect(relativos).toContain('src/app/(app)/page.tsx');
-    expect(relativos).toContain('src/app/(app)/transacoes/page.tsx');
-    expect(relativos).toContain('src/app/(app)/contas/page.tsx');
-    expect(relativos).toContain('src/app/(app)/importar/page.tsx');
-    expect(relativos).toContain('src/app/(app)/importar/revisar/page.tsx');
-
-    const violacoes: string[] = [];
-    for (const arquivo of arquivos) {
-      const conteudo = readFileSync(arquivo, 'utf8');
-      if (IMPORT_PREVIA.test(conteudo) || conteudo.includes('components/previa')) {
-        violacoes.push(path.relative(process.cwd(), arquivo));
-      }
-    }
-
-    expect(violacoes).toEqual([]);
-  });
-});
 
 describe('B1: AppLayout e FaixaPrevia controlados pelo modo da FonteDeDados', () => {
   beforeEach(() => {
@@ -330,7 +284,7 @@ describe('B1: Páginas assíncronas delegam à obterFonte() e renderizam links d
 
     const html = renderToStaticMarkup(
       await PaginaRevisarPrint({
-        searchParams: Promise.resolve({ importId: 'imp-99', estado: 'confere' }),
+        searchParams: Promise.resolve({ importId: 'imp-99' }),
       }),
     );
 

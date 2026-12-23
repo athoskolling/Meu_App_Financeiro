@@ -109,6 +109,25 @@ describe('QA B3: tela Entrar, recusado e falha', () => {
     }
   });
 
+  // Veio de t2.5-shell-entrar-qa e de tests/ui/entrar (B13): um só lugar para ?erro= hostil.
+  it.each([
+    { rotulo: 'toString (prototype)', erro: 'toString' },
+    { rotulo: 'constructor (prototype)', erro: 'constructor' },
+    { rotulo: '__proto__ (prototype)', erro: '__proto__' },
+    { rotulo: 'recusado com espaço', erro: 'recusado ' },
+    { rotulo: 'array ["recusado"]', erro: ['recusado'] },
+    { rotulo: 'XSS payload', erro: '"><img src=x onerror=alert(1)>' },
+    { rotulo: '<script>', erro: '<script>alert(1)</script>' },
+  ])('erro=$rotulo não vira alerta nem aparece no HTML', async ({ erro }) => {
+    const html = await renderizarEntrar(erro);
+    expect(html).not.toContain('role="alert"');
+    expect(html).not.toContain('onerror');
+    expect(html).not.toContain('alert(1)');
+    expect(html).not.toMatch(/<img|<script/);
+    expect(html).not.toContain('toString');
+    expect(html).not.toContain('__proto__');
+  });
+
   it('erro repetido (array) não quebra a página e não gera alerta', async () => {
     const html = await renderizarEntrar(['falha', 'recusado']);
     expect(alertasDe(html)).toEqual([]);
