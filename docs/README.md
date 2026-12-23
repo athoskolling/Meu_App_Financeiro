@@ -18,7 +18,7 @@ As tarefas não têm mais cartão em arquivo: cada uma é uma issue do GitHub (A
 
 Todo o código fica em `src/`, separado por camada (ADR-0029): `domain/` (regras puras), `application/` (casos de uso), `infrastructure/` (env, log, banco, auth, integrações), `app/` (rotas do Next), `components/` (telas), `contrato/` (o contrato congelado entre as duas partes) e `composicao/` (escolhe a fonte de dados). As setas de dependência só apontam para dentro, e o lint barra o contrário.
 
-Na raiz ficam só as pastas `src/`, `tests/`, `docs/`, `tools/`, `.claude/`, `.agents/`, `.github/` e os arquivos que precisam estar lá: as configurações que as ferramentas procuram na raiz, `CLAUDE.md` e `GEMINI.md`, e o `CHANGELOG.md`.
+Na raiz ficam só as pastas `src/`, `tests/`, `docs/`, `tools/`, `scripts/` (scripts da Parte A: sonda da Pluggy e seed), `drizzle/` (migrações do banco), `.claude/`, `.agents/` e `.github/`, e os arquivos que as ferramentas só procuram na raiz: `package.json`, `pnpm-*.yaml`, `tsconfig.json`, `next.config.ts`, `next-env.d.ts`, `postcss.config.mjs`, `eslint.config.mjs`, `vitest.config.ts`, `drizzle.config.ts`, `docker-compose.yml`, `.mcp.json`, `.env.example`, os pontos de configuração (`.editorconfig`, `.gitattributes`, `.gitignore`, `.gitleaksignore`, `.nvmrc`, `.prettierrc.json`, `.prettierignore`), o `GEMINI.md` (lido pelo Antigravity na raiz) e o `CHANGELOG.md`. As instruções do Claude ficam em `.claude/CLAUDE.md`, junto com os agentes e as configurações do Claude Code; a Gemini as importa de lá.
 
 | Pasta de código | Parte (ADR-0031) |
 | --- | --- |

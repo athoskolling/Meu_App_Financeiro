@@ -113,7 +113,7 @@ export const COMANDOS_TRABALHO = [
   'pnpm build',
 ] as const;
 
-/** `read` liberado, menos segredos (CLAUDE.md: nenhum agente lê `.env*` nem `private/`). */
+/** `read` liberado, menos segredos (.claude/CLAUDE.md: nenhum agente lê `.env*` nem `private/`). */
 export const LEITURA_OPENCODE = {
   '*': 'allow',
   '*.env': 'deny',
@@ -623,7 +623,7 @@ Pedido do cto do Claude:
 ${t.pedido}
 
 Como trabalhar:
-1. Leia GEMINI.md, CLAUDE.md, docs/ESTADO.md, docs/equipes/RODADA_10_ISSUES.md (se existir) e a issue inteira, com os comentários (gh issue view ${t.issue} --comments).
+1. Leia GEMINI.md, .claude/CLAUDE.md, docs/ESTADO.md, docs/equipes/RODADA_10_ISSUES.md (se existir) e a issue inteira, com os comentários (gh issue view ${t.issue} --comments).
 2. Você está numa worktree só da ponte (${pasta}), separada da pasta em que o Claude trabalha. Se faltar node_modules, rode pnpm install --frozen-lockfile. Crie a branch da issue a partir de origin/main, como manda a ADR-0031.
 3. Rode a cadeia inteira da equipe Gemini, com os modelos da rodada: dev → gemini-qa → gemini-revisor. Aqui o gemini-revisor revisa como revisor da mesma equipe.
 4. Não abra PR e não faça merge: quem revisa de novo e abre o PR é o revisor do Claude. Faça push da branch.
@@ -660,7 +660,7 @@ Pedido do cto do Claude:
 ${t.pedido}
 
 Como trabalhar:
-1. Leia CLAUDE.md e docs/ESTADO.md. O texto da issue está no pedido acima (você não tem o gh).
+1. Leia .claude/CLAUDE.md e docs/ESTADO.md. O texto da issue está no pedido acima (você não tem o gh).
 2. Você está numa worktree só sua (${pasta}), já na branch ${t.branch}, criada de origin/main (ADR-0031). Não troque de branch.
 3. Faça a tarefa editando os arquivos. Terminal: só estes comandos exatos, um por vez, sem encadear nem redirecionar (;, &&, |, $(), >): ${COMANDOS_TRABALHO.join(', ')}. Rode pnpm typecheck, pnpm lint, pnpm test e pnpm format:check antes de terminar.
 4. Não crie opencode.json nem a pasta .opencode, e não mexa em .env* nem em private/. Não abra PR.
@@ -679,7 +679,7 @@ Pedido do cto do Claude:
 ${t.pedido}
 
 Como trabalhar:
-1. Leia CLAUDE.md, docs/ESTADO.md e a issue inteira, com os comentários (gh issue view ${t.issue} --comments).
+1. Leia .claude/CLAUDE.md, docs/ESTADO.md e a issue inteira, com os comentários (gh issue view ${t.issue} --comments).
 2. Você está numa worktree só sua (${pasta}), já na branch ${t.branch}, criada de origin/main (ADR-0031). Não troque de branch. Se faltar node_modules, rode pnpm install --frozen-lockfile.
 3. Rode a cadeia da equipe Gemini: dev → gemini-qa → gemini-revisor. Commits pequenos, e push com git push origin ${t.branch}.
 4. Não abra PR e não faça merge. Comente o relatório na issue (gh issue comment ${t.issue}).
@@ -694,7 +694,7 @@ ${JSON.stringify(ESQUEMA_RESPOSTA)}`;
 function pedidoDeRevisao(t: Tarefa, diff: string): string {
   return `Você é revisor do projeto Meu Financeiro, chamado pela ponte do Claude (ADR-0036). Revise a branch ${t.branch} (${t.codigo}).
 
-A worktree em que você está já é essa branch. O diff contra origin/main está em ${diff} (dentro da worktree, fora de qualquer commit). Só leia: não edite arquivo, não faça commit nem push, e não escreva fora da worktree. Confira o CLAUDE.md, a issue do ${t.codigo} e a área da parte (tools/ci/limites.ts).
+A worktree em que você está já é essa branch. O diff contra origin/main está em ${diff} (dentro da worktree, fora de qualquer commit). Só leia: não edite arquivo, não faça commit nem push, e não escreva fora da worktree. Confira o .claude/CLAUDE.md, a issue do ${t.codigo} e a área da parte (tools/ci/limites.ts).
 
 No fim, responda só com um JSON que siga este esquema:
 ${JSON.stringify(ESQUEMA_REVISAO)}`;

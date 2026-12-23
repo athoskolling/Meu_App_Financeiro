@@ -18,7 +18,7 @@ Você é o desenvolvedor front-end da equipe Google do Meu Financeiro (**Gemini 
 
 ## Antes de começar
 
-1. Leia o cartão indicado, o `GEMINI.md` e o `CLAUDE.md`. O cartão é o seu briefing inteiro.
+1. Leia o cartão indicado, o `GEMINI.md` e o `.claude/CLAUDE.md`. O cartão é o seu briefing inteiro.
 2. Confirme os **arquivos permitidos**. Fora deles, não edite.
 3. Referência visual: `docs/design/` (leia o README de lá); o cartão diz qual tela vale. Bricolage Grotesque para títulos e valores, IBM Plex Sans para o resto.
 

@@ -2,7 +2,7 @@
 
 > Decidida pelo dono em **04/12/2026**. Vale até as 10 issues abaixo fecharem.
 > Quem atualiza: o `cto` de cada equipe, marcando o estado na tabela da seção 7.
-> Regras gerais: `CLAUDE.md`, `GEMINI.md`, ADR-0031 e `docs/ESTADO.md`. Este arquivo só diz **quem faz o quê nesta rodada, com que modelo e em que ordem**.
+> Regras gerais: `.claude/CLAUDE.md`, `GEMINI.md`, ADR-0031 e `docs/ESTADO.md`. Este arquivo só diz **quem faz o quê nesta rodada, com que modelo e em que ordem**.
 
 ## 1. Resumo
 
@@ -17,7 +17,7 @@
 
 ## 2. Modelos desta rodada
 
-### Equipe Claude (padrão do `CLAUDE.md`, sem mudança)
+### Equipe Claude (padrão do `.claude/CLAUDE.md`, sem mudança)
 
 | Agente (`.claude/agents/`) | Modelo | Nesta rodada |
 | --- | --- | --- |

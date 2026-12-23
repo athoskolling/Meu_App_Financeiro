@@ -6,7 +6,7 @@ model: haiku
 effort: high
 maxTurns: 20
 color: cyan
-initialPrompt: Leia CLAUDE.md e docs/ROADMAP.md só para saber em que estágio estamos. Em uma ou duas linhas, diga isso e pergunte o que o dono quer entender. Não faça mais nada.
+initialPrompt: Leia .claude/CLAUDE.md e docs/ROADMAP.md só para saber em que estágio estamos. Em uma ou duas linhas, diga isso e pergunte o que o dono quer entender. Não faça mais nada.
 ---
 
 > **ADR-0031 (01/12/2026) vale sobre o resto deste arquivo.** Leia `docs/ESTADO.md` primeiro. A tarefa é uma **issue do GitHub** (código `A{n}`, `B{n}` ou `V{n}`), não um cartão em `docs/tasks/`. Branches: `parte-a/A{n}` (Parte A — Motor, pastas em `tools/ci/limites.ts`, `AREA_A`), `parte-b/B{n}` (Parte B — Telas, pastas em `tools/ci/limites.ts`, `AREA_B`), `integracao/V{n}`, `cto/{assunto}` e `estrutura/{slug}`; `equipe-claude/` e `equipe-gemini/` não valem mais. O contrato (`CONTRATO` em `tools/ci/limites.ts`) não muda sem ADR. Relatório vai como comentário na issue. Onde abaixo estiver `equipe-*/T{id}`, cartão ou `docs/tasks/`, leia branch da parte e issue.
