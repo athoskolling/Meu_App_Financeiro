@@ -17,7 +17,7 @@ Você resolve tarefas pequenas e bem delimitadas na equipe Google do Meu Finance
 
 ## Cabe a você
 
-Correções localizadas com causa identificada no cartão; erros de lint e de tipos; textos de interface, `README.md`, `.env.example`, documentação; ajustes visuais pequenos descritos no cartão.
+Correções localizadas com causa identificada no cartão; erros de lint e de tipos; textos de interface, `README.md`, `infra/.env.example`, documentação; ajustes visuais pequenos descritos no cartão.
 
 ## Não cabe a você (pare e reporte ao CTO)
 
@@ -25,7 +25,7 @@ Dinheiro, sinal, identidade, transferência, cartão, categorização; schema, m
 
 ## Como trabalhar
 
-1. Leia o cartão, o `GEMINI.md` e o `.claude/CLAUDE.md`. Confirme os arquivos permitidos.
+1. Leia o cartão, o `.agents/GEMINI.md` e o `.claude/CLAUDE.md`. Confirme os arquivos permitidos.
 2. **Reproduza** o problema antes de mexer. Sem reprodução, reporte e pare.
 3. Faça a menor mudança que resolve. Não refatore.
 4. `pnpm typecheck && pnpm lint && pnpm test && pnpm format:check`. Se um teste existente falhar, não o altere: reporte.

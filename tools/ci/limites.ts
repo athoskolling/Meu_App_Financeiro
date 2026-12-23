@@ -19,10 +19,10 @@ const AREA_A = [
   'src/proxy.ts', // nome do middleware no Next 16
   'src/instrumentation.ts',
   'drizzle/',
-  'drizzle.config.ts',
+  'config/drizzle.config.ts',
   'scripts/',
   'vercel.json',
-  '.env.example',
+  'infra/.env.example',
   'tests/domain/',
   'tests/application/',
   'tests/infrastructure/',

@@ -11,10 +11,10 @@ describe('limites das branches (ADR-0025 e ADR-0031)', () => {
       'src/proxy.ts',
       'src/instrumentation.ts',
       'drizzle/0000_inicio.sql',
-      'drizzle.config.ts',
+      'config/drizzle.config.ts',
       'scripts/probe/sondar.ts',
       'vercel.json',
-      '.env.example',
+      'infra/.env.example',
       'tests/domain/identity.test.ts',
       'tests/integration/rls.test.ts',
       'tests/qa/a4-qa.test.ts',
@@ -158,7 +158,7 @@ describe('limites das branches (ADR-0025 e ADR-0031)', () => {
       verificarLimites('estrutura/contrato-v1', [
         'src/contrato/viewmodels.ts',
         'src/components/painel/ResumoMes.tsx',
-        'eslint.config.mjs',
+        'config/eslint.config.mjs',
       ]).ok,
     ).toBe(true);
     expect(verificarLimites('estrutura/src-camadas', ['src/domain/a.ts']).ok).toBe(true);

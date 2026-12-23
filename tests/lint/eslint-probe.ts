@@ -4,9 +4,10 @@ import tseslint from 'typescript-eslint';
 
 // O arquivo-sonda não existe em disco, então o project service do lint real não o
 // encontraria. Desligamos só o type-check (overrideConfig vem por último); as regras
-// de isolamento e camadas em eslint.config.mjs continuam sendo as testadas.
+// de isolamento e camadas em config/eslint.config.mjs continuam sendo as testadas.
 const eslint = new ESLint({
   cwd: fileURLToPath(new URL('../../', import.meta.url)),
+  overrideConfigFile: 'config/eslint.config.mjs',
   overrideConfig: tseslint.configs.disableTypeChecked,
 });
 

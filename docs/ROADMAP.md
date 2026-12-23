@@ -25,7 +25,7 @@ Banco com RLS, login Google só do dono, lançamento manual pela fonte real, dep
 | A4 | #135 | Autenticação Google (Supabase Auth), `proxy.ts`, rotas de login e guarda OWNER_EMAIL | dev-a | Claude | A1 |
 | A5 | #136 | Lançamento manual na fonte real: hash SHA-256, repositório e caso de uso com `assignIdentities` | dev-a | Claude | A3, A4 |
 | A6 | #137 | Testes de integração em Postgres (Docker): índice único, concorrência, RLS e auth | qa | Claude | A3, A4, A5 |
-| A7 | #138 | CI: `pnpm build`, Postgres para os testes de integração e `.env.example` sincronizado | dev-a | Gemini | A1, A6 |
+| A7 | #138 | CI: `pnpm build`, Postgres para os testes de integração e `infra/.env.example` sincronizado | dev-a | Gemini | A1, A6 |
 | A8 | #139 | Deploy na Vercel, migração pelo pooler 5432 e teste de fumaça | dev-a | Claude | A2, A5, A7 |
 | GA1 | #140 | Gate A1: banco, acesso e lançamento manual (tag gate-A1) | cto | Claude | A1, A2, A3, A4, A5, A6, A7, A8 |
 

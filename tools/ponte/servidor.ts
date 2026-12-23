@@ -623,7 +623,7 @@ Pedido do cto do Claude:
 ${t.pedido}
 
 Como trabalhar:
-1. Leia GEMINI.md, .claude/CLAUDE.md, docs/ESTADO.md, docs/equipes/RODADA_10_ISSUES.md (se existir) e a issue inteira, com os comentários (gh issue view ${t.issue} --comments).
+1. Leia .agents/GEMINI.md, .claude/CLAUDE.md, docs/ESTADO.md, docs/equipes/RODADA_10_ISSUES.md (se existir) e a issue inteira, com os comentários (gh issue view ${t.issue} --comments).
 2. Você está numa worktree só da ponte (${pasta}), separada da pasta em que o Claude trabalha. Se faltar node_modules, rode pnpm install --frozen-lockfile. Crie a branch da issue a partir de origin/main, como manda a ADR-0031.
 3. Rode a cadeia inteira da equipe Gemini, com os modelos da rodada: dev → gemini-qa → gemini-revisor. Aqui o gemini-revisor revisa como revisor da mesma equipe.
 4. Não abra PR e não faça merge: quem revisa de novo e abre o PR é o revisor do Claude. Faça push da branch.

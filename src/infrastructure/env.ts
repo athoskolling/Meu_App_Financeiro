@@ -7,7 +7,7 @@ import { z } from 'zod';
 const AUSENTE = 'ausente';
 const INVALIDO = 'formato inválido';
 
-/** (`VAR=` no .env.example) */
+/** (`VAR=` no infra/.env.example) */
 const vazioViraAusente = (v: unknown) => (typeof v === 'string' && v.trim() === '' ? undefined : v);
 
 const urlPostgres = z
@@ -55,7 +55,7 @@ export function loadEnv(source: Record<string, string | undefined>): Env {
     if (!motivos.has(nome)) motivos.set(nome, motivo);
   }
   const lista = [...motivos].map(([nome, motivo]) => `${nome} (${motivo})`).join(', ');
-  throw new Error(`Variáveis de ambiente com problema: ${lista}. Veja o .env.example.`);
+  throw new Error(`Variáveis de ambiente com problema: ${lista}. Veja o infra/.env.example.`);
 }
 
 let cache: Env | undefined;

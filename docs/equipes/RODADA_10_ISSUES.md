@@ -2,7 +2,7 @@
 
 > Decidida pelo dono em **04/12/2026**. Vale até as 10 issues abaixo fecharem.
 > Quem atualiza: o `cto` de cada equipe, marcando o estado na tabela da seção 7.
-> Regras gerais: `.claude/CLAUDE.md`, `GEMINI.md`, ADR-0031 e `docs/ESTADO.md`. Este arquivo só diz **quem faz o quê nesta rodada, com que modelo e em que ordem**.
+> Regras gerais: `.claude/CLAUDE.md`, `.agents/GEMINI.md`, ADR-0031 e `docs/ESTADO.md`. Este arquivo só diz **quem faz o quê nesta rodada, com que modelo e em que ordem**.
 
 ## 1. Resumo
 
@@ -40,11 +40,11 @@
 | `gemini-tutor` | **Gemini 4 Hydrogen (High)** — `gemini-4-hydrogen-high` | só dúvidas do dono |
 | `gemini-dev-backend` | **Gemini 4 Hydrogen (High)** — `gemini-4-hydrogen-high` | **não é usado nesta rodada** (ver abaixo) |
 
-**O que muda em relação ao `GEMINI.md` e à ADR-0026:** o dev-frontend e o QA descem de Hydrogen XHigh para Hydrogen High; o revisor desce de Neon XHigh para Neon High; o CTO fica em Neon XHigh (Emenda 1, PR #199). Isso precisa virar uma **Emenda 2 da ADR-0026** numa branch `cto/` (merge do dono), ou ser incluído no próprio PR #199 antes do merge. Até lá, **esta tabela vale sobre a seção 2 do `GEMINI.md`** nesta rodada.
+**O que muda em relação ao `.agents/GEMINI.md` e à ADR-0026:** o dev-frontend e o QA descem de Hydrogen XHigh para Hydrogen High; o revisor desce de Neon XHigh para Neon High; o CTO fica em Neon XHigh (Emenda 1, PR #199). Isso precisa virar uma **Emenda 2 da ADR-0026** numa branch `cto/` (merge do dono), ou ser incluído no próprio PR #199 antes do merge. Até lá, **esta tabela vale sobre a seção 2 do `.agents/GEMINI.md`** nesta rodada.
 
-**Regra que continua valendo:** o Hydrogen nunca decide regra financeira, banco, auth, sincronização nem segurança (`GEMINI.md`, seção 4). Como a Gemini só faz a Parte B nesta rodada, isso não pesa. Se a A15 precisar de nova correção de código depois do QA, ela **não** vai para o `gemini-dev-backend` (que agora seria Hydrogen): vai para o `dev-backend` do Claude, que é da Parte A.
+**Regra que continua valendo:** o Hydrogen nunca decide regra financeira, banco, auth, sincronização nem segurança (`.agents/GEMINI.md`, seção 4). Como a Gemini só faz a Parte B nesta rodada, isso não pesa. Se a A15 precisar de nova correção de código depois do QA, ela **não** vai para o `gemini-dev-backend` (que agora seria Hydrogen): vai para o `dev-backend` do Claude, que é da Parte A.
 
-**Hydrogen High no lugar de XHigh** pede briefings ainda mais explícitos: arquivo exato, componente exato, um exemplo de entrada e saída e o comando que prova que funcionou (`GEMINI.md`, seção 5). Duas falhas no mesmo ponto: parar e reescrever o briefing, sem terceira tentativa.
+**Hydrogen High no lugar de XHigh** pede briefings ainda mais explícitos: arquivo exato, componente exato, um exemplo de entrada e saída e o comando que prova que funcionou (`.agents/GEMINI.md`, seção 5). Duas falhas no mesmo ponto: parar e reescrever o briefing, sem terceira tentativa.
 
 ## 3. Antes de começar: o que só o dono faz
 
@@ -64,7 +64,7 @@ Sessão principal: `claude --agent cto`. Só o `cto` delega. Cada issue segue a 
 
 - **Quem:** `cto` (passo 1), `dev-backend` (passo 2), `qa`, `gemini-revisor`, `revisor`.
 - **Branches:** `cto/a1-adr` (já existe, PR #197) e depois `parte-a/A1`.
-- **Arquivos permitidos:** `package.json`, `pnpm-lock.yaml`, `drizzle.config.ts`.
+- **Arquivos permitidos:** `package.json`, `pnpm-lock.yaml`, `config/drizzle.config.ts`.
 - **Depende de:** nada da rodada. É a **primeira** do Claude, porque A3 e A4 esperam por ela.
 - **Passos:**
   1. `cto`, na `cto/a1-adr`: renomear `docs/decisoes/0032-atualizacao-seguranca-nextjs.md` para `0033-…`, trocar "ADR-0032" por "ADR-0033" nesse arquivo, no `docs/decisoes/README.md` e no corpo do PR #197; trazer a `main` para a branch (`git merge origin/main`) e conferir que o CI fica verde. Avisar o dono na #132.
@@ -81,7 +81,7 @@ Sessão principal: `claude --agent cto`. Só o `cto` delega. Cada issue segue a 
   - As 11 tabelas do MVP com os campos da spec, seção 10. Dinheiro em `bigint` (centavos), nunca `float`.
   - `identity_key` NOT NULL e índice único `(account_id, identity_key)`. Exclusão lógica.
   - RLS ligado em todas as tabelas, **sem políticas**.
-  - Migrações geradas pelo `drizzle-kit` que rodam do zero no Postgres do `docker-compose.yml`.
+  - Migrações geradas pelo `drizzle-kit` que rodam do zero no Postgres do `infra/docker-compose.yml`.
   - Seed idempotente das categorias padrão (spec 10): rodar duas vezes não duplica nada.
 - **O QA confere:** migração do zero num banco vazio; seed rodado duas vezes; inserção repetida com a mesma `identity_key` recusada pelo índice; RLS ligado em cada tabela (`pg_class.relrowsecurity`).
 
@@ -137,7 +137,7 @@ swarm{action:"add", name:"fixer",        model:"gemini-4-hydrogen-high", workspa
 swarm{action:"add", name:"revisor",      model:"gemini-4-neon-high",     brief:"…"}   # só para as issues do Claude e a A15
 ```
 
-O briefing segue o modelo da seção 5 do `GEMINI.md`, com o arquivo e o componente exatos.
+O briefing segue o modelo da seção 5 do `.agents/GEMINI.md`, com o arquivo e o componente exatos.
 
 ### 5.1 #173 `B1` — Páginas lendo `obterFonte()`, faixa de prévia só no modo prévia, navegação de mês
 
