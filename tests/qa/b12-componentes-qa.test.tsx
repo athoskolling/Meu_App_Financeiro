@@ -14,7 +14,6 @@ import { fontePrevia } from '../../src/components/previa/fonte-previa';
 import { BotaoIndisponivel } from '../../src/components/ui/BotaoIndisponivel';
 import { BotaoSecundario } from '../../src/components/ui/BotaoSecundario';
 import { PaginaNaoEncontrada } from '../../src/components/ui/PaginaNaoEncontrada';
-import { TituloPagina } from '../../src/components/ui/TituloPagina';
 import {
   botaoPorTexto,
   extrairClasses,
@@ -129,15 +128,6 @@ describe('B12 QA: semântica e alvo de toque (sem listas de classes, B13)', () =
     ]) {
       const h1 = extrairTags(html, 'h1')[0]!;
       expect(textoLimpo(h1.conteudo)).toBe('Não encontramos esta página');
-    }
-  });
-
-  it('TituloPagina: padrão e compacto renderizam um único <h1> com o texto recebido', () => {
-    const padrao = renderToStaticMarkup(<TituloPagina>Título</TituloPagina>);
-    const compacto = renderToStaticMarkup(<TituloPagina tamanho="compacto">Título</TituloPagina>);
-    for (const html of [padrao, compacto]) {
-      expect(extrairTags(html, 'h1')).toHaveLength(1);
-      expect(textoLimpo(extrairTags(html, 'h1')[0]!.conteudo)).toBe('Título');
     }
   });
 

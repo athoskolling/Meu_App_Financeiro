@@ -198,7 +198,7 @@ describe('QA T4.3a: ListaCategorias (larguras decimais e zero)', () => {
 });
 
 describe('QA T4.3a: CardContasConferidas (selos nao_confere/aguardando e pendências)', () => {
-  it('renderiza os 4 selos (um por conta) e as pendências aviso e neutro (único arquivo dos selos do painel)', () => {
+  it('cada conta mostra o seu selo e a pendência de aviso se distingue da neutra', () => {
     const html = renderToStaticMarkup(
       <CardContasConferidas
         contasConferidas={[
@@ -218,34 +218,23 @@ describe('QA T4.3a: CardContasConferidas (selos nao_confere/aguardando e pendên
             estadoSelo: 'aguardando',
             nota: 'Aguardando print',
           },
-          {
-            id: 'c3',
-            nome: 'Conta C',
-            tipo: 'Conta',
-            saldoFormatado: 'R$ 1,00',
-            estadoSelo: 'confere',
-            nota: 'Conferida',
-          },
-          {
-            id: 'c4',
-            nome: 'Conta D',
-            tipo: 'Cartão',
-            saldoFormatado: 'R$ 2,00',
-            estadoSelo: 'verificar',
-            nota: 'Falta conferir',
-          },
         ]}
         pendencias={PENDENCIAS}
       />,
     );
     const links = extrairLinks(html);
 
-    const selos = extrairTags(html, 'span').map((s) => textoLimpo(s.conteudo));
-    for (const rotulo of ['Não confere', 'Aguardando', 'Confere', 'Verificar']) {
-      expect(selos).toContain(rotulo);
-    }
-    expect(html).toContain('Pendência sintética de aviso.');
-    expect(html).toContain('Pendência sintética neutra.');
+    // Cada conta mostra o selo do seu estado (o selo em si é testado só em design-system).
+    const itens = extrairTags(html, 'li');
+    const itemDe = (texto: string) => itens.find((li) => textoLimpo(li.conteudo).includes(texto))!;
+    expect(textoLimpo(itemDe('Santander').conteudo)).toContain('Não confere');
+    expect(textoLimpo(itemDe('Caju').conteudo)).toContain('Aguardando');
+    // Classe mantida (B13): o tom é o único sinal de pendência de aviso x neutra (#293 troca por data-*).
+    const aviso = extrairClasses(itemDe('Pendência sintética de aviso.').attrs);
+    const neutra = extrairClasses(itemDe('Pendência sintética neutra.').attrs);
+    expect(aviso).toContain('bg-aviso-fundo');
+    expect(neutra).not.toContain('bg-aviso-fundo');
+    expect(neutra).toContain('bg-superficie-sutil');
     expect(links.some((l) => l.href === '/transacoes?conta=conta-sint')).toBe(true);
     expect(links.some((l) => l.href === '/importar')).toBe(true);
   });

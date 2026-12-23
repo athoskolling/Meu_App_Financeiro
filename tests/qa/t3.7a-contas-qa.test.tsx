@@ -82,34 +82,6 @@ describe('QA T3.7a: BlocoPatrimonio (bordas de percentuais e acessibilidade)', (
   });
 });
 
-describe('QA T3.7a: ListaContas (todos os 4 estados de SeloConferencia)', () => {
-  it('renderiza todos os 4 estados de SeloConferencia (confere, verificar, nao_confere, aguardando)', () => {
-    const estados: { estado: EstadoSelo; rotulo: string }[] = [
-      { estado: 'confere', rotulo: 'Confere' },
-      { estado: 'verificar', rotulo: 'Verificar' },
-      { estado: 'nao_confere', rotulo: 'Não confere' },
-      { estado: 'aguardando', rotulo: 'Aguardando' },
-    ];
-
-    const html = renderToStaticMarkup(
-      <ListaContas
-        contas={estados.map((item, idx) => ({
-          id: `conta-${idx}`,
-          nome: `Conta sintética ${idx + 1}`,
-          nota: `Nota ${item.estado}`,
-          saldoFormatado: 'R$ 100,00',
-          estadoSelo: item.estado,
-        }))}
-      />,
-    );
-
-    expect(extrairTags(html, 'li')).toHaveLength(4);
-    for (const item of estados) {
-      expect(html).toContain(item.rotulo);
-    }
-  });
-});
-
 describe('QA T3.7a: CardConexoes (vazia e distinção ativa vs expirada)', () => {
   it('exibe mensagem limpa quando não há conexões configuradas', () => {
     const html = renderToStaticMarkup(
@@ -131,7 +103,7 @@ describe('QA T3.7a: CardConexoes (vazia e distinção ativa vs expirada)', () =>
     expect(extrairTags(html, 'button')).toHaveLength(0);
   });
 
-  it('diferencia conexão ativa (text-texto-suave, sem text-aviso) de conexão expirada (text-aviso)', () => {
+  it('mostra instituição e status do VM tanto na conexão ativa quanto na expirada', () => {
     const htmlAtiva = renderToStaticMarkup(
       <CardConexoes
         resumoConexoes="1 de 5 conexões do MeuPluggy em uso."

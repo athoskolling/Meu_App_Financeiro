@@ -116,7 +116,7 @@ describe('T3.7a: Tela Contas e patrimônio (/contas) e componentes puros', () =>
     expect(html).toContain(PATRIMONIO.ressalva);
   });
 
-  it('2. ListaContas renderiza uma linha por conta, com selos Confere e Verificar e o saldo', () => {
+  it('2. ListaContas renderiza uma linha por conta, com o selo do estado de cada conta e o saldo', () => {
     const html = renderToStaticMarkup(<ListaContas contas={CONTAS} />);
 
     expect(extrairTags(html, 'li')).toHaveLength(4);
@@ -127,8 +127,12 @@ describe('T3.7a: Tela Contas e patrimônio (/contas) e componentes puros', () =>
       expect(html).toContain(conta.saldoFormatado);
     }
 
-    expect(html).toContain('Confere');
-    expect(html).toContain('Verificar');
+    // Cada linha mostra o selo do estado da sua conta (o selo em si: design-system).
+    const rotulo = { confere: 'Confere', verificar: 'Verificar' } as const;
+    extrairTags(html, 'li').forEach((li, i) => {
+      const conta = CONTAS[i]!;
+      expect(textoLimpo(li.conteudo)).toContain(rotulo[conta.estadoSelo as keyof typeof rotulo]);
+    });
 
     const htmlVazio = renderToStaticMarkup(<ListaContas contas={[]} />);
     expect(htmlVazio).toContain('Nenhuma conta cadastrada.');

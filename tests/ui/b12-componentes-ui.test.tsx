@@ -13,14 +13,14 @@ import PaginaRevisarPrint from '../../src/app/(app)/importar/revisar/page';
 import { extrairTags, obterAtributo, textoLimpo } from './html';
 
 describe('TituloPagina', () => {
-  it('usa as classes do título padrão, com id e margem da tela', () => {
+  it('renderiza um <h1> com o texto e o id recebidos', () => {
     const html = renderToStaticMarkup(<TituloPagina id="titulo-x">Contas</TituloPagina>);
     const [h1] = extrairTags(html, 'h1');
     expect(textoLimpo(h1!.conteudo)).toBe('Contas');
     expect(obterAtributo(h1!.attrs, 'id')).toBe('titulo-x');
   });
 
-  it('tamanho compacto troca só o corpo e a altura de linha', () => {
+  it('tamanho compacto continua um <h1> com o texto recebido', () => {
     const html = renderToStaticMarkup(<TituloPagina tamanho="compacto">Enviar</TituloPagina>);
     expect(textoLimpo(extrairTags(html, 'h1')[0]!.conteudo)).toBe('Enviar');
   });
@@ -37,13 +37,13 @@ describe('TituloPagina', () => {
 });
 
 describe('BotaoSecundario', () => {
-  it('é um <button type="button"> com alvo de 44 px por padrão', () => {
+  it('é um <button type="button"> por padrão', () => {
     const html = renderToStaticMarkup(<BotaoSecundario>Ok</BotaoSecundario>);
     const [botao] = extrairTags(html, 'button');
     expect(obterAtributo(botao!.attrs, 'type')).toBe('button');
   });
 
-  it('aceita type submit e tom texto', () => {
+  it('aceita type submit (também com tom texto)', () => {
     const html = renderToStaticMarkup(
       <BotaoSecundario type="submit" tom="texto">
         Filtrar
