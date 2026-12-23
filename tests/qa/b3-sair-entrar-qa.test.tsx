@@ -133,10 +133,12 @@ describe('QA B3: botão Sair é sempre POST para ROTAS.sair', () => {
       renderToStaticMarkup(<NavegacaoMobile atual="/" />),
     ];
     for (const html of htmls) {
-      const forms = extrairTags(html, 'form');
+      // O cabeçalho com status também tem o formulário de sincronizar (B7).
+      const forms = extrairTags(html, 'form').filter(
+        (f) => obterAtributo(f.attrs, 'action') === ROTAS.sair,
+      );
       expect(forms).toHaveLength(1);
       expect(obterAtributo(forms[0]!.attrs, 'method')?.toLowerCase()).toBe('post');
-      expect(obterAtributo(forms[0]!.attrs, 'action')).toBe(ROTAS.sair);
       expect(html).not.toMatch(/onclick/i);
       const linksDeSaida = extrairTags(html, 'a').filter((a) =>
         (obterAtributo(a.attrs, 'href') ?? '').includes(ROTAS.sair),

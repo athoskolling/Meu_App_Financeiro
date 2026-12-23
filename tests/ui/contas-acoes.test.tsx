@@ -15,6 +15,7 @@ vi.mock('react', async (importOriginal) => {
   };
 });
 
+vi.mock('next/cache', () => ({ revalidatePath: vi.fn() }));
 vi.mock('../../src/composicao/fonte', () => ({
   obterFonte: mockObterFonte,
 }));
@@ -101,7 +102,7 @@ describe('B6: sincronizarAgoraAcao e FormSincronizar', () => {
     expect(textoLimpo(botao!.conteudo)).toBe('Sincronizando…');
   });
 
-  it('exibe mensagem em texto normal (sem role="alert") quando ok: true', () => {
+  it('anuncia a mensagem com role="status" (sem role="alert") quando ok: true', () => {
     mockUseActionState.mockReturnValue([
       { ok: true, mensagem: 'Prévia: nada foi gravado.' },
       vi.fn(),
@@ -113,7 +114,7 @@ describe('B6: sincronizarAgoraAcao e FormSincronizar', () => {
 
     expect(paragrafo).toBeDefined();
     expect(textoLimpo(paragrafo!.conteudo)).toBe('Prévia: nada foi gravado.');
-    expect(obterAtributo(paragrafo!.attrs, 'role')).toBeNull();
+    expect(obterAtributo(paragrafo!.attrs, 'role')).toBe('status');
     expect(html).not.toContain('role="alert"');
   });
 

@@ -1,3 +1,5 @@
+'use client';
+
 import { PAGINAS, PARAMETROS_URL, type OpcaoVM } from '../../contrato';
 import { BotaoSecundario } from '../ui/BotaoSecundario';
 
@@ -12,6 +14,18 @@ interface BarraFiltrosProps {
   mes?: string;
 }
 
+/** Campo em branco não vai para a URL: só os filtros preenchidos aparecem nela. */
+export function tirarCamposVazios(dados: FormData): void {
+  for (const [nome, valor] of [...dados]) if (valor === '') dados.delete(nome);
+}
+
+function limparUrl(formulario: HTMLFormElement | null) {
+  if (!formulario) return;
+  const aoMontarDados = (evento: FormDataEvent) => tirarCamposVazios(evento.formData);
+  formulario.addEventListener('formdata', aoMontarDados);
+  return () => formulario.removeEventListener('formdata', aoMontarDados);
+}
+
 export function BarraFiltros({
   opcoesConta,
   opcoesCategoria,
@@ -23,6 +37,7 @@ export function BarraFiltros({
   return (
     <form
       key={`${mes ?? ''}\0${filtroConta ?? ''}\0${filtroCategoria ?? ''}\0${filtroBusca}`}
+      ref={limparUrl}
       method="get"
       action={PAGINAS.transacoes}
       className="mt-7 flex flex-wrap items-end gap-4"
