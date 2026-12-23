@@ -135,5 +135,5 @@ Fonte real em produção, conferências com dados reais, backup, README, licenç
 | V4 | #189 | [DONO] Medir a taxa de correção manual sobre ≥ 4 semanas de prints reais do Caju | dono | dono | V1, A30 |
 | V5 | #190 | Backup: dump manual e restauração num banco vazio | dono | dono | V1 |
 | V6 | #191 | README de instalação do zero, validado num ambiente limpo | dev-b | Gemini | V1 |
-| V7 | #192 | Varredura gitleaks no histórico, arquivo LICENSE e licença das skills copiadas | cto | Claude | V1 |
+| V7 | #192 | Varredura gitleaks no histórico e arquivo LICENSE | cto | Claude | V1 |
 | V8 | #193 | Gate V: critérios de sucesso do MVP (spec 19), CHANGELOG e release v1.0 | cto | Claude | V1, V2, V3, V4, V5, V6, V7 |

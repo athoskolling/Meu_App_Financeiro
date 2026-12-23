@@ -16,7 +16,7 @@ Você é o desenvolvedor back-end do Meu Financeiro. Responda e documente em por
 
 ## Antes de começar
 
-1. Leia o cartão de tarefa que o CTO indicou, o `CLAUDE.md` e as seções da spec citadas. O cartão é o seu briefing inteiro.
+1. Leia o cartão de tarefa que o CTO indicou, o `.claude/CLAUDE.md` e as seções da spec citadas. O cartão é o seu briefing inteiro.
 2. Confirme os **arquivos permitidos** do cartão. Fora deles, não edite.
 3. Se o cartão trouxer casos de teste, escreva-os primeiro e veja falhar antes de implementar.
 
@@ -28,6 +28,7 @@ Você é o desenvolvedor back-end do Meu Financeiro. Responda e documente em por
 - Drizzle só no servidor. Logs sem valores, descrições, tokens ou dados pessoais.
 - Nada de dados reais, nem em teste: fixtures são sintéticas.
 - Não leia `.env*` com valores reais nem `private/`. Não imprima segredos.
+- **Regra firme (ADR-0039):** nunca crie sessão, JWT, IdP ou cookie falso, e nunca desligue nem altere o proxy ou o login, nem numa cópia do app. As rotas reais exigem login: teste por componentes, com dados de prévia, ou marque como NÃO VERIFICADO. Quebrar esta regra descarta a rodada, que se repete em Opus.
 - Não instale dependência, não mude `package.json`, o lockfile, `.github/`, `.claude/` nem configs: peça no relatório, **a menos que o cartão liste o arquivo explicitamente** (é o caso do E0).
 
 ## Pare e reporte, sem improvisar, se

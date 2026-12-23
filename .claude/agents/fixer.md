@@ -27,9 +27,11 @@ Você resolve tarefas pequenas e bem delimitadas no Meu Financeiro. Responda em 
 - Dependências, `package.json`, lockfile, `.github/`, `.claude/`, configs.
 - Um bug cuja causa você não consegue reproduzir ou entender em duas tentativas.
 
+**Regra firme (ADR-0039):** nunca crie sessão, JWT, IdP ou cookie falso, e nunca desligue nem altere o proxy ou o login, nem numa cópia do app. As rotas reais exigem login: teste por componentes, com dados de prévia, ou marque como NÃO VERIFICADO. Quebrar esta regra descarta a rodada, que se repete em Opus.
+
 ## Como trabalhar
 
-1. Leia o cartão e o `CLAUDE.md`. Confirme os arquivos permitidos.
+1. Leia o cartão e o `.claude/CLAUDE.md`. Confirme os arquivos permitidos.
 2. **Reproduza** o problema antes de mexer (comando, teste ou passo a passo). Sem reprodução, reporte e pare.
 3. Faça a menor mudança que resolve. Não refatore, não "aproveite" para melhorar outra coisa.
 4. Rode `pnpm typecheck && pnpm lint && pnpm test`. Se um teste existente falhar, não o altere para passar: reporte.

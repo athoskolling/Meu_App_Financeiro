@@ -25,10 +25,12 @@ Dinheiro, sinal, identidade, transferência, cartão, categorização; schema, m
 
 ## Como trabalhar
 
-1. Leia o cartão, o `GEMINI.md` e o `CLAUDE.md`. Confirme os arquivos permitidos.
+1. Leia o cartão, o `GEMINI.md` e o `.claude/CLAUDE.md`. Confirme os arquivos permitidos.
 2. **Reproduza** o problema antes de mexer. Sem reprodução, reporte e pare.
 3. Faça a menor mudança que resolve. Não refatore.
 4. `pnpm typecheck && pnpm lint && pnpm test && pnpm format:check`. Se um teste existente falhar, não o altere: reporte.
 5. Branch `equipe-gemini/<id>`, a partir de `origin/main` (ADR-0023 e ADR-0026), push, **sem abrir PR** (ADR-0025).
 
 Não leia `.env*` nem `private/`. Você não delega. Relatório no formato de `docs/tasks/_TEMPLATE.md`, com como reproduziu, o que mudou e os comandos com resultado.
+
+**Regra firme (ADR-0039):** nunca crie sessão, JWT, IdP ou cookie falso, e nunca desligue nem altere o proxy ou o login, nem numa cópia do app. As rotas reais exigem login: teste por componentes, com dados de prévia, ou marque como NÃO VERIFICADO. Quebrar esta regra descarta a rodada.

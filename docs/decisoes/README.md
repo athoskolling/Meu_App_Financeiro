@@ -46,6 +46,7 @@ Cada decisão relevante vira um arquivo `NNNN-titulo.md` com contexto, decisão 
 | 0035 | Como medir o extrator dos prints do Caju: caminho extrator + parser, taxa de linhas erradas, barreira de privacidade e desempate pelo OCR local | `0035-medicao-do-extrator-caju.md` (#166 `A31`) |
 | 0037 | Dependências do extrator do Caju: `@anthropic-ai/sdk` (`vision`) e `tesseract.js` (`local`), só no servidor; OpenAI fora até emenda (proposta) | `0037-dependencias-do-extrator-caju.md` (#168 `A33`) |
 | 0038 | Mesclador de prints do Caju: ordem canônica, igualdade de linhas, âncora mínima de 3 (ou 2 com hora), ambiguidade vai para a revisão e aviso de lacuna (aceita; Emenda 1 proposta) | `0038-mesclador-de-prints-caju.md` (#169 `A34`) |
+| 0039 | Opus como fallback dos agentes (Haiku e Sonnet) quando há quebra de regra firme, erro de julgamento confirmado ou rodada que não termina; regra firme de autenticação no arquivo de cada agente (aceita) | `0039-fallback-opus-dos-agentes.md` (pedido do dono) |
 
 ## Adiadas, com prazo
 

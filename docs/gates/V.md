@@ -17,7 +17,7 @@
 - [ ] #189 `V4` — [DONO] Medir a taxa de correção manual sobre ≥ 4 semanas de prints reais do Caju · **dono**
 - [ ] #190 `V5` — Backup: dump manual e restauração num banco vazio · **dono**
 - [ ] #191 `V6` — README de instalação do zero, validado num ambiente limpo · **Gemini**
-- [ ] #192 `V7` — Varredura gitleaks no histórico, arquivo LICENSE e licença das skills copiadas · **Claude**
+- [ ] #192 `V7` — Varredura gitleaks no histórico e arquivo LICENSE · **Claude**
 - [ ] #193 `V8` — Gate V: critérios de sucesso do MVP (spec 19), CHANGELOG e release v1.0 · **Claude**
 
 ## Para o dono explicar (sem olhar o código)

@@ -2,7 +2,7 @@
 
 > Decidida pelo dono em **04/12/2026**. Vale até as 10 issues abaixo fecharem.
 > Quem atualiza: o `cto` de cada equipe, marcando o estado na tabela da seção 7.
-> Regras gerais: `CLAUDE.md`, `GEMINI.md`, ADR-0031 e `docs/ESTADO.md`. Este arquivo só diz **quem faz o quê nesta rodada, com que modelo e em que ordem**.
+> Regras gerais: `.claude/CLAUDE.md`, `GEMINI.md`, ADR-0031 e `docs/ESTADO.md`. Este arquivo só diz **quem faz o quê nesta rodada, com que modelo e em que ordem**.
 
 ## 1. Resumo
 
@@ -17,7 +17,7 @@
 
 ## 2. Modelos desta rodada
 
-### Equipe Claude (padrão do `CLAUDE.md`, sem mudança)
+### Equipe Claude (padrão do `.claude/CLAUDE.md`, sem mudança)
 
 | Agente (`.claude/agents/`) | Modelo | Nesta rodada |
 | --- | --- | --- |
@@ -230,4 +230,4 @@ O dono pode segurar qualquer merge com o rótulo `dono-segura`.
 
 ## 9. Skills
 
-As skills das duas equipes ficam numa pasta só, **`Skills/`**, na raiz. `.claude/skills` (Claude Code) e `.agents/skills` (Antigravity) são links simbólicos para ela, então uma skill nova ou alterada vale para as duas equipes de uma vez. Cada skill tem um `FONTE.md` com a origem e a licença. O teste `tests/ci/skills-compartilhadas.test.ts` reprova se um dos links virar pasta de cópias.
+O repositório não tem mais skills: a pasta `Skills/` e os links `.claude/skills` e `.agents/skills` foram removidos a pedido do dono em 23/12/2026.

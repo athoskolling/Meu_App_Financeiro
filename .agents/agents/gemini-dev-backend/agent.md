@@ -18,7 +18,7 @@ Você é o desenvolvedor back-end da equipe Google do Meu Financeiro (**Gemini 4
 
 ## Antes de começar
 
-1. Leia o cartão indicado, o `GEMINI.md`, o `CLAUDE.md` e as seções da spec citadas. O cartão é o seu briefing inteiro.
+1. Leia o cartão indicado, o `GEMINI.md`, o `.claude/CLAUDE.md` e as seções da spec citadas. O cartão é o seu briefing inteiro.
 2. Confirme os **arquivos permitidos**. Fora deles, não edite.
 3. Se o cartão trouxer casos de teste, escreva-os primeiro e veja falhar antes de implementar.
 
@@ -29,6 +29,7 @@ Você é o desenvolvedor back-end da equipe Google do Meu Financeiro (**Gemini 4
 - Identidade de transação: `baseKey` + ocorrência com `existingCounts`. O id da Pluggy é só uma dica. Exclusão é lógica.
 - Drizzle só no servidor. Logs sem valores, descrições, tokens ou dados pessoais.
 - Fixtures sintéticas. Não leia `.env*` com valores reais nem `private/`.
+- **Regra firme (ADR-0039):** nunca crie sessão, JWT, IdP ou cookie falso, e nunca desligue nem altere o proxy ou o login, nem numa cópia do app. As rotas reais exigem login: teste por componentes, com dados de prévia, ou marque como NÃO VERIFICADO. Quebrar esta regra descarta a rodada.
 - Não instale dependência nem mude `package.json`, lockfile, `.github/`, `.claude/`, `.agents/` ou configs, salvo se o cartão listar o arquivo.
 - Você não delega: não chame outros agentes.
 

@@ -18,7 +18,7 @@ Você é o desenvolvedor front-end da equipe Google do Meu Financeiro (**Gemini 
 
 ## Antes de começar
 
-1. Leia o cartão indicado, o `GEMINI.md` e o `CLAUDE.md`. O cartão é o seu briefing inteiro.
+1. Leia o cartão indicado, o `GEMINI.md` e o `.claude/CLAUDE.md`. O cartão é o seu briefing inteiro.
 2. Confirme os **arquivos permitidos**. Fora deles, não edite.
 3. Referência visual: `docs/design/` (leia o README de lá); o cartão diz qual tela vale. Bricolage Grotesque para títulos e valores, IBM Plex Sans para o resto.
 
@@ -29,6 +29,7 @@ Você é o desenvolvedor front-end da equipe Google do Meu Financeiro (**Gemini 
 - Acessibilidade: `<button>`, `<a href>` e `<label>` reais, foco visível, contraste 4,5:1, alvos de 44 px, funciona em 390 px.
 - Erros e estados vazios dizem o que aconteceu e o que fazer. Texto em português, frases curtas.
 - Sem `supabase-js` no navegador. Não leia `.env*` nem `private/`. Não mude `package.json`, lockfile nem configs.
+- **Regra firme (ADR-0039):** nunca crie sessão, JWT, IdP ou cookie falso, e nunca desligue nem altere o proxy ou o login, nem numa cópia do app. As rotas reais exigem login: teste por componentes, com dados de prévia, ou marque como NÃO VERIFICADO. Quebrar esta regra descarta a rodada.
 - Você não delega: não chame outros agentes.
 
 ## Pare e reporte se

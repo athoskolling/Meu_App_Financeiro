@@ -86,7 +86,7 @@ O `guia-dono` (`claude --agent guia-dono`) mostra cada item com os comandos exat
 | [B3](gates/B3.md) | B | telas do Caju | `gate-B3` | #182–#185 |
 | [V](gates/V.md) | integração | dados reais, backup, README, licença, v1.0 | `v1.0` | #186–#193 |
 
-No GitHub: filtre por milestone (um por gate), por `parte:A` / `parte:B` / `parte:V` / `parte:base`, por `area:dono` (o que só você faz) e por `pronto-agora` (o que pode começar já). A lista completa com dependências está em `docs/ROADMAP.md`.
+No GitHub: filtre por milestone (um por gate), por `parte:A` / `parte:B` / `parte:V` / `parte:base`, por `area:dono` (o que só você faz) e por `pronto-agora` (o que pode começar já). A lista completa com dependências está em `docs/ROADMAP.md`. O quadro **Meu Financeiro** no GitHub Projects junta tudo isso numa tela só: como criar e manter em [`equipes/PROJETO_GITHUB.md`](equipes/PROJETO_GITHUB.md).
 
 ## Branches
 
@@ -116,6 +116,8 @@ O job `limites` do CI reprova qualquer outro nome e qualquer arquivo fora da ár
 - Dúvida da issue #124 resolvida: o contrato saiu de `src/components/contratos/` para `src/contrato/`.
 - Q16 (recorte e compressão dos prints) decidida na ADR-0031.
 - Skills novas instaladas em `.claude/skills/` e `.agents/skills/`: `git-worktree-map`, `autoresearch`, `harness2`, `find-skills` e `playwright-cli` (origem e licença em cada `FONTE.md`; licenças sem declaração ficam para a V7). Desde 04/12/2026 ficam numa pasta só, `Skills/`.
+- **23/12/2026:** todas as skills foram removidas do repositório, a pedido do dono: a pasta `Skills/`, os links `.claude/skills` e `.agents/skills` e o teste `tests/ci/skills-compartilhadas.test.ts`.
+- **23/12/2026:** o `CLAUDE.md` saiu da raiz e foi para `.claude/CLAUDE.md`, junto com os agentes e as configurações do Claude Code (pedido do dono para organizar a raiz). O `GEMINI.md` continua na raiz e importa o arquivo do novo lugar.
 
 ## Equivalência com os ids antigos
 

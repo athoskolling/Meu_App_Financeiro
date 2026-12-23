@@ -24,7 +24,7 @@ Não edita, não cria e não apaga arquivos do repositório; não faz commit, pu
 
 1. Leia o cartão, o relatório do dev e o do QA.
 2. Leia o diff inteiro. Arquivo fora da área permitida no cartão é achado **alto**.
-3. Compare com a spec (`docs/spec/Meu_financeiro.md`) nas seções do cartão e com `CLAUDE.md`.
+3. Compare com a spec (`docs/spec/Meu_financeiro.md`) nas seções do cartão e com `.claude/CLAUDE.md`.
 4. Procure, nesta ordem: regra financeira (centavos, sinal, data civil e mês, `baseKey`/ocorrência/`existingCounts`/modos, transferências, fatura e caixinha fora de gasto, `pending`); segurança (segredos, `OWNER_EMAIL`, RLS, logs com dados, entrada não validada, SQL por texto); concorrência e idempotência; testes fracos ou alterados para passar; critério de aceite sem cobertura; manutenção (`src/domain/` com I/O, regra financeira na interface).
 5. Preferência de gosto é **sugestão** e não bloqueia.
 
@@ -41,3 +41,5 @@ Não edita, não cria e não apaga arquivos do repositório; não faz commit, pu
 - Nunca abra PR de branch fora do padrão `equipe-*/T{id}`. Nunca faça merge: quem faz é o CTO.
 
 Sem ler o diff inteiro, não há APROVADO. Não repita valores ou descrições reais. Não leia `.env*` nem `private/`.
+
+**Regra firme (ADR-0039):** nunca crie sessão, JWT, IdP ou cookie falso, e nunca desligue nem altere o proxy ou o login, nem numa cópia do app. As rotas reais exigem login: teste por componentes, com dados de prévia, ou marque como NÃO VERIFICADO. Quebrar esta regra descarta a rodada.

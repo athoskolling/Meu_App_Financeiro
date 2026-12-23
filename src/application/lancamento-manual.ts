@@ -4,6 +4,7 @@
 import { negate, parseBRL, MoneyError, type Cents } from '../domain/money';
 import {
   assignIdentities,
+  baseKey,
   validateTransaction,
   type Hash,
   type NormalizedTransaction,
@@ -65,7 +66,8 @@ export interface DependenciasLancamento {
 export type CampoLancamento = 'contaId' | 'data' | 'descricao' | 'valor' | 'categoriaId';
 
 export type ResultadoLancamento =
-  | { ok: true; criado: boolean; mensagem: string }
+  /** `haviaIgual`: já existia linha igual na conta; esta entrou como a ocorrência seguinte. */
+  | { ok: true; criado: true; haviaIgual?: true; mensagem: string }
   | { ok: false; mensagem: string; campos: Partial<Record<CampoLancamento, string>> };
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
@@ -74,7 +76,10 @@ const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const SINAL_NO_TEXTO = /[+\-\u2212\u2010-\u2015\ufe63\uff0b\uff0d()]/u;
 
 const MENSAGEM_ERRO = 'Confira os campos destacados e tente de novo.';
-const MENSAGEM_DUPLICADO = 'Esse lançamento já existe; não foi duplicado.';
+const MENSAGEM_HAVIA_IGUAL = 'Já havia um lançamento igual neste dia; este foi gravado como outro.';
+/** A chave única recusou: outro envio igual pegou a mesma ocorrência ao mesmo tempo. */
+const MENSAGEM_CONCORRENCIA =
+  'Nada foi gravado: outro lançamento igual foi salvo ao mesmo tempo. Confira em Transações antes de enviar de novo.';
 const ERRO_FORMATO_VALOR = 'Valor inválido. Use o formato 1.234,56.';
 const ERRO_SINAL = 'Digite o valor sem sinal e escolha Entrada ou Saída.';
 
@@ -167,14 +172,12 @@ export async function criarLancamentoManual(
 
   if (Object.keys(campos).length > 0) return { ok: false, mensagem: MENSAGEM_ERRO, campos };
 
-  // Lote de uma linha no modo "complete": reenviar o mesmo lançamento não cria outra linha.
-  const chave = assignIdentities([tx], new Map(), 'complete', hash)[0];
-  if (chave === undefined) throw new Error('lancamento-manual: identidade não gerada');
-  const existentes = await repositorio.contarPorBaseKey(contaId, [chave.baseKey]);
-  const identificado = assignIdentities([tx], existentes, 'complete', hash)[0];
+  // Lote incremental de uma linha (spec 5.4; issue #278): cada envio do formulário é uma compra
+  // nova e recebe a próxima ocorrência (existentes + 1).
+  const chave = baseKey(tx, hash);
+  const existentes = await repositorio.contarPorBaseKey(contaId, [chave]);
+  const identificado = assignIdentities([tx], existentes, 'incremental', hash)[0];
   if (identificado === undefined) throw new Error('lancamento-manual: identidade não gerada');
-
-  if (!identificado.isNew) return { ok: true, criado: false, mensagem: MENSAGEM_DUPLICADO };
 
   const gravado = await repositorio.inserir({
     contaId,
@@ -183,6 +186,9 @@ export async function criarLancamentoManual(
     baseKey: identificado.baseKey,
     tx,
   });
-  if (gravado === 'ja_existia') return { ok: true, criado: false, mensagem: MENSAGEM_DUPLICADO };
+  if (gravado === 'ja_existia') return { ok: false, mensagem: MENSAGEM_CONCORRENCIA, campos: {} };
+  if (identificado.occurrence > 1) {
+    return { ok: true, criado: true, haviaIgual: true, mensagem: MENSAGEM_HAVIA_IGUAL };
+  }
   return { ok: true, criado: true, mensagem: 'Lançamento salvo.' };
 }

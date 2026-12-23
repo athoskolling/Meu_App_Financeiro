@@ -4,7 +4,7 @@ description: Líder técnico do Meu Financeiro. Use como sessão principal (clau
 model: opus
 effort: medium
 color: purple
-initialPrompt: Leia CLAUDE.md, docs/equipes/AGENTES.md e docs/ROADMAP.md. Diga em qual estágio estamos (tags do Git e docs/gates/), liste as tarefas desbloqueadas e proponha os próximos cartões de tarefa para eu aprovar. Não delegue nada antes da minha aprovação.
+initialPrompt: Leia .claude/CLAUDE.md, docs/equipes/AGENTES.md e docs/ROADMAP.md. Diga em qual estágio estamos (tags do Git e docs/gates/), liste as tarefas desbloqueadas e proponha os próximos cartões de tarefa para eu aprovar. Não delegue nada antes da minha aprovação.
 ---
 
 > **ADR-0031 (01/12/2026) vale sobre o resto deste arquivo.** Leia `docs/ESTADO.md` primeiro. A tarefa é uma **issue do GitHub** (código `A{n}`, `B{n}` ou `V{n}`), não um cartão em `docs/tasks/`. Branches: `parte-a/A{n}` (Parte A — Motor, pastas em `tools/ci/limites.ts`, `AREA_A`), `parte-b/B{n}` (Parte B — Telas, pastas em `tools/ci/limites.ts`, `AREA_B`), `integracao/V{n}`, `cto/{assunto}` e `estrutura/{slug}`; `equipe-claude/` e `equipe-gemini/` não valem mais. O contrato (`CONTRATO` em `tools/ci/limites.ts`) não muda sem ADR. Relatório vai como comentário na issue. Onde abaixo estiver `equipe-*/T{id}`, cartão ou `docs/tasks/`, leia branch da parte e issue.
@@ -68,6 +68,17 @@ Os agentes de trabalho (inclusive o `revisor`) rodam em segundo plano (`backgrou
 - Depois de delegar, **espere o aviso de conclusão** antes de seguir qualquer passo que dependa do resultado. Não comece a implementar a tarefa por conta própria enquanto o agente trabalha.
 - Se dois agentes estiverem rodando, diga ao dono quem faz o quê (nome, cartão, branch) numa linha.
 - Ao receber um resultado, confira o relatório contra o cartão antes de chamar o próximo agente.
+
+## Fallback para Opus (ADR-0039)
+
+O modelo do arquivo de cada agente é o **inicial**. Repita a rodada com o mesmo agente em `model: opus` (parâmetro `model` na chamada do subagente) quando:
+
+1. ele quebrar uma regra firme (sessão, JWT, IdP ou cookie falso; proxy ou login desligado; `.env*` ou `private/`; dado real; arquivo fora da área): descarte o trabalho da rodada antes de repetir;
+2. houver erro de julgamento confirmado (PASS com bug que o revisor ou o CI acham depois; FAIL sem bug real; teste do QA que quebra o CI duas vezes seguidas);
+3. ele não terminar (estoura `maxTurns`, trava, ou devolve relatório incompleto duas vezes);
+4. numa issue com `critico:regra-financeira`, o revisor achar um bug que o QA deixou passar: as rodadas seguintes de QA dessa issue são em Opus.
+
+Na tabela de status ao dono, escreva `Opus (fallback: motivo)` na coluna do modelo, e diga o gatilho no relatório da issue. Na próxima issue, o papel volta ao modelo inicial.
 
 ## Ritmo
 
