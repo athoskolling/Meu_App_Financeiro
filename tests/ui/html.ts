@@ -150,20 +150,6 @@ export function botaoPorAriaLabel(html: string, rotulo: string): TagHtml | undef
   return extrairTags(html, 'button').find((b) => obterAtributo(b.attrs, 'aria-label') === rotulo);
 }
 
-/** Elemento com o `role` dado, de qualquer tag: devolve o nome da tag e os atributos. */
-export function elementosPorPapel(html: string, papel: string): { tag: string; attrs: string }[] {
-  const abertura = /<([a-z][a-z0-9]*)(?=[\s/>])((?:[^>"']|"[^"]*"|'[^']*')*)>/gi;
-  const achados: { tag: string; attrs: string }[] = [];
-  let match: RegExpExecArray | null;
-  while ((match = abertura.exec(html)) !== null) {
-    const attrs = match[2] ?? '';
-    if (obterAtributo(attrs, 'role') === papel) {
-      achados.push({ tag: (match[1] ?? '').toLowerCase(), attrs });
-    }
-  }
-  return achados;
-}
-
 /**
  * Renderiza uma página assíncrona (`await PaginaX({...})`) ou um elemento já pronto.
  * Use com `await renderPagina(PaginaX({ searchParams: Promise.resolve({...}) }))`.

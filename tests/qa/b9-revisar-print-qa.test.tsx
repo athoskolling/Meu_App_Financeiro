@@ -35,6 +35,7 @@ import {
   obterAtributo,
   temAtributo,
   textoLimpo,
+  renderPagina,
 } from '../ui/html';
 import { REVISAO_SINTETICA, revisaoSintetica } from '../ui/vm-sinteticos';
 
@@ -59,10 +60,8 @@ function lerFonte(arquivo: string): string {
   return readFileSync(path.join(RAIZ, arquivo), 'utf8');
 }
 
-function renderPagina(importId: string) {
-  return PaginaRevisarPrint({ searchParams: Promise.resolve({ importId }) }).then((el) =>
-    renderToStaticMarkup(el),
-  );
+function renderRevisao(importId: string) {
+  return renderPagina(PaginaRevisarPrint({ searchParams: Promise.resolve({ importId }) }));
 }
 
 /** Fonte falsa: cada chamada de ação responde de acordo com `resposta(linhaId)`. */
@@ -81,7 +80,7 @@ describe('B9 QA: estados da prévia (4 cenários demonstráveis)', () => {
       { codigo: 'confirmado', rotulo: 'Confirmado' },
     ];
     for (const { codigo, rotulo } of esperados) {
-      const html = await renderPagina(codigo);
+      const html = await renderRevisao(codigo);
       const nav = html.match(/<nav[^>]*aria-label="Estados da prévia"[\s\S]*?<\/nav>/)?.[0] ?? '';
       expect(nav, `nav ausente em ${codigo}`).not.toBe('');
       const links = extrairLinks(nav);
@@ -286,7 +285,7 @@ describe('B9 QA: caminhos saem de paginas.ts', () => {
   });
 
   it('os links da tela usam hrefImportar, hrefPainel e hrefRevisao', async () => {
-    const html = await renderPagina('confirmado');
+    const html = await renderRevisao('confirmado');
     const links = extrairLinks(html).map((l) => l.href);
     expect(links).toContain(hrefImportar());
     expect(links).toContain(hrefPainel());
@@ -385,7 +384,7 @@ describe('B9 QA: validação pura da tela (propriedades)', () => {
 describe('B9 QA: acessibilidade estática (HTML renderizado)', () => {
   it('todo botão, link e campo da tela tem alvo de pelo menos 44 px', async () => {
     for (const codigo of ['aguardando', 'erro', 'confere']) {
-      const html = await renderPagina(codigo);
+      const html = await renderRevisao(codigo);
       const alvos = [
         ...extrairTags(html, 'button'),
         ...extrairTags(html, 'a'),
@@ -403,7 +402,7 @@ describe('B9 QA: acessibilidade estática (HTML renderizado)', () => {
   });
 
   it('todo campo (input) tem nome acessível: aria-label, label com for ou input dentro de label', async () => {
-    const html = await renderPagina('confere');
+    const html = await renderRevisao('confere');
     const idsComLabel = new Set(
       extrairTags(html, 'label').flatMap((l) => {
         const m = /for="([^"]+)"/.exec(l.attrs);
@@ -426,7 +425,7 @@ describe('B9 QA: acessibilidade estática (HTML renderizado)', () => {
   });
 
   it('a tabela tem cabeçalhos com scope="col", incluindo "Ações" quando há ações', async () => {
-    const html = await renderPagina('confere');
+    const html = await renderRevisao('confere');
     const ths = extrairTags(html, 'th');
     expect(ths.map((t) => textoLimpo(t.conteudo))).toEqual([
       'Data',
@@ -439,7 +438,7 @@ describe('B9 QA: acessibilidade estática (HTML renderizado)', () => {
   });
 
   it('o botão "Salvar" e "Descartar" da linha tem nome acessível que cita a linha', async () => {
-    const html = await renderPagina('erro');
+    const html = await renderRevisao('erro');
     expect(botaoComInicio(html, 'Salvar valor de ')).toBeDefined();
     expect(botaoComInicio(html, 'Descartar linha ')).toBeDefined();
   });

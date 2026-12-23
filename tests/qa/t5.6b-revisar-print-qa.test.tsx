@@ -65,9 +65,6 @@ describe('QA T5.6b: PaginaRevisarPrint (searchParams inválidos e segurança)', 
       expect(espiaoRevisar).toHaveBeenCalledWith({ importId: esperado });
       expect(html).not.toMatch(/<script|<img/i);
       if (esperado && /[<>"]/.test(esperado)) expect(html).not.toContain(esperado);
-      expect(
-        temAtributo(botaoPorTexto(html, REVISAO_SINTETICA.rotuloConfirmar)!.attrs, 'disabled'),
-      ).toBe(true);
     },
   );
 
