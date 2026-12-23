@@ -1,5 +1,5 @@
 # Dependências e build
-node_modules/
+node_modules
 coverage/
 dist/
 .next/
