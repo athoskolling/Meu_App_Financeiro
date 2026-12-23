@@ -6,12 +6,17 @@
 // e junta as classes da própria tag: strings, templates, constantes (do mesmo arquivo, de dentro
 // de função ou de import relativo) e props passadas na mesma tag. Depois confere a regra:
 //   data-alvo="N"          -> min-h-[Npx] ou a altura fixa equivalente (h-[Npx], e h-11/h-12/h-13/h-14
-//                             para 44/48/52/56, que é a mesma medida na escala do Tailwind)
-//   data-rolagem="lateral" -> overflow-x-auto  (também "lateral-contida")
+//                             para 44/48/52/56, que é a mesma medida na escala do Tailwind).
+//                             Botão só de ícone (tem aria-label, é button ou link): também largura
+//                             (w-[Npx] / min-w-[Npx] / w-11 etc.).
+//   data-rolagem="lateral" -> overflow-x-auto
+//   data-rolagem="lateral-contida" -> overflow-x-auto e relative (o filho absoluto fica contido;
+//                             é a regra do B10-1 da revisão)
 //   data-tela="celular"    -> sm:hidden
 //   data-tela="desktop"    -> hidden e algum sm:*
 //   data-leitor="apenas"   -> sr-only
-// As props `tela` e `rolagem` (de Navegacao) valem como os atributos correspondentes.
+// As props `tela`, `rolagem` e `linkAlvo` (de Navegacao) valem como os atributos correspondentes.
+// Valores de data-estado (painel, contas, transações, revisão) não entram aqui: são testados pelas telas.
 // Limites: valor dinâmico (`data-alvo={alvo}`) não é seguido, só é contado; identificador com o
 // mesmo nome em duas funções é somado (pode aceitar classe da outra). Não confere o que o
 // navegador desenha: isso é o que o teste de coerência não cobre.
@@ -52,19 +57,19 @@ interface Contexto {
   resolver: Resolver;
 }
 
-/** Altura de toque: min-h-[Npx] ou a altura fixa de mesma medida (Tailwind: 11 = 44px, 12 = 48px...). */
-const CLASSES_DE_ALTURA: Record<string, string[]> = {
-  '44': ['min-h-[44px]', 'h-[44px]', 'min-h-11', 'h-11'],
-  '48': ['min-h-[48px]', 'h-[48px]', 'min-h-12', 'h-12'],
-  '52': ['min-h-[52px]', 'h-[52px]', 'min-h-13', 'h-13'],
-  '56': ['min-h-[56px]', 'h-[56px]', 'min-h-14', 'h-14'],
-};
+/** Escala do Tailwind para as medidas de toque usadas (11 = 2.75rem = 44px, 12 = 48px, ...). */
+const ESCALA_TAILWIND: Record<string, string> = { '44': '11', '48': '12', '52': '13', '56': '14' };
+
+/** Classes que dão ao elemento a medida `n` em px, nos prefixos dados (ex.: min-h, h). */
+function classesDeMedida(n: string, prefixos: string[]): string[] {
+  const escala = ESCALA_TAILWIND[n];
+  return prefixos.flatMap((p) => [`${p}-[${n}px]`, ...(escala ? [`${p}-${escala}`] : [])]);
+}
 
 const VARREDURAS = ['src/components', 'src/app'];
 
-function classesDeAltura(n: string): string[] {
-  return CLASSES_DE_ALTURA[n] ?? [`min-h-[${n}px]`, `h-[${n}px]`];
-}
+/** Tags que são botão ou link: um botão só de ícone precisa de largura, além da altura. */
+const TAGS_BOTAO = new Set(['button', 'a', 'Link']);
 
 function arquivosFonte(): string[] {
   const achados: string[] = [];
@@ -185,6 +190,7 @@ function textoDoValor(valor: ts.Node | undefined): string | undefined {
 
 const ATRIBUTOS_SEGUIDOS = [
   'data-alvo',
+  'linkAlvo',
   'data-rolagem',
   'data-tela',
   'data-leitor',
@@ -224,6 +230,12 @@ export function verificarFonte(
     }
     const tokens = new Set(textos.join(' ').split(/\s+/).filter(Boolean));
     const linha = sf.getLineAndCharacterOfPosition(el.getStart(sf)).line + 1;
+    const nomesDeAtributo = attrs.map((a) =>
+      ts.isIdentifier(a.name) ? a.name.text : a.name.getText(sf),
+    );
+    const soDeIcone =
+      TAGS_BOTAO.has(ts.isIdentifier(el.tagName) ? el.tagName.text : '') &&
+      nomesDeAtributo.includes('aria-label');
 
     for (const attr of attrs) {
       const nome = ts.isIdentifier(attr.name) ? attr.name.text : attr.name.getText(sf);
@@ -238,10 +250,15 @@ export function verificarFonte(
         continue;
       }
 
-      if (nome === 'data-alvo' && /^\d+$/.test(valor)) {
-        const aceitas = classesDeAltura(valor);
-        if (!aceitas.some((c) => tokens.has(c))) {
-          reporta(`${aceitas[0]} (ou ${aceitas[1]})`, 'alvo');
+      if ((nome === 'data-alvo' || nome === 'linkAlvo') && /^\d+$/.test(valor)) {
+        const alturas = classesDeMedida(valor, ['min-h', 'h']);
+        if (!alturas.some((c) => tokens.has(c))) {
+          reporta(`${alturas[0]} (ou ${alturas[1]})`, 'alvo');
+        } else if (
+          soDeIcone &&
+          !classesDeMedida(valor, ['min-w', 'w']).some((c) => tokens.has(c))
+        ) {
+          reporta(`${classesDeMedida(valor, ['min-w', 'w'])[0]} (botão só de ícone)`, 'alvo');
         } else {
           resumo.verificados.alvo += 1;
         }
@@ -249,7 +266,10 @@ export function verificarFonte(
         (nome === 'data-rolagem' || nome === 'rolagem') &&
         ['lateral', 'lateral-contida'].includes(valor)
       ) {
-        if (!tokens.has('overflow-x-auto')) reporta('overflow-x-auto', 'rolagem');
+        const precisa =
+          valor === 'lateral-contida' ? ['overflow-x-auto', 'relative'] : ['overflow-x-auto'];
+        const falta = precisa.filter((c) => !tokens.has(c));
+        if (falta.length > 0) reporta(falta.join(' e '), 'rolagem');
         else resumo.verificados.rolagem += 1;
       } else if ((nome === 'data-tela' || nome === 'tela') && valor === 'celular') {
         if (!tokens.has('sm:hidden')) reporta('sm:hidden', 'tela-celular');
@@ -306,6 +326,38 @@ describe('ponte atributo -> estilo (B17)', () => {
     expect(sintetico('<span data-leitor="apenas" className="sr-only" />').achados).toEqual([]);
   });
 
+  it('lateral-contida exige relative; lateral não; linkAlvo vale como data-alvo; botão só de ícone pede largura', () => {
+    // Revisão (B10-1): o wrapper que contém o filho absoluto precisa de posicionamento.
+    expect(
+      sintetico('<div data-rolagem="lateral-contida" className="overflow-x-auto" />').achados,
+    ).toHaveLength(1);
+    expect(
+      sintetico('<div data-rolagem="lateral-contida" className="relative overflow-x-auto" />')
+        .achados,
+    ).toEqual([]);
+    // Transações (lateral) não exige relative.
+    expect(sintetico('<div data-rolagem="lateral" className="overflow-x-auto" />').achados).toEqual(
+      [],
+    );
+    // Links de navegação: o alvo está em linkAlvo, e a altura tem de estar na mesma tag.
+    expect(
+      sintetico('<ListaNavegacao linkAlvo="44" linkBaseClassName="px-2" />').achados,
+    ).toHaveLength(1);
+    expect(
+      sintetico('<ListaNavegacao linkAlvo="44" linkBaseClassName="min-h-[44px] px-2" />').achados,
+    ).toEqual([]);
+    // Seta de mês (só ícone, aria-label): altura e largura. Input de texto não precisa de largura.
+    expect(
+      sintetico('<button data-alvo="44" aria-label="Mês" className="h-[44px] px-2" />').achados,
+    ).toHaveLength(1);
+    expect(
+      sintetico('<Link data-alvo="44" aria-label="Mês" className="h-[44px] w-[44px]" />').achados,
+    ).toEqual([]);
+    expect(
+      sintetico('<input data-alvo="44" aria-label="Campo" className="h-11" />').achados,
+    ).toEqual([]);
+  });
+
   it('a classe vinda de constante declarada dentro de função também é seguida', () => {
     const fonte = (classe: string) =>
       verificarFonte(
@@ -348,6 +400,8 @@ describe('ponte atributo -> estilo (B17)', () => {
 
     // Sanidade: a varredura viu os atributos de fato (senão o teste passaria vazio).
     expect(total.verificados.alvo).toBeGreaterThan(40);
+    expect(total.verificados.rolagem).toBeGreaterThan(0);
+    expect(total.verificados['tela-celular']).toBeGreaterThan(0);
     expect(total.verificados.leitor).toBeGreaterThan(0);
     expect(total.verificados['tela-desktop']).toBeGreaterThan(0);
     expect(total.achados.map(formatar)).toEqual([]);

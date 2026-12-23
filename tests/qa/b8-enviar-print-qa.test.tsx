@@ -41,9 +41,9 @@ function renderizar(estado: EstadoEnviarPrint): string {
 }
 
 describe('QA B8: tipo de arquivo', () => {
-  it('o accept do seletor vem de LIMITES_UPLOAD', () => {
-    const html = renderizar({ tipo: 'vazio' });
-    expect(html).toContain(`accept="${LIMITES_UPLOAD.tiposAceitos.join(',')}"`);
+  // O atributo `accept` do seletor é testado em tests/ui/enviar-print.test.tsx (uma vez só). Aqui fica
+  // a lista do contrato, que o seletor usa.
+  it('a lista de tipos aceitos do contrato (LIMITES_UPLOAD) é a esperada', () => {
     // Veio de qa/b10 (B17): a lista do contrato.
     expect(LIMITES_UPLOAD.tiposAceitos).toEqual([
       'image/png',

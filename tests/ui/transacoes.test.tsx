@@ -319,4 +319,73 @@ describe('T4.4a: Tela Transações (/transacoes)', () => {
       vi.unstubAllGlobals();
     }
   });
+
+  // Mês e busca vindas da URL também fazem parte da `key` do formulário (B17): o que foi digitado e
+  // não enviado é zerado quando qualquer um deles muda. O teste 8 acima só cobre a conta.
+  it('8b. ao mudar o mês da URL, o que foi digitado e não enviado é zerado; sem troca, fica', async () => {
+    const { documento, janela, raiz } = criarDomFalso();
+    vi.stubGlobal('window', janela);
+    vi.stubGlobal('document', documento);
+    try {
+      const tela = createRoot(raiz as unknown as Element);
+      const mostrar = (mes: string) =>
+        flushSync(() =>
+          tela.render(
+            <BarraFiltros
+              opcoesConta={[CONTA_NUBANK]}
+              opcoesCategoria={[]}
+              filtroBusca="uber"
+              mes={mes}
+            />,
+          ),
+        );
+      const busca = () => raiz.porId('f-busca')!;
+
+      mostrar('2026-09');
+      expect(busca().value).toBe('uber');
+      busca().value = 'digitado no mês 09';
+      mostrar('2026-09');
+      expect(busca().value).toBe('digitado no mês 09');
+      mostrar('2026-10');
+      expect(busca().value).toBe('uber');
+      flushSync(() => tela.unmount());
+      // O agendador do React ainda roda uma tarefa que lê `window`.
+      await new Promise((ok) => setImmediate(ok));
+    } finally {
+      vi.unstubAllGlobals();
+    }
+  });
+
+  it('8c. ao mudar a busca vinda da URL, o que foi digitado e não enviado é zerado', async () => {
+    const { documento, janela, raiz } = criarDomFalso();
+    vi.stubGlobal('window', janela);
+    vi.stubGlobal('document', documento);
+    try {
+      const tela = createRoot(raiz as unknown as Element);
+      const mostrar = (filtroBusca: string) =>
+        flushSync(() =>
+          tela.render(
+            <BarraFiltros
+              opcoesConta={[CONTA_NUBANK]}
+              opcoesCategoria={[]}
+              filtroBusca={filtroBusca}
+              mes="2026-10"
+            />,
+          ),
+        );
+      const busca = () => raiz.porId('f-busca')!;
+
+      mostrar('uber');
+      busca().value = 'digitado sem enviar';
+      mostrar('uber');
+      expect(busca().value).toBe('digitado sem enviar');
+      mostrar('');
+      expect(busca().value).toBe('');
+      flushSync(() => tela.unmount());
+      // O agendador do React ainda roda uma tarefa que lê `window`.
+      await new Promise((ok) => setImmediate(ok));
+    } finally {
+      vi.unstubAllGlobals();
+    }
+  });
 });
