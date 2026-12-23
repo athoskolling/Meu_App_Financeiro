@@ -4,6 +4,7 @@ import { CardBackup } from '../../../components/contas/CardBackup';
 import { CardConexoes } from '../../../components/contas/CardConexoes';
 import { ListaCaixinhas } from '../../../components/contas/ListaCaixinhas';
 import { ListaContas } from '../../../components/contas/ListaContas';
+import { TituloPagina } from '../../../components/ui/TituloPagina';
 import { obterFonte } from '../../../composicao/fonte';
 import { sincronizarAgoraAcao } from './acoes';
 
@@ -17,9 +18,7 @@ export default async function PaginaContas() {
 
   return (
     <div>
-      <h1 className="m-0 font-titulo text-[34px] font-semibold leading-[1.1] tracking-[-0.02em] text-texto sm:text-[44px]">
-        Contas e patrimônio
-      </h1>
+      <TituloPagina>Contas e patrimônio</TituloPagina>
 
       <BlocoPatrimonio vm={vm} />
 

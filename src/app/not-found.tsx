@@ -6,5 +6,9 @@ export const metadata: Metadata = {
 };
 
 export default function NaoEncontrado() {
-  return <PaginaNaoEncontrada />;
+  return (
+    <main>
+      <PaginaNaoEncontrada />
+    </main>
+  );
 }

@@ -123,7 +123,7 @@ describe('QA B5: textos dos alcances e mensagens', () => {
   });
 
   it('a exclusão deixa claro que é lógica', () => {
-    expect(TEXTO_EXCLUSAO).toMatch(/lógica/);
+    expect(TEXTO_EXCLUSAO).toMatch(/não é apagado de vez/);
   });
 
   it('usa a mensagem da fonte quando ela existe e a padrão quando não existe', () => {
@@ -246,12 +246,13 @@ describe('QA B5: estáticos (sem window.confirm, caminhos do contrato, sem cálc
 });
 
 describe('QA B5 rodada 3: foco depois de excluir', () => {
-  it('B5-R3-1 (corrigido na rodada 4): a exclusão com sucesso passa excluindo=true para levar o foco à região de aviso', () => {
+  it('B5-R3-1 (atualizado na B7): toda ação com sucesso fecha a folha e leva o foco à região de aviso', () => {
     const fonte = readFileSync(
-      join(process.cwd(), 'src/components/transacoes/AcoesTransacao.tsx'),
+      new URL('../../src/components/transacoes/AcoesTransacao.tsx', import.meta.url),
       'utf8',
     );
-    // O chamado de excluir precisa passar `true` como terceiro argumento de executar().
-    expect(fonte).toMatch(/'Lançamento excluído\.',\s*true,?\s*\)/);
+    expect(fonte).toMatch(
+      /definirAviso\(\{ tipo: 'sucesso'[^;]*;\s*recolher\(\);\s*focarAviso\(\);/,
+    );
   });
 });
