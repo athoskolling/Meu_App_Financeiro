@@ -15,6 +15,10 @@ Formato baseado em [Keep a Changelog](https://keepachangelog.com/pt-BR/1.1.0/).
   - todas as páginas leem `obterFonte()`; a faixa de prévia só aparece no modo prévia; navegação de mês pelos endereços do ViewModel (B1);
   - estados de carregando, erro, vazio e 404 com mensagens úteis (B2);
   - botão Sair no cabeçalho e na barra do celular, sempre por POST, e mensagens fixas de erro na tela Entrar (B3).
+- Gate B2, ações e acabamento das telas:
+  - lançamento manual (B4), recategorizar e excluir (B5), sincronizar, reconectar e exportar em Contas (B6), acabamento e acessibilidade (B7);
+  - prévia escrita uma vez só (B11) e componentes compartilhados (B12);
+  - testes de tela por comportamento (B13) e estado visível nos componentes com atributos `data-*` (B17).
 
 ## [0.2] - 2026-12-08
 
