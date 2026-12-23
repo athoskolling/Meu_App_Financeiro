@@ -33,13 +33,13 @@ export function BotaoSecundario({
   const classes = `${BASE} ${POR_TOM[tom]} ${className}`;
   if (href) {
     return (
-      <Link href={href} className={`${classes} no-underline`}>
+      <Link href={href} data-alvo="44" className={`${classes} no-underline`}>
         {children}
       </Link>
     );
   }
   return (
-    <button type={type} className={`${classes} cursor-pointer`}>
+    <button type={type} data-alvo="44" className={`${classes} cursor-pointer`}>
       {children}
     </button>
   );

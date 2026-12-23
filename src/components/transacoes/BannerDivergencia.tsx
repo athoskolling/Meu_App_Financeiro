@@ -9,6 +9,7 @@ export function BannerDivergencia({ alerta }: { alerta: AlertaDivergenciaVM }) {
     >
       <span>{alerta.mensagem}</span>
       <Link
+        data-alvo="44"
         href={alerta.hrefAcao}
         className="inline-flex min-h-[44px] items-center justify-center rounded-lg border-[1.5px] border-aviso-texto bg-transparent px-4 text-[14px] font-semibold text-aviso-texto no-underline transition-colors hover:bg-superficie/40"
       >

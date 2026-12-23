@@ -122,7 +122,11 @@ export function FormularioLancamento({
               ['entrada', 'Entrada'],
             ] as const
           ).map(([valor, rotulo]) => (
-            <label key={valor} className="flex min-h-[44px] items-center gap-2 text-texto">
+            <label
+              data-alvo="44"
+              key={valor}
+              className="flex min-h-[44px] items-center gap-2 text-texto"
+            >
               <input
                 type="radio"
                 name="sentido"
@@ -143,6 +147,7 @@ export function FormularioLancamento({
           Conta
         </label>
         <select
+          data-alvo="44"
           id="lancamento-conta"
           name="contaId"
           defaultValue={v?.contaId || undefined}
@@ -165,6 +170,7 @@ export function FormularioLancamento({
           Data
         </label>
         <input
+          data-alvo="44"
           id="lancamento-data"
           name="data"
           type="date"
@@ -181,6 +187,7 @@ export function FormularioLancamento({
           Descrição
         </label>
         <input
+          data-alvo="44"
           id="lancamento-descricao"
           name="descricao"
           type="text"
@@ -197,6 +204,7 @@ export function FormularioLancamento({
           Valor (R$)
         </label>
         <input
+          data-alvo="44"
           id="lancamento-valor"
           name="valor"
           type="text"
@@ -215,6 +223,7 @@ export function FormularioLancamento({
           Categoria (opcional)
         </label>
         <select
+          data-alvo="44"
           id="lancamento-categoria"
           name="categoriaId"
           defaultValue={v?.categoriaId || undefined}
@@ -255,6 +264,7 @@ export function FormularioLancamento({
 
       <div className="sm:col-span-2">
         <button
+          data-alvo="44"
           type="submit"
           disabled={pendente}
           className="min-h-[44px] w-full cursor-pointer rounded-[8px] border-[1.5px] border-primaria bg-primaria px-6 text-[15px] font-semibold text-sobre-primaria transition-opacity hover:opacity-90 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-destaque disabled:cursor-not-allowed disabled:opacity-60 sm:w-auto"

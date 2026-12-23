@@ -48,6 +48,7 @@ export function BarraFiltros({
           Conta
         </label>
         <select
+          data-alvo="44"
           id="f-conta"
           name={PARAMETROS_URL.conta}
           defaultValue={filtroConta ?? ''}
@@ -67,6 +68,7 @@ export function BarraFiltros({
           Categoria
         </label>
         <select
+          data-alvo="44"
           id="f-cat"
           name={PARAMETROS_URL.categoria}
           defaultValue={filtroCategoria ?? ''}
@@ -86,6 +88,7 @@ export function BarraFiltros({
           Buscar na descrição
         </label>
         <input
+          data-alvo="44"
           id="f-busca"
           name={PARAMETROS_URL.busca}
           type="search"

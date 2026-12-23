@@ -14,6 +14,7 @@ export function PaginaNaoEncontrada() {
         O endereço pode estar errado ou a página pode ter mudado de lugar.
       </p>
       <Link
+        data-alvo="48"
         href={hrefPainel()}
         className="mt-6 inline-flex min-h-[48px] items-center justify-center rounded-[8px] border-0 bg-primaria px-6 text-[16px] font-semibold text-sobre-primaria no-underline transition-opacity hover:opacity-95"
       >

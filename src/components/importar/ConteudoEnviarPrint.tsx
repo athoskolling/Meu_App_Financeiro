@@ -96,6 +96,7 @@ export function ConteudoEnviarPrint({
                   {rotulo}
                 </label>
                 <input
+                  data-alvo="44"
                   id={`recorte-${lado}`}
                   type="range"
                   min={0}
@@ -117,6 +118,7 @@ export function ConteudoEnviarPrint({
               Data do print
             </label>
             <input
+              data-alvo="44"
               id="capturado-em"
               type="date"
               value={estado.capturadoEm}
@@ -165,6 +167,7 @@ export function ConteudoEnviarPrint({
       {comImagem ? (
         <>
           <button
+            data-alvo="52"
             type="button"
             onClick={aoEnviar}
             disabled={enviando}
@@ -173,6 +176,7 @@ export function ConteudoEnviarPrint({
             {enviando ? 'Enviando…' : 'Enviar print'}
           </button>
           <button
+            data-alvo="44"
             type="button"
             onClick={aoTrocarImagem}
             disabled={enviando}
@@ -183,6 +187,7 @@ export function ConteudoEnviarPrint({
         </>
       ) : (
         <label
+          data-alvo="52"
           htmlFor="arquivo-print"
           className={`mt-3.5 ${CLASSE_BOTAO_PRIMARIO} peer-focus-visible:outline-2 peer-focus-visible:outline-offset-2 peer-focus-visible:outline-destaque`}
         >

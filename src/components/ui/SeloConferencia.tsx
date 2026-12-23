@@ -22,8 +22,10 @@ const CONFIG_SELO: Record<EstadoSelo, { rotulo: string; classes: string }> = {
 export function SeloConferencia({ estado }: { estado: EstadoSelo }) {
   const { rotulo, classes } = CONFIG_SELO[estado];
 
+  // `data-estado`: confere | verificar | nao_confere | aguardando.
   return (
     <span
+      data-estado={estado}
       className={`inline-block shrink-0 rounded px-2.5 py-0.5 text-[13px] font-semibold ${classes}`}
     >
       {rotulo}

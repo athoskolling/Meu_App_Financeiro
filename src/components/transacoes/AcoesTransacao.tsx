@@ -120,6 +120,7 @@ export function AcoesTransacao({ linha, categorias, acoes }: AcoesTransacaoProps
       }}
     >
       <summary
+        data-alvo="44"
         ref={resumo}
         className={`inline-flex min-h-[44px] cursor-pointer items-center text-[14px] font-semibold text-primaria underline ${FOCO}`}
       >
@@ -131,7 +132,7 @@ export function AcoesTransacao({ linha, categorias, acoes }: AcoesTransacaoProps
       <div className="fixed inset-x-4 bottom-[73px] z-20 box-border grid max-h-[calc(100dvh-89px)] gap-5 overflow-y-auto rounded-[12px] border border-borda bg-superficie p-4 shadow-[0_8px_30px_rgba(0,0,0,0.25)] sm:static sm:z-auto sm:mt-2 sm:max-h-none sm:w-full sm:max-w-[26rem] sm:overflow-visible sm:shadow-none">
         <div className="flex items-start justify-between gap-3">
           <h2 className="m-0 text-[16px] font-semibold text-texto">{linha.descricao}</h2>
-          <button type="button" className={BOTAO} onClick={fechar}>
+          <button data-alvo="44" type="button" className={BOTAO} onClick={fechar}>
             Fechar
           </button>
         </div>
@@ -168,6 +169,7 @@ export function AcoesTransacao({ linha, categorias, acoes }: AcoesTransacaoProps
               Nova categoria
             </label>
             <select
+              data-alvo="44"
               // `defaultValue` só vale ao montar: categoria mudada por outra linha remonta o campo.
               key={linha.categoriaId ?? ''}
               id={`${id}-cat`}
@@ -191,6 +193,7 @@ export function AcoesTransacao({ linha, categorias, acoes }: AcoesTransacaoProps
             </legend>
             {OPCOES_ALCANCE.map((o, i) => (
               <label
+                data-alvo="44"
                 key={o.valor}
                 htmlFor={`${id}-${o.valor}`}
                 className="flex min-h-[44px] cursor-pointer items-start gap-3 rounded-[8px] border border-borda px-3 py-2"
@@ -215,7 +218,7 @@ export function AcoesTransacao({ linha, categorias, acoes }: AcoesTransacaoProps
           {erro?.em === 'categoria' ? <ErroAcao erro={erro} /> : null}
 
           <div>
-            <button type="submit" disabled={pendente} className={BOTAO}>
+            <button data-alvo="44" type="submit" disabled={pendente} className={BOTAO}>
               {pendente ? 'Salvando...' : 'Salvar categoria'}
             </button>
           </div>
@@ -233,6 +236,7 @@ export function AcoesTransacao({ linha, categorias, acoes }: AcoesTransacaoProps
                 <p className="m-0 text-[14px] text-texto-suave">{TEXTO_EXCLUSAO}</p>
                 <div className="flex flex-wrap gap-3">
                   <button
+                    data-alvo="44"
                     ref={botaoConfirmar}
                     type="button"
                     disabled={pendente}
@@ -248,6 +252,7 @@ export function AcoesTransacao({ linha, categorias, acoes }: AcoesTransacaoProps
                     {pendente ? 'Excluindo...' : 'Confirmar exclusão'}
                   </button>
                   <button
+                    data-alvo="44"
                     type="button"
                     disabled={pendente}
                     className={BOTAO}
@@ -263,6 +268,7 @@ export function AcoesTransacao({ linha, categorias, acoes }: AcoesTransacaoProps
               </div>
             ) : (
               <button
+                data-alvo="44"
                 ref={botaoExcluir}
                 type="button"
                 className={`${BOTAO} justify-self-start`}

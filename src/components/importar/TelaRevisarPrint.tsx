@@ -118,6 +118,7 @@ export function TelaRevisarPrint({ vm, estadosPrevia, acoes }: TelaRevisarPrintP
   return (
     <section aria-labelledby="titulo-revisar">
       <Link
+        data-alvo="44"
         href={hrefImportar()}
         className="inline-flex min-h-[44px] items-center text-[14px] font-medium text-destaque no-underline hover:underline"
       >
@@ -142,6 +143,7 @@ export function TelaRevisarPrint({ vm, estadosPrevia, acoes }: TelaRevisarPrintP
           <span className="mr-1 font-medium text-texto-suave">Prévia dos estados:</span>
           {estadosPrevia.map((opcao) => (
             <Link
+              data-alvo="44"
               key={opcao.href}
               href={opcao.href}
               aria-current={opcao.ativo ? 'page' : undefined}
@@ -230,6 +232,7 @@ export function TelaRevisarPrint({ vm, estadosPrevia, acoes }: TelaRevisarPrintP
           ) : null}
           {perdeuResposta ? (
             <button
+              data-alvo="44"
               type="button"
               onClick={() => window.location.reload()}
               className="mt-2 min-h-[44px] cursor-pointer rounded-[8px] border border-borda-campo bg-transparent px-4 text-[15px] font-semibold text-texto focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-destaque"
@@ -279,6 +282,7 @@ export function TelaRevisarPrint({ vm, estadosPrevia, acoes }: TelaRevisarPrintP
                 ) : null}
                 <p className="mt-1 mb-0">
                   <Link
+                    data-alvo="44"
                     href={hrefPainel()}
                     className="inline-flex min-h-[44px] items-center font-medium text-destaque underline-offset-2 hover:underline"
                   >
@@ -289,6 +293,7 @@ export function TelaRevisarPrint({ vm, estadosPrevia, acoes }: TelaRevisarPrintP
             ) : (
               <div className="flex flex-wrap items-center gap-x-5 gap-y-3">
                 <button
+                  data-alvo="48"
                   type="button"
                   disabled={!vm.confirmacao.podeConfirmar || ocupado}
                   aria-describedby={
@@ -315,6 +320,7 @@ export function TelaRevisarPrint({ vm, estadosPrevia, acoes }: TelaRevisarPrintP
                       Descartar {textoNovas}? As linhas já importadas não mudam.
                     </span>
                     <button
+                      data-alvo="48"
                       type="button"
                       disabled={ocupado || !acoes}
                       onClick={() =>
@@ -332,6 +338,7 @@ export function TelaRevisarPrint({ vm, estadosPrevia, acoes }: TelaRevisarPrintP
                       Sim, descartar {textoNovas}
                     </button>
                     <button
+                      data-alvo="48"
                       ref={botaoCancelar}
                       type="button"
                       onClick={() => setPedindoDescarte(false)}
@@ -342,6 +349,7 @@ export function TelaRevisarPrint({ vm, estadosPrevia, acoes }: TelaRevisarPrintP
                   </span>
                 ) : (
                   <button
+                    data-alvo="48"
                     ref={botaoOrigem}
                     type="button"
                     disabled={ocupado || !acoes || qtdNovas === 0}

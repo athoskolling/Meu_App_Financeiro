@@ -34,6 +34,7 @@ function BotaoMes({
   if (href) {
     return (
       <Link
+        data-alvo="44"
         href={href}
         aria-label={rotulo}
         className="inline-flex h-[44px] w-[44px] cursor-pointer items-center justify-center rounded-lg border border-borda bg-superficie text-texto no-underline transition-colors hover:bg-superficie-sutil"
@@ -45,6 +46,7 @@ function BotaoMes({
 
   return (
     <button
+      data-alvo="44"
       type="button"
       aria-label={rotulo}
       disabled

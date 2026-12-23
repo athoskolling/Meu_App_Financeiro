@@ -25,6 +25,7 @@ export function CardBackup({ mensagem }: { mensagem: string }) {
           const { rotulo, classes } = ESTILO_POR_FORMATO[formato];
           return (
             <a
+              data-alvo="44"
               key={formato}
               href={`${ROTAS.exportar}?formato=${formato}`}
               download

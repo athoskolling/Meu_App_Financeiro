@@ -1,5 +1,6 @@
 import type { DiaGastoVM } from '../../contrato';
 
+// `data-estado` de cada barra: passado | hoje | futuro (o mesmo do ViewModel).
 const CLASSE_COR_DIA: Record<DiaGastoVM['estado'], string> = {
   passado: 'bg-primaria',
   hoje: 'bg-destaque',
@@ -33,6 +34,7 @@ export function GraficoGastoDiario({
           <div
             key={dia.dia}
             data-dia={dia.dia}
+            data-estado={dia.estado}
             style={{ height: `${dia.alturaPx}px` }}
             className={`min-w-0 flex-1 ${CLASSE_COR_DIA[dia.estado]}`}
           />
