@@ -15,7 +15,12 @@ import {
   MES_ATUAL_PREVIA,
   type LancamentoDadoPrevia,
 } from './dados';
-import { formatarDataCurtaPrevia, formatarMesTituloPrevia, formatarMoedaPrevia } from './formatar';
+import {
+  formatarDataCurtaPrevia,
+  formatarMesTituloPrevia,
+  formatarMoedaPrevia,
+  semAcento,
+} from './formatar';
 
 const TODAS = FILTRO_TODAS_PREVIA;
 const TOTAL_NO_SERVIDOR = 'Prévia (total no servidor)';
@@ -145,13 +150,13 @@ export function obterTransacoesPrevia(filtros: FiltrosTransacoesPrevia = {}): Tr
   const contaTexto = rotuloConta ?? TODAS;
   const categoriaTexto = rotuloCategoria ?? TODAS;
   const filtroBusca = filtros.busca ?? '';
-  const termo = filtroBusca.trim().toLowerCase();
+  const termo = semAcento(filtroBusca.trim());
 
   const linhas = cenario.linhas.filter(
     (linha) =>
       (contaTexto === TODAS || linha.conta === contaTexto) &&
       (categoriaTexto === TODAS || linha.categoria === categoriaTexto) &&
-      (!termo || linha.descricao.toLowerCase().includes(termo)),
+      (!termo || semAcento(linha.descricao).includes(termo)),
   );
 
   const contagemTexto = linhas.length === 1 ? '1 lançamento' : `${linhas.length} lançamentos`;
