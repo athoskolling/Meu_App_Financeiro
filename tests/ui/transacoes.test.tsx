@@ -388,4 +388,39 @@ describe('T4.4a: Tela Transações (/transacoes)', () => {
       vi.unstubAllGlobals();
     }
   });
+
+  it('8d. ao mudar a categoria da URL, o que foi digitado e não enviado é zerado; sem troca, fica', async () => {
+    const { documento, janela, raiz } = criarDomFalso();
+    vi.stubGlobal('window', janela);
+    vi.stubGlobal('document', documento);
+    try {
+      const tela = createRoot(raiz as unknown as Element);
+      const mostrar = (filtroCategoria?: string) =>
+        flushSync(() =>
+          tela.render(
+            <BarraFiltros
+              opcoesConta={[CONTA_NUBANK]}
+              opcoesCategoria={[CATEGORIA_MERCADO]}
+              filtroCategoria={filtroCategoria}
+              filtroBusca="uber"
+              mes="2026-10"
+            />,
+          ),
+        );
+      const busca = () => raiz.porId('f-busca')!;
+
+      mostrar();
+      expect(busca().value).toBe('uber');
+      busca().value = 'digitado sem enviar';
+      mostrar();
+      expect(busca().value).toBe('digitado sem enviar');
+      mostrar('cat-mercado');
+      expect(busca().value).toBe('uber');
+      flushSync(() => tela.unmount());
+      // O agendador do React ainda roda uma tarefa que lê `window`.
+      await new Promise((ok) => setImmediate(ok));
+    } finally {
+      vi.unstubAllGlobals();
+    }
+  });
 });
