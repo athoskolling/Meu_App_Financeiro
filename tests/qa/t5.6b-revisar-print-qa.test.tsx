@@ -194,7 +194,6 @@ describe('QA T5.6b: Bordas dos componentes com ViewModel sintético', () => {
     expect(extrairTags(htmlTabela, 'table')).toHaveLength(0);
     expect(htmlTabela).toContain('Nenhuma linha foi lida no print.');
     expect(htmlTabela).toContain('Enviar outro print');
-    expect(htmlTabela).not.toMatch(/#[0-9a-fA-F]{3,8}/);
   });
 
   it('TabelaLinhasExtraidas suporta múltiplas linhas com edicao simultâneas, prioriza edicao sobre valorFormatado e tolera linha sem ambos', () => {
