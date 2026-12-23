@@ -62,7 +62,7 @@ A **ordem de entrega** não segue esta lista: ela está na seção 17 (estágios
 
 Nunca colocar no repositório: senhas, tokens, API keys, client secrets, refresh/access tokens, credenciais de banco, do Google ou da Pluggy, dados financeiros pessoais, CSVs pessoais, prints/imagens de extratos.
 
-Criar `.env.example` (nomes das variáveis, sem valores reais) e `.gitignore` cobrindo:
+Criar `infra/.env.example` (nomes das variáveis, sem valores reais) e `.gitignore` cobrindo:
 
 ```
 .env
@@ -289,11 +289,11 @@ O núcleo de domínio **não depende de framework, banco ou rede**: é TypeScrip
 │   └── ...
 ├── docs/                    # decisoes/ (ADRs) e gates/ (checklist por estágio)
 ├── .github/workflows/       # CI
-├── .env.example
+├── infra/.env.example
 ├── .gitignore
 ├── README.md
 ├── Dockerfile
-└── docker-compose.yml
+└── infra/docker-compose.yml
 ```
 
 Diretórios de Sheets, IA e notificações são criados apenas quando essas fases começarem.
@@ -518,7 +518,7 @@ Mantidos como na v1, com as ressalvas:
 - **Login (decidido):** apenas Google (OAuth do Supabase Auth). O servidor valida a sessão em **toda** rota e compara o e-mail com `OWNER_EMAIL`; qualquer outra conta é recusada. O cadastro público é desligado depois do primeiro login do dono (se o primeiro login falhar com o cadastro desligado, liga-se uma vez e desliga-se de novo). O 2FA fica por conta do Google. Sem multiusuário na v1.
 - Erros sempre com mensagem útil e ação, nunca "Error 500". Exemplos: "Não foi possível atualizar o Nubank. Sua conexão pode ter expirado. [Reconectar]"; "Não consegui ler esse print como um extrato do Caju. Envie uma imagem nítida da lista de lançamentos."
 - **Logs:** JSON estruturado via `console`, **sem valores, descrições de transação, tokens ou dados pessoais**: só ids, contagens, durações e códigos de erro. A retenção de logs da Vercel Hobby é curta; o histórico que importa fica em `sync_logs`.
-- **Variáveis de ambiente:** `.env.example` no repositório (sem valores); os reais ficam na Vercel e em `.env.local` (ignorado pelo Git). Validadas com Zod na inicialização (falha rápida). Lista inicial: `DATABASE_URL` (pooler 6543), `DATABASE_URL_MIGRATIONS` (5432), `SUPABASE_URL`, `SUPABASE_ANON_KEY`, `OWNER_EMAIL`, `CRON_SECRET`, `PLUGGY_CLIENT_ID`, `PLUGGY_CLIENT_SECRET`. As chaves de extração entram no E5. A chave `service_role` do Supabase não é usada pelo app.
+- **Variáveis de ambiente:** `infra/.env.example` no repositório (sem valores); os reais ficam na Vercel e em `.env.local` (ignorado pelo Git). Validadas com Zod na inicialização (falha rápida). Lista inicial: `DATABASE_URL` (pooler 6543), `DATABASE_URL_MIGRATIONS` (5432), `SUPABASE_URL`, `SUPABASE_ANON_KEY`, `OWNER_EMAIL`, `CRON_SECRET`, `PLUGGY_CLIENT_ID`, `PLUGGY_CLIENT_SECRET`. As chaves de extração entram no E5. A chave `service_role` do Supabase não é usada pelo app.
 - **Backup (decidido):** exportação JSON/CSV dentro do app **e** dump manual mensal (`supabase db dump`) guardado fora do repositório, com lembrete após 30 dias. Nenhum dump no repositório nem em artefatos de CI do repositório público. O Supabase Free não faz backup automático.
 - Exclusão: excluir transações, desconectar fonte e excluir conta, sempre com confirmação explícita.
 - Em ambientes de teste e CI, **nunca** usar contas bancárias reais nem credenciais reais da Pluggy.

@@ -11,13 +11,17 @@
     "build": "next build",
     "start": "next start",
     "typecheck": "tsc --noEmit && tsc --noEmit -p src/domain",
-    "lint": "eslint . --max-warnings=0",
-    "test": "vitest run",
+    "lint": "eslint . --config config/eslint.config.mjs --max-warnings=0",
+    "test": "vitest run --config config/vitest.config.ts",
     "format": "prettier --write .",
     "format:check": "prettier --check .",
     "acompanhar": "node tools/ponte/acompanhar.ts",
     "projeto": "node tools/github/projeto.ts",
-    "test:integracao": "vitest run tests/integration"
+    "test:integracao": "vitest run --config config/vitest.config.ts tests/integration",
+    "db:up": "docker compose -f infra/docker-compose.yml up -d",
+    "db:down": "docker compose -f infra/docker-compose.yml down",
+    "db:generate": "drizzle-kit generate --config config/drizzle.config.ts",
+    "db:migrate": "drizzle-kit migrate --config config/drizzle.config.ts"
   },
   "devDependencies": {
     "@eslint/js": "^10.0.1",
@@ -43,5 +47,11 @@
     "react": "^19.3.1",
     "react-dom": "^19.3.1",
     "zod": "^4.6.7"
+  },
+  "prettier": {
+    "singleQuote": true,
+    "semi": true,
+    "trailingComma": "all",
+    "printWidth": 100
   }
 }

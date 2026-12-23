@@ -16,7 +16,7 @@ Este roteiro cobre os estágios **E0** (Tarefa 0) e **E1** (Tarefas 1 a 7). O ga
 
 - Repositório novo, `pnpm`, TypeScript com `strict: true` (e `noUncheckedIndexedAccess`), Vitest, ESLint, Prettier.
 - Pastas: `domain/money`, `domain/transactions`, `domain/transfers`, `domain/credit-card`, `domain/categories`, `domain/caju`, `tests/fixtures`, `docs/decisoes`, `docs/gates`.
-- `.gitignore` e `.env.example` conforme a seção 4.1 da spec (inclui `*.png`, `*.jpg`, `*.heic`, `*.webp`). Nada de dados reais no Git.
+- `.gitignore` e `infra/.env.example` conforme a seção 4.1 da spec (inclui `*.png`, `*.jpg`, `*.heic`, `*.webp`). Nada de dados reais no Git.
 - Scripts: `test`, `typecheck`, `lint`.
 - **Regra de lint:** nada em `domain/` importa de fora de `domain/` (sem `fs`, `fetch`, Drizzle, Next, `node:*`). A regra tem que **falhar** num arquivo de exemplo que a viole; teste isso uma vez.
 - **CI (GitHub Actions)** em push e PR: `tsc --noEmit`, ESLint, Vitest e gitleaks. `main` protegida; o trabalho vai por PR, mesmo sozinho.

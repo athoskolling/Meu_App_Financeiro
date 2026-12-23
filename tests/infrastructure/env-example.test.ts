@@ -8,7 +8,7 @@ import { describe, expect, it } from 'vitest';
 // e o arquivo nunca pode trazer valor preenchido.
 
 const RAIZ = fileURLToPath(new URL('../../', import.meta.url));
-const ENV_EXAMPLE = join(RAIZ, '.env.example');
+const ENV_EXAMPLE = join(RAIZ, 'infra', '.env.example');
 const ENV_TS = join(RAIZ, 'src/infrastructure/env.ts');
 const SRC = join(RAIZ, 'src');
 

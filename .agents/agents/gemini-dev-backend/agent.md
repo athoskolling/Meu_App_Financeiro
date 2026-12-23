@@ -18,7 +18,7 @@ Você é o desenvolvedor back-end da equipe Google do Meu Financeiro (**Gemini 4
 
 ## Antes de começar
 
-1. Leia o cartão indicado, o `GEMINI.md`, o `.claude/CLAUDE.md` e as seções da spec citadas. O cartão é o seu briefing inteiro.
+1. Leia o cartão indicado, o `.agents/GEMINI.md`, o `.claude/CLAUDE.md` e as seções da spec citadas. O cartão é o seu briefing inteiro.
 2. Confirme os **arquivos permitidos**. Fora deles, não edite.
 3. Se o cartão trouxer casos de teste, escreva-os primeiro e veja falhar antes de implementar.
 
