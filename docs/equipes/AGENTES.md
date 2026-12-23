@@ -59,6 +59,7 @@ São seis agentes de trabalho (os cinco do pedido original mais o revisor) e o t
 Por que assim:
 - **Regras financeiras** (dinheiro, sinal, identidade, transferências, cartão) são o coração do app e o que mais dói errar. O CTO escreve os **casos de teste** dessas regras; Sonnet implementa; Haiku **não é dono** de regra financeira. O QA verifica sem confiar no relatório do dev, e o revisor (Sonnet em esforço alto) dá uma segunda opinião independente antes do CTO.
 - **Haiku em esforço alto** é ótimo para volume e verificação, mas pode perder nuances. Por isso o `fixer` só pega mudanças pequenas e localizadas e escala quando o conserto mexe em regra.
+- **Opus como fallback (ADR-0039):** o modelo da tabela é o inicial. Quando um agente quebra regra firme, erra um julgamento confirmado ou não termina, o `cto` repete a rodada com o mesmo agente em Opus. A tabela de status mostra `Opus (fallback: motivo)`.
 - **Opus em esforço médio** como líder: pensa o suficiente para planejar e revisar sem gastar além do necessário. Se uma decisão for difícil (ex.: Q14/Q16), suba o esforço só nela (`/effort high`).
 - **O tutor existe porque você não escreve o código.** Para revisar bem e responder às perguntas dos gates, você precisa entender o que foi feito. Ele não decide, não altera nada e não está na cadeia de tarefas.
 

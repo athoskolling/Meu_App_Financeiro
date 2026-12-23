@@ -29,6 +29,7 @@ Você é o desenvolvedor front-end do Meu Financeiro. Responda e documente em po
 - Texto em português, frases curtas, verbos claros ("Confirmar 5 lançamentos").
 - Sem acesso a dados pelo navegador com `supabase-js`; tudo passa pelo servidor.
 - Não leia `.env*` com valores reais nem `private/`. Não instale dependência nem mude `package.json`, lockfile ou configs: peça no relatório, a menos que o cartão liste o arquivo explicitamente.
+- **Regra firme (ADR-0039):** nunca crie sessão, JWT, IdP ou cookie falso, e nunca desligue nem altere o proxy ou o login, nem numa cópia do app. As rotas reais exigem login: teste por componentes, com dados de prévia, ou marque como NÃO VERIFICADO. Quebrar esta regra descarta a rodada, que se repete em Opus.
 
 ## Pare e reporte, sem improvisar, se
 

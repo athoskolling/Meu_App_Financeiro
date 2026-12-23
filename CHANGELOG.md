@@ -4,6 +4,18 @@ Formato baseado em [Keep a Changelog](https://keepachangelog.com/pt-BR/1.1.0/).
 
 ## [Unreleased]
 
+### Adicionado
+
+- Gate A2, regras de relatório no domínio (TypeScript puro, centavos inteiros):
+  - `spendingForPeriod`: gasto e receita do período pela data da transação; pagamento de fatura, caixinha e transferência casada fora; parcelas no mês de cada parcela; alerta de fatura paga a mais.
+  - `detectTransfers`: pares de transferência entre contas próprias, por valor e janela de dias, sem depender da ordem; transação excluída não pareia.
+  - `categorize`: regra do usuário, Renda, estabelecimento conhecido, categoria da fonte, palavra-chave e Outros, nessa ordem.
+- Testes de propriedade cruzando as três regras (A13) e testes do núcleo sem duplicatas (A38).
+- Gate B1, telas ligadas ao contrato:
+  - todas as páginas leem `obterFonte()`; a faixa de prévia só aparece no modo prévia; navegação de mês pelos endereços do ViewModel (B1);
+  - estados de carregando, erro, vazio e 404 com mensagens úteis (B2);
+  - botão Sair no cabeçalho e na barra do celular, sempre por POST, e mensagens fixas de erro na tela Entrar (B3).
+
 ## [0.2] - 2026-12-08
 
 Gate Base: núcleo de domínio e as 6 telas com prévia, assinados pelo dono (ADR-0031).
