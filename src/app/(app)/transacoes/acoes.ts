@@ -1,6 +1,6 @@
 'use server';
 
-// Ações da tela Transações (B5 e B4: lançamento manual). Cada uma valida a entrada e chama só a ação equivalente do
+// Ações da tela Transações (B4 e B5). Cada uma valida a entrada e chama só a ação equivalente do
 // contrato (`FonteDeDados`); nenhuma regra financeira fica aqui. Depois de gravar, a página é
 // relida; como a URL não muda, os filtros e a busca (searchParams) continuam os mesmos.
 
@@ -74,7 +74,7 @@ export async function excluirTransacaoAcao(
   }
 }
 
-/** Lançamento manual (B4): repassa o texto digitado; validar e converter o valor é da fonte. */
+// Lançamento manual (B4): só repassa o texto digitado; validar e converter o valor é da fonte.
 export async function criarLancamentoAcao(
   _anterior: ResultadoAcao | null,
   formData: FormData,
@@ -93,6 +93,7 @@ export async function criarLancamentoAcao(
   revalidatePath(PAGINAS.transacoes);
   revalidatePath(PAGINAS.painel);
   const destino = destinoSeguro(resultado.redirecionarPara);
-  if (destino) redirect(destino);
+  // Já nesta tela, redirecionar só apagaria a confirmação; a lista é relida pelo revalidatePath.
+  if (destino && destino !== PAGINAS.transacoes) redirect(destino);
   return resultado;
 }

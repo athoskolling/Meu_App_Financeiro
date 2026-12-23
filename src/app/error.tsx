@@ -9,5 +9,9 @@ interface ErroProps {
 }
 
 export default function Erro({ reset, retry }: ErroProps) {
-  return <EstadoErro aoTentarDeNovo={retry ?? reset} />;
+  return (
+    <main className="px-4 sm:px-10">
+      <EstadoErro aoTentarDeNovo={retry ?? reset} />
+    </main>
+  );
 }

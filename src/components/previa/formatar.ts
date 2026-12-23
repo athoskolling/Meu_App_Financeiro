@@ -112,3 +112,8 @@ export function diasNoMesPrevia(mesIso: string): number {
   if (mes === 2 && ((ano % 4 === 0 && ano % 100 !== 0) || ano % 400 === 0)) return 29;
   return DIAS_NO_MES[mes - 1]!;
 }
+
+/** Texto para comparar na busca: sem acento e em minúsculas, como a fonte real. */
+export function semAcento(texto: string): string {
+  return texto.normalize('NFD').replace(/\p{M}/gu, '').toLowerCase();
+}

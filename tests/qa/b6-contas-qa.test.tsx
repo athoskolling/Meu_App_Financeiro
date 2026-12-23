@@ -20,6 +20,7 @@ vi.mock('react', async (importOriginal) => {
   };
 });
 
+vi.mock('next/cache', () => ({ revalidatePath: vi.fn() }));
 vi.mock('../../src/composicao/fonte', () => ({
   obterFonte: mockObterFonte,
 }));
@@ -268,7 +269,7 @@ describe('QA B6: sincronizarAgoraAcao — delegação e bordas', () => {
     expect(r3).toEqual({ ok: false, mensagem: 'Limite temporário atingido.' });
   });
 
-  it('não engole erro caso fonte.sincronizarAgora rejeite', async () => {
+  it('exceção da fonte vira mensagem sem detalhe técnico (o botão está no cabeçalho de toda tela)', async () => {
     const sincronizarAgora = vi
       .fn<FonteDeDados['sincronizarAgora']>()
       .mockRejectedValueOnce(new Error('Falha de rede sintética'));
@@ -278,7 +279,9 @@ describe('QA B6: sincronizarAgoraAcao — delegação e bordas', () => {
       sincronizarAgora,
     });
 
-    await expect(sincronizarAgoraAcao()).rejects.toThrow('Falha de rede sintética');
+    const resultado = await sincronizarAgoraAcao();
+    expect(resultado.ok).toBe(false);
+    expect(resultado.mensagem).not.toContain('Falha de rede sintética');
   });
 });
 
@@ -295,10 +298,10 @@ describe('QA B6: FormSincronizar — estados e bordas de feedback', () => {
     expect(mockUseActionState).toHaveBeenCalledWith(sincronizarAgoraAcao, null);
   });
 
-  it('não renderiza parágrafo nem role="alert" quando ok: true com mensagem undefined ou vazia', () => {
+  it('não mostra texto nem role="alert" quando ok: true com mensagem undefined ou vazia', () => {
     mockUseActionState.mockReturnValue([{ ok: true } satisfies ResultadoAcao, vi.fn(), false]);
     const htmlSemMensagem = renderToStaticMarkup(<FormSincronizar />);
-    expect(extrairTags(htmlSemMensagem, 'p')).toHaveLength(0);
+    expect(extrairTags(htmlSemMensagem, 'p').map((p) => p.conteudo)).toEqual(['']);
     expect(htmlSemMensagem).not.toContain('role="alert"');
 
     mockUseActionState.mockReturnValue([
@@ -307,7 +310,7 @@ describe('QA B6: FormSincronizar — estados e bordas de feedback', () => {
       false,
     ]);
     const htmlMensagemVazia = renderToStaticMarkup(<FormSincronizar />);
-    expect(extrairTags(htmlMensagemVazia, 'p')).toHaveLength(0);
+    expect(extrairTags(htmlMensagemVazia, 'p').map((p) => p.conteudo)).toEqual(['']);
     expect(htmlMensagemVazia).not.toContain('role="alert"');
   });
 

@@ -8,13 +8,16 @@ export interface AvisoAcao {
 }
 
 interface ControleAviso {
-  definir: (aviso: AvisoAcao | null) => void;
-  /** Leva o foco do teclado à região de aviso (a linha excluída já não existe). */
+  definir: (aviso: AvisoAcao) => void;
+  /** Tira o resultado da ação anterior quando outra começa. */
+  limpar: () => void;
+  /** Leva o foco do teclado à região de aviso (a folha de ações fecha e a linha excluída já não existe). */
   focar: () => void;
 }
 
 const ContextoAviso = createContext<ControleAviso>({
   definir: () => undefined,
+  limpar: () => undefined,
   focar: () => undefined,
 });
 
@@ -36,6 +39,7 @@ export function ProvedorAviso({ children }: { children: ReactNode }) {
   const controle = useMemo<ControleAviso>(
     () => ({
       definir: (aviso) => setEstado((atual) => ({ aviso, n: atual.n + 1 })),
+      limpar: () => setEstado((atual) => ({ ...atual, aviso: null })),
       focar: () => regiao.current?.focus(),
     }),
     [],
