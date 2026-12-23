@@ -1,4 +1,4 @@
-import type { EstadoPreviaTela } from '../importar/TelaRevisarPrint';
+import type { EstadoPreviaTela } from '../importar/cenario-demonstracao';
 import {
   hrefRevisao,
   type EnviarPrintVM,

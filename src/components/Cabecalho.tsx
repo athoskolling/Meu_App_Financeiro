@@ -4,6 +4,7 @@ import { BotaoSair } from './BotaoSair';
 import { Logo } from './Logo';
 import { BotaoIndisponivel } from './ui/BotaoIndisponivel';
 import { NavegacaoAtual } from './NavegacaoAtual';
+import { FormSincronizar } from './contas/FormSincronizar';
 
 const CLASSE_SINCRONIZAR =
   'inline-flex min-h-[44px] cursor-pointer items-center rounded-lg border-[1.5px] border-primaria bg-transparent px-[18px] text-[14px] font-semibold text-primaria';
@@ -36,9 +37,7 @@ export function Cabecalho({ statusSincronizacao, emPrevia = false }: CabecalhoPr
               Sincronizar agora
             </BotaoIndisponivel>
           ) : (
-            <button type="button" className={CLASSE_SINCRONIZAR}>
-              Sincronizar agora
-            </button>
+            <FormSincronizar className="" />
           )}
         </div>
       ) : null}

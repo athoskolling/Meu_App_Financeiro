@@ -24,6 +24,8 @@ const MOTIVO_NOVO = 'Disponível quando a conexão com o banco estiver pronta';
 // Classes do main antes da B12, como conjunto (a ordem não importa para o CSS).
 const CLASSES_SINCRONIZAR =
   'inline-flex min-h-[44px] cursor-pointer items-center rounded-lg border-[1.5px] border-primaria bg-transparent px-[18px] text-[14px] font-semibold text-primaria';
+const CLASSES_FORM_SINCRONIZAR =
+  'inline-flex min-h-[44px] cursor-pointer items-center justify-center rounded-lg border-[1.5px] border-primaria bg-transparent px-4 text-[14px] font-semibold text-primaria transition-colors hover:bg-superficie-sutil';
 const CLASSES_TITULO_PADRAO =
   'm-0 font-titulo text-[34px] font-semibold leading-[1.1] tracking-[-0.02em] text-texto sm:text-[44px]';
 const CLASSES_TITULO_ENVIAR =
@@ -68,15 +70,18 @@ function botaoComTexto(html: string, texto: string) {
 const searchVazio = Promise.resolve({});
 
 describe('B12 QA: mesma aparência (classes do main antes da B12)', () => {
-  it('Cabecalho fora da prévia: botão igual ao de antes, sem title, aria-disabled nem descrição', () => {
+  it('Cabecalho fora da prévia (B7): o botão envia o formulário de sincronizar e não parece indisponível', () => {
     const html = renderToStaticMarkup(<Cabecalho statusSincronizacao="Sincronizado hoje" />);
     const botao = botaoComTexto(html, 'Sincronizar agora');
-    expect(classesDe(botao.attrs)).toEqual(conjunto(CLASSES_SINCRONIZAR));
-    expect(obterAtributo(botao.attrs, 'type')).toBe('button');
+    // Classes do formulário de Contas, o mesmo botão.
+    expect(classesDe(botao.attrs)).toEqual(conjunto(CLASSES_FORM_SINCRONIZAR));
+    expect(obterAtributo(botao.attrs, 'type')).toBe('submit');
+    expect(extrairTags(html, 'form').some((f) => f.conteudo.includes('Sincronizar agora'))).toBe(
+      true,
+    );
     expect(obterAtributo(botao.attrs, 'aria-disabled')).toBeNull();
     expect(obterAtributo(botao.attrs, 'title')).toBeNull();
     expect(obterAtributo(botao.attrs, 'aria-describedby')).toBeNull();
-    expect(html).not.toMatch(/sr-only/);
   });
 
   it('Cabecalho em prévia: mesmas classes de antes; só o title (intencional) e a descrição mudam', () => {

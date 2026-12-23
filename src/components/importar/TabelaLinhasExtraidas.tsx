@@ -66,14 +66,14 @@ export function TabelaLinhasExtraidas({
             <tr
               key={linha.id}
               data-destaque={linha.baixaConfianca ? 'baixa-confianca' : undefined}
-              className={`border-t border-borda ${linha.duplicada ? 'opacity-55' : ''} ${
-                linha.baixaConfianca ? 'bg-aviso-fundo' : ''
-              }`}
+              className={`border-t border-borda ${linha.baixaConfianca ? 'bg-aviso-fundo' : ''}`}
             >
               <td className="py-3 pr-3 pl-0 align-middle whitespace-nowrap text-texto-suave">
                 {linha.dataCurta}
               </td>
-              <td className="p-3 align-middle font-medium text-texto">
+              <td
+                className={`p-3 align-middle ${linha.duplicada ? 'text-texto-suave' : 'font-medium text-texto'}`}
+              >
                 {linha.descricao}
                 {linha.baixaConfianca && linha.motivoDestaque ? (
                   <span className="mt-0.5 block text-[13px] font-normal text-aviso-texto">
@@ -81,7 +81,9 @@ export function TabelaLinhasExtraidas({
                   </span>
                 ) : null}
               </td>
-              <td className="p-3 text-right align-middle font-semibold whitespace-nowrap text-texto">
+              <td
+                className={`p-3 text-right align-middle whitespace-nowrap ${linha.duplicada ? 'text-texto-suave' : 'font-semibold text-texto'}`}
+              >
                 {linha.edicao ? (
                   <form
                     className="inline-flex items-center gap-1.5"
