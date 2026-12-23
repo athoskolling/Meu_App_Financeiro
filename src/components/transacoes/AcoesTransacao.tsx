@@ -12,10 +12,15 @@ import {
 } from './acoes-transacao';
 import { useDefinirAviso } from './AvisoAcoes';
 
+interface Erro {
+  em: 'categoria' | 'exclusao';
+  texto: string;
+}
+
 const FOCO =
   'focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-destaque';
 const BOTAO = `inline-flex min-h-[44px] cursor-pointer items-center justify-center rounded-[8px] border-[1.5px] border-texto bg-transparent px-4 text-[15px] font-semibold text-texto transition-colors hover:bg-superficie-sutil disabled:cursor-not-allowed disabled:opacity-60 ${FOCO}`;
-const BOTAO_PERIGO = `inline-flex min-h-[44px] cursor-pointer items-center justify-center rounded-[8px] border-[1.5px] border-destaque bg-destaque px-4 text-[15px] font-semibold text-sobre-primaria transition-colors hover:bg-destaque-forte disabled:cursor-not-allowed disabled:opacity-60 ${FOCO}`;
+const BOTAO_PERIGO = `inline-flex min-h-[44px] cursor-pointer items-center justify-center rounded-[8px] border-[1.5px] border-destaque bg-destaque px-4 text-[15px] font-semibold text-sobre-primaria transition-colors hover:border-erro hover:bg-erro disabled:cursor-not-allowed disabled:opacity-60 ${FOCO}`;
 
 interface AcoesTransacaoProps {
   linha: LinhaTransacaoVM;
@@ -23,11 +28,27 @@ interface AcoesTransacaoProps {
   acoes: AcoesTransacoes;
 }
 
+/** Recebe o foco: o botão usado ficou desabilitado durante o envio e o perdeu. */
+function ErroAcao({ erro }: { erro: Erro }) {
+  const paragrafo = useRef<HTMLParagraphElement>(null);
+  useEffect(() => paragrafo.current?.focus(), [erro]);
+  return (
+    <p
+      ref={paragrafo}
+      tabIndex={-1}
+      role="alert"
+      className="m-0 rounded-[8px] border border-erro-borda bg-erro-fundo px-3 py-2 text-texto"
+    >
+      {erro.texto}
+    </p>
+  );
+}
+
 export function AcoesTransacao({ linha, categorias, acoes }: AcoesTransacaoProps) {
   const id = useId();
-  const { definir: definirAviso, focar: focarAviso } = useDefinirAviso();
+  const { definir: definirAviso, limpar: limparAviso, focar: focarAviso } = useDefinirAviso();
   const [pendente, iniciar] = useTransition();
-  const [erroCampo, setErroCampo] = useState<string | null>(null);
+  const [erro, setErro] = useState<Erro | null>(null);
   const [confirmandoExclusao, setConfirmandoExclusao] = useState(false);
   const botaoConfirmar = useRef<HTMLButtonElement>(null);
   const botaoExcluir = useRef<HTMLButtonElement>(null);
@@ -36,10 +57,14 @@ export function AcoesTransacao({ linha, categorias, acoes }: AcoesTransacaoProps
   const moverFoco = useRef<'confirmar' | 'excluir' | null>(null);
 
   function fechar() {
-    setConfirmandoExclusao(false);
-    setErroCampo(null);
-    if (detalhes.current) detalhes.current.open = false;
+    recolher();
     resumo.current?.focus();
+  }
+
+  function recolher() {
+    setConfirmandoExclusao(false);
+    setErro(null);
+    if (detalhes.current) detalhes.current.open = false;
   }
 
   // Foco (WCAG 2.4.3): o botão clicado some ao trocar de passo, então o foco vai para o novo.
@@ -49,24 +74,37 @@ export function AcoesTransacao({ linha, categorias, acoes }: AcoesTransacaoProps
     moverFoco.current = null;
   }, [confirmandoExclusao]);
 
+  function enviar(
+    chamada: () => ReturnType<AcoesTransacoes['excluir']>,
+    padraoOk: string,
+    em: Erro['em'],
+  ) {
+    // Fora da transição, para o resultado anterior sumir já no começo do envio.
+    setErro(null);
+    limparAviso();
+    iniciar(() => executar(chamada, padraoOk, em));
+  }
+
   async function executar(
     chamada: () => ReturnType<AcoesTransacoes['excluir']>,
     padraoOk: string,
-    excluindo = false,
+    em: Erro['em'],
   ) {
-    try {
-      const resultado = await chamada();
-      definirAviso({
-        tipo: resultado.ok ? 'sucesso' : 'erro',
-        texto: mensagemDoResultado(resultado, padraoOk),
-      });
-      if (resultado.ok) {
-        setConfirmandoExclusao(false);
-        if (excluindo) focarAviso();
-      }
-    } catch {
-      definirAviso({ tipo: 'erro', texto: ERRO_ACAO_TRANSACAO });
+    const resultado = await chamada().catch(() => null);
+    if (!resultado?.ok) {
+      const texto = resultado
+        ? mensagemDoResultado(resultado, ERRO_ACAO_TRANSACAO)
+        : ERRO_ACAO_TRANSACAO;
+      // Folha aberta: o erro fica ao lado do botão usado, porque no celular ela cobre o aviso da
+      // lista. Folha fechada durante o envio: só o aviso da lista está à vista.
+      if (detalhes.current?.open) setErro({ em, texto });
+      else definirAviso({ tipo: 'erro', texto: `${linha.descricao}: ${texto}` });
+      return;
     }
+    // O botão usado ficou desabilitado e perdeu o foco (ou a linha sumiu): o aviso o recebe.
+    definirAviso({ tipo: 'sucesso', texto: mensagemDoResultado(resultado, padraoOk) });
+    recolher();
+    focarAviso();
   }
 
   return (
@@ -89,9 +127,10 @@ export function AcoesTransacao({ linha, categorias, acoes }: AcoesTransacaoProps
         Alterar ou excluir
       </summary>
 
-      <div className="fixed inset-x-4 bottom-4 z-20 box-border grid max-h-[80vh] gap-5 overflow-y-auto rounded-[12px] border border-borda bg-superficie p-4 shadow-[0_8px_30px_rgba(0,0,0,0.25)] sm:static sm:z-auto sm:mt-2 sm:max-h-none sm:w-full sm:max-w-[26rem] sm:overflow-visible sm:shadow-none">
+      {/* No celular a folha fica acima da barra de navegação fixa (57 px + 16 px de folga). */}
+      <div className="fixed inset-x-4 bottom-[73px] z-20 box-border grid max-h-[calc(100dvh-89px)] gap-5 overflow-y-auto rounded-[12px] border border-borda bg-superficie p-4 shadow-[0_8px_30px_rgba(0,0,0,0.25)] sm:static sm:z-auto sm:mt-2 sm:max-h-none sm:w-full sm:max-w-[26rem] sm:overflow-visible sm:shadow-none">
         <div className="flex items-start justify-between gap-3">
-          <h3 className="m-0 text-[16px] font-semibold text-texto">{linha.descricao}</h3>
+          <h2 className="m-0 text-[16px] font-semibold text-texto">{linha.descricao}</h2>
           <button type="button" className={BOTAO} onClick={fechar}>
             Fechar
           </button>
@@ -114,12 +153,13 @@ export function AcoesTransacao({ linha, categorias, acoes }: AcoesTransacaoProps
               alcance: texto('alcance'),
             });
             if (!validacao.ok) {
-              setErroCampo(validacao.mensagem);
+              setErro({ em: 'categoria', texto: validacao.mensagem });
               return;
             }
-            setErroCampo(null);
-            iniciar(() =>
-              executar(() => acoes.recategorizar(validacao.entrada), 'Categoria alterada.'),
+            enviar(
+              () => acoes.recategorizar(validacao.entrada),
+              'Categoria alterada.',
+              'categoria',
             );
           }}
         >
@@ -128,6 +168,8 @@ export function AcoesTransacao({ linha, categorias, acoes }: AcoesTransacaoProps
               Nova categoria
             </label>
             <select
+              // `defaultValue` só vale ao montar: categoria mudada por outra linha remonta o campo.
+              key={linha.categoriaId ?? ''}
               id={`${id}-cat`}
               name="categoria"
               defaultValue={linha.categoriaId ?? ''}
@@ -170,14 +212,7 @@ export function AcoesTransacao({ linha, categorias, acoes }: AcoesTransacaoProps
             ))}
           </fieldset>
 
-          {erroCampo ? (
-            <p
-              role="alert"
-              className="m-0 rounded-[8px] border border-erro-borda bg-erro-fundo px-3 py-2 text-texto"
-            >
-              {erroCampo}
-            </p>
-          ) : null}
+          {erro?.em === 'categoria' ? <ErroAcao erro={erro} /> : null}
 
           <div>
             <button type="submit" disabled={pendente} className={BOTAO}>
@@ -187,7 +222,9 @@ export function AcoesTransacao({ linha, categorias, acoes }: AcoesTransacaoProps
         </form>
 
         {linha.podeExcluir ? (
-          <div className="border-t border-borda pt-4">
+          <div className="grid gap-3 border-t border-borda pt-4">
+            {/* Fora da confirmação: a folha pode ter sido fechada e reaberta durante o envio. */}
+            {erro?.em === 'exclusao' ? <ErroAcao erro={erro} /> : null}
             {confirmandoExclusao ? (
               <div className="grid gap-3">
                 <p className="m-0 font-semibold text-texto">
@@ -201,12 +238,10 @@ export function AcoesTransacao({ linha, categorias, acoes }: AcoesTransacaoProps
                     disabled={pendente}
                     className={BOTAO_PERIGO}
                     onClick={() =>
-                      iniciar(() =>
-                        executar(
-                          () => acoes.excluir({ transacaoId: linha.id }),
-                          'Lançamento excluído.',
-                          true,
-                        ),
+                      enviar(
+                        () => acoes.excluir({ transacaoId: linha.id }),
+                        'Lançamento excluído.',
+                        'exclusao',
                       )
                     }
                   >
@@ -218,6 +253,7 @@ export function AcoesTransacao({ linha, categorias, acoes }: AcoesTransacaoProps
                     className={BOTAO}
                     onClick={() => {
                       moverFoco.current = 'excluir';
+                      setErro(null);
                       setConfirmandoExclusao(false);
                     }}
                   >
@@ -229,9 +265,10 @@ export function AcoesTransacao({ linha, categorias, acoes }: AcoesTransacaoProps
               <button
                 ref={botaoExcluir}
                 type="button"
-                className={BOTAO}
+                className={`${BOTAO} justify-self-start`}
                 onClick={() => {
                   moverFoco.current = 'confirmar';
+                  setErro(null);
                   setConfirmandoExclusao(true);
                 }}
               >

@@ -10,6 +10,7 @@ import {
 } from '../../contrato';
 import { TituloPagina } from '../ui/TituloPagina';
 import { CardConferenciaSaldo } from './CardConferenciaSaldo';
+import type { EstadoPreviaTela } from './cenario-demonstracao';
 import { FormularioNovaLinha } from './FormularioNovaLinha';
 import { TabelaLinhasExtraidas } from './TabelaLinhasExtraidas';
 import {
@@ -23,12 +24,7 @@ import type { ResultadoRevisao } from './revisao-acoes';
 // Larguras das barras do recorte ilustrativo (decoração da tela; não são dados do print).
 const BARRAS_RECORTE = ['62%', '48%', '70%', '54%', '66%', '44%', '58%', '72%', '50%'] as const;
 
-/** Uma opção do seletor de cenários de demonstração (só da prévia; fora do contrato). */
-export interface EstadoPreviaTela {
-  href: string;
-  rotulo: string;
-  ativo: boolean;
-}
+export type { EstadoPreviaTela };
 
 /** As ações da tela: a página passa as Server Actions; os testes passam funções falsas. */
 export interface AcoesRevisao {
