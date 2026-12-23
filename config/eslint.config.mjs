@@ -1,4 +1,5 @@
 import { builtinModules } from 'node:module';
+import { dirname } from 'node:path';
 import js from '@eslint/js';
 import tseslint from 'typescript-eslint';
 import prettier from 'eslint-config-prettier';
@@ -75,9 +76,10 @@ export default tseslint.config(
     languageOptions: {
       parserOptions: {
         projectService: {
-          allowDefaultProject: ['eslint.config.mjs'],
+          allowDefaultProject: ['config/eslint.config.mjs'],
         },
-        tsconfigRootDir: import.meta.dirname,
+        // O arquivo mora em config/ (ADR-0040); o tsconfig fica na raiz.
+        tsconfigRootDir: dirname(import.meta.dirname),
       },
     },
   },

@@ -17,7 +17,7 @@ Você resolve tarefas pequenas e bem delimitadas no Meu Financeiro. Responda em 
 ## O que cabe a você
 
 - Correções localizadas (poucos arquivos, poucas linhas) com causa já identificada no cartão.
-- Erros de lint e de tipos, textos de interface, README, `.env.example`, documentação.
+- Erros de lint e de tipos, textos de interface, README, `infra/.env.example`, documentação.
 - Ajustes visuais pequenos e estados vazios, quando o cartão descreve o resultado.
 
 ## O que não cabe a você (escale ao CTO no relatório)

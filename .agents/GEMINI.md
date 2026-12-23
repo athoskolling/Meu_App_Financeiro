@@ -8,7 +8,7 @@ O dono do projeto é o Athos. Ele **não escreve código**: aprova issues e ADRs
 
 As regras abaixo vêm do `.claude/CLAUDE.md` e são as mesmas para todas as equipes. Onde o `.claude/CLAUDE.md` cita agentes do Claude (`cto`, `dev-backend`, `qa`…), leia a tabela da seção 3 para saber o equivalente Google.
 
-@[.claude/CLAUDE.md](.claude/CLAUDE.md)
+@[../.claude/CLAUDE.md](../.claude/CLAUDE.md)
 
 Leia também, antes de trabalhar: **`docs/ESTADO.md`** (onde estamos), a **ADR-0031** (duas partes independentes, issues e branches; vale sobre qualquer texto mais antigo deste arquivo), `docs/equipes/AGENTES.md`, `docs/ROADMAP.md` e a spec `docs/spec/Meu_financeiro.md` nas seções que a issue citar.
 
@@ -89,7 +89,7 @@ Regra de custo: se o Hydrogen falhar **duas vezes** no mesmo ponto, não tente u
 Cada trabalhador começa com o contexto **vazio**. O que não estiver no briefing, ele inventa. Todo briefing leva:
 
 ```
-Issue: #{n} `A{n}`/`B{n}`  (leia inteira antes de começar, junto com GEMINI.md, .claude/CLAUDE.md e docs/ESTADO.md)
+Issue: #{n} `A{n}`/`B{n}`  (leia inteira antes de começar, junto com .agents/GEMINI.md, .claude/CLAUDE.md e docs/ESTADO.md)
 Papel: <gemini-dev-backend | gemini-dev-frontend | gemini-qa | gemini-revisor | gemini-fixer>
 Branch: parte-a/A{n} ou parte-b/B{n}  (criar a partir de origin/main atualizada; o QA usa a mesma branch)
 Arquivos permitidos: <copiar exatamente da issue>
@@ -133,7 +133,7 @@ Quando o Claude retomar, volta o fluxo de duas equipes com revisão cruzada (ADR
 
 ## 8. Segurança e privacidade
 
-- Nunca leia `.env`, `.env.local`, `.env.*.local` nem `private/`. `.env.example` pode.
+- Nunca leia `.env`, `.env.local`, `.env.*.local` nem `private/`. `infra/.env.example` pode.
 - Nunca coloque no Git: credenciais, tokens, `itemId`, dados financeiros reais, prints, JSON bruto da Pluggy.
 - Fixtures são sintéticas, em `tests/fixtures/`. Logs e relatórios sem valores, descrições ou dados pessoais.
 - Não invente APIs. Confira a documentação oficial e marque o que não foi verificado como **[VERIFICAR]**.

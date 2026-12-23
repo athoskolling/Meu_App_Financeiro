@@ -19,10 +19,10 @@ const AREA_A = [
   'src/proxy.ts', // nome do middleware no Next 16
   'src/instrumentation.ts',
   'drizzle/',
-  'drizzle.config.ts',
+  'config/drizzle.config.ts',
   'scripts/',
   'vercel.json',
-  '.env.example',
+  'infra/.env.example',
   'tests/domain/',
   'tests/application/',
   'tests/infrastructure/',
@@ -46,6 +46,7 @@ const ESTRUTURAS_APROVADAS: ReadonlyMap<string, string> = new Map([
   ['contrato-v1', 'ADR-0031'],
   ['contrato-v2', 'ADR-0032'],
   ['ponte-modelos', 'ADR-0036'],
+  ['organizar-raiz', 'ADR-0040'],
 ]);
 
 const AREAS_DE_CODIGO = [...AREA_A, ...AREA_B, ...CONTRATO, 'tests/qa/'];
