@@ -29,8 +29,7 @@ export const OPCOES_ALCANCE: readonly OpcaoAlcance[] = [
 export const ERRO_ACAO_TRANSACAO =
   'Não foi possível confirmar o resultado. Atualize a página para ver o que foi gravado.';
 
-export const TEXTO_EXCLUSAO =
-  'A exclusão é lógica: o lançamento sai da lista e dos totais, mas não é apagado de vez.';
+export const TEXTO_EXCLUSAO = 'O lançamento sai da lista e dos totais, mas não é apagado de vez.';
 
 /** Funções que a página entrega à tela (server actions); a tela não importa o servidor. */
 export interface AcoesTransacoes {

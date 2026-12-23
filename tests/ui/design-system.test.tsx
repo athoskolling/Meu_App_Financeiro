@@ -109,7 +109,7 @@ describe('Cabecalho', () => {
     expect(obterAtributo(botao!.attrs, 'type')).toBe('button');
     expect(obterAtributo(botao!.attrs, 'aria-disabled')).toBe('true');
     expect(obterAtributo(botao!.attrs, 'title')).toBe(
-      'Disponível após a integração com MeuPluggy (E3)',
+      'Disponível quando a conexão com o banco estiver pronta',
     );
   });
 

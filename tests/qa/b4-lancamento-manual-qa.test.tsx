@@ -268,10 +268,19 @@ describe('B4 QA: server action criarLancamentoAcao (critérios 2 e 3, item 6)', 
   });
 
   it('sucesso com redirecionarPara interno: redireciona para ele', async () => {
-    fonteFalsa.criarLancamento.mockResolvedValue({ ok: true, redirecionarPara: '/transacoes' });
+    fonteFalsa.criarLancamento.mockResolvedValue({ ok: true, redirecionarPara: '/contas' });
     await expect(acoes.criarLancamentoAcao(null, formulario({ valor: '1,00' }))).rejects.toThrow(
-      'NEXT_REDIRECT /transacoes',
+      'NEXT_REDIRECT /contas',
     );
+  });
+
+  it('sucesso com destino na própria tela: devolve a confirmação em vez de redirecionar', async () => {
+    const salvo = { ok: true, mensagem: 'Lançamento salvo.', redirecionarPara: '/transacoes' };
+    fonteFalsa.criarLancamento.mockResolvedValue(salvo);
+    expect(await acoes.criarLancamentoAcao(null, formulario({ valor: '1,00' }))).toEqual(salvo);
+    expect(navegacao.redirect).not.toHaveBeenCalled();
+    expect(cache.revalidatePath).toHaveBeenCalledWith('/transacoes');
+    expect(cache.revalidatePath).toHaveBeenCalledWith('/');
   });
 
   it.each(['//evil.com', 'https://evil.com', 'http://evil.com'])(
@@ -543,9 +552,9 @@ describe('B4 QA r3: alvo do foco no erro (alvoDoFocoErro)', () => {
 
 describe('B4 QA r4: revalidação e tratamento de erro da ação (968eef9)', () => {
   it('sucesso com redirecionamento revalida /transacoes e / (painel) antes de redirecionar', async () => {
-    fonteFalsa.criarLancamento.mockResolvedValue({ ok: true, redirecionarPara: '/transacoes' });
+    fonteFalsa.criarLancamento.mockResolvedValue({ ok: true, redirecionarPara: '/contas' });
     await expect(acoes.criarLancamentoAcao(null, formulario({ valor: '1,00' }))).rejects.toThrow(
-      'NEXT_REDIRECT /transacoes',
+      'NEXT_REDIRECT /contas',
     );
     expect(cache.revalidatePath).toHaveBeenCalledWith('/transacoes');
     expect(cache.revalidatePath).toHaveBeenCalledWith('/');
@@ -569,12 +578,12 @@ describe('B4 QA r4: revalidação e tratamento de erro da ação (968eef9)', () 
   });
 
   it('o redirect da ação sai com o digest de redirecionamento (contrato do mock, que imita o Next)', async () => {
-    fonteFalsa.criarLancamento.mockResolvedValue({ ok: true, redirecionarPara: '/transacoes' });
+    fonteFalsa.criarLancamento.mockResolvedValue({ ok: true, redirecionarPara: '/contas' });
     const erro = await acoes
       .criarLancamentoAcao(null, formulario({ valor: '1,00' }))
       .catch((e: unknown) => e);
     expect(erro).toBeInstanceOf(Error);
-    expect(erro).toHaveProperty('digest', 'NEXT_REDIRECT;replace;/transacoes;307;');
+    expect(erro).toHaveProperty('digest', 'NEXT_REDIRECT;replace;/contas;307;');
   });
 
   it('unstable_rethrow do Next relança o redirect (digest NEXT_REDIRECT) e deixa passar TypeError', async () => {
@@ -594,10 +603,10 @@ describe('B4 QA r4: revalidação e tratamento de erro da ação (968eef9)', () 
     expect(() => real.unstable_rethrow(new TypeError('Failed to fetch'))).not.toThrow();
   });
 
-  it('componente: o catch chama unstable_rethrow antes de mostrar a falha (leitura do código)', () => {
+  it('envio do formulário: o catch chama unstable_rethrow antes de mostrar a falha (leitura do código)', () => {
     // Sem jsdom não dá para montar o componente; conferimos a ordem no código-fonte.
     const fonte = readFileSync(
-      new URL('../../src/components/lancamento/FormularioLancamento.tsx', import.meta.url),
+      new URL('../../src/components/lancamento/enviar-lancamento.ts', import.meta.url),
       'utf8',
     );
     expect(fonte).toMatch(/import \{[^}]*unstable_rethrow[^}]*\} from 'next\/navigation'/);
@@ -606,5 +615,15 @@ describe('B4 QA r4: revalidação e tratamento de erro da ação (968eef9)', () 
     const posMensagem = catchBloco.indexOf('Não foi possível confirmar');
     expect(posRethrow).toBeGreaterThan(-1);
     expect(posMensagem).toBeGreaterThan(posRethrow);
+  });
+
+  it('componente: chama a ação só por enviarLancamento, sem catch próprio (leitura do código)', () => {
+    const fonte = readFileSync(
+      new URL('../../src/components/lancamento/FormularioLancamento.tsx', import.meta.url),
+      'utf8',
+    );
+    expect(fonte).toContain('await enviarLancamento(() => acao(null, formData))');
+    expect(fonte.match(/\bacao\(/g)).toHaveLength(1);
+    expect(fonte).not.toMatch(/\bcatch\b/);
   });
 });
