@@ -17,7 +17,10 @@ const CONTA = '11111111-1111-4111-8111-111111111111';
 const CONTA_B = '33333333-3333-4333-8333-333333333333';
 const CAT = '22222222-2222-4222-8222-222222222222';
 const QUALQUER_TEXTO = expect.any(String) as string;
-const STRING_DUPLICADO = expect.stringContaining('não foi duplicado') as string;
+// #278 opção (a): envio igual é compra nova com aviso; a corrida na chave única não grava nada.
+const MENSAGEM_HAVIA_IGUAL = 'Já havia um lançamento igual neste dia; este foi gravado como outro.';
+const MENSAGEM_CORRIDA =
+  'Nada foi gravado: outro lançamento igual foi salvo ao mesmo tempo. Confira em Transações antes de enviar de novo.';
 const hashFalso = (s: string) => `h:${s}`;
 
 interface Falso {
@@ -235,22 +238,30 @@ describe('QA A5: texto, conta, categoria e entradas quebradas', () => {
 });
 
 describe('QA A5: reenvio não duplica', () => {
-  it('mesmo lançamento enviado duas vezes gera uma linha e a segunda diz que já existe', async () => {
+  // #278 opção (a): a expectativa antiga (uma linha e "já existe") foi revogada pelo dono.
+  it('mesmo lançamento enviado duas vezes grava 2 linhas; a segunda vem com o aviso de igual (#278 opção (a))', async () => {
     const f = repoFalso();
     const fonte = fonteComFalso(f);
     const r1 = await fonte.criarLancamento(base);
     const r2 = await fonte.criarLancamento(base);
-    expect(r1).toMatchObject({ ok: true });
-    expect(r2).toMatchObject({ ok: true });
-    expect(f.gravados).toHaveLength(1);
+    expect(r1).toEqual({
+      ok: true,
+      mensagem: 'Lançamento salvo.',
+      redirecionarPara: '/transacoes',
+    });
+    expect(r2).toEqual({ ok: true, mensagem: MENSAGEM_HAVIA_IGUAL });
+    expect(f.gravados).toHaveLength(2);
   });
 
-  it('reenvio com variação de caixa/espaço na descrição não duplica', async () => {
+  // #278 opção (a): variação de caixa/espaço conta como igual, então vira a ocorrência 2.
+  it('reenvio com variação de caixa/espaço na descrição grava 2 linhas, porque conta como igual (#278 opção (a))', async () => {
     const f = repoFalso();
     const fonte = fonteComFalso(f);
     await fonte.criarLancamento(base);
-    await fonte.criarLancamento({ ...base, descricao: '  padaria ' });
-    expect(f.gravados).toHaveLength(1);
+    const r2 = await fonte.criarLancamento({ ...base, descricao: '  padaria ' });
+    expect(r2).toEqual({ ok: true, mensagem: MENSAGEM_HAVIA_IGUAL });
+    expect(f.gravados).toHaveLength(2);
+    expect(f.gravados[0]?.baseKey).toBe(f.gravados[1]?.baseKey);
   });
 
   it('lançamentos diferentes (valor, data, conta ou sinal) não são confundidos', async () => {
@@ -265,7 +276,8 @@ describe('QA A5: reenvio não duplica', () => {
     expect(amounts).toEqual([-123457, -123456, -123456, 123456]);
   });
 
-  it('se a mesma identidade já existe no banco (corrida), o repositório devolve ja_existia e nada duplica', async () => {
+  // #278 opção (a): a corrida na chave única agora é ok:false, com a mensagem nova, e nada é gravado.
+  it('se a mesma identidade já existe no banco (corrida), o repositório devolve ja_existia: ok:false, mensagem de corrida, nada gravado (#278 opção (a))', async () => {
     const f = repoFalso();
     const fonte = fonteComFalso(f);
     // Simula o repositório que não enxergou a linha (contagem 0), mas a chave única já a tem.
@@ -277,7 +289,7 @@ describe('QA A5: reenvio não duplica', () => {
     const f2 = { ...f, repo: repoCego };
     const fonte2 = fonteComFalso(f2);
     const r = await fonte2.criarLancamento(base);
-    expect(r).toMatchObject({ ok: true, mensagem: STRING_DUPLICADO });
+    expect(r).toEqual({ ok: false, mensagem: MENSAGEM_CORRIDA, campos: {} });
     expect(f.gravados).toHaveLength(1);
   });
 });
