@@ -73,7 +73,6 @@ function ListaNavegacao({
 export function Navegacao({ atual }: { atual: string }) {
   return (
     <ListaNavegacao
-      data-alvo="44"
       atual={atual}
       ariaLabel="Principal"
       rolagem="lateral"
@@ -89,7 +88,6 @@ export function Navegacao({ atual }: { atual: string }) {
 export function NavegacaoMobile({ atual }: { atual: string }) {
   return (
     <ListaNavegacao
-      data-alvo="56"
       atual={atual}
       ariaLabel="Navegação principal mobile"
       navClassName="fixed inset-x-0 bottom-0 z-20 flex border-t border-borda bg-superficie sm:hidden"
