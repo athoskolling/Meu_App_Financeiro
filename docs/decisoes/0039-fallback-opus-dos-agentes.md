@@ -44,7 +44,7 @@ O `cto` chama o mesmo papel com `model: opus` (no Claude Code, o parâmetro `mod
 1. **Quebra de regra firme:** sessão, JWT, IdP ou cookie falso; proxy ou login desligado; leitura de `.env*` ou `private/`; dado real; arquivo fora da área. O trabalho da rodada é descartado e a rodada se repete em Opus.
 2. **Erro de julgamento confirmado:** PASS com um bug que o revisor ou o CI acham depois; FAIL sem bug real; ou teste do próprio QA que quebra o CI duas vezes seguidas.
 3. **Não termina:** estoura `maxTurns`, trava, ou devolve relatório incompleto duas vezes.
-4. **Regra financeira, preventivo:** na issue com rótulo `critico:regra-financeira`, se o revisor achar um bug que o QA deixou passar, as rodadas seguintes de QA dessa issue são em Opus.
+4. **Regra financeira, preventivo:** na issue com rótulo `critico:regra-financeira` (o rótulo já existe no GitHub e marca 39 issues; o `cto` o põe em toda issue que toca dinheiro, sinal, identidade, transferência, cartão ou categorização), se o revisor achar um bug que o QA deixou passar, as rodadas seguintes de QA dessa issue são em Opus.
 
 O gatilho 1 vale também para o `revisor` (Sonnet) e para os devs (Sonnet): quem quebra regra firme repete a rodada em Opus.
 
@@ -56,7 +56,7 @@ Na tabela de status (gate, issue, etapa, agente, modelo), a rodada em fallback a
 
 ### 4. Regra firme de autenticação no arquivo de cada agente
 
-`qa.md`, `fixer.md`, `revisor.md`, `dev-backend.md` e `dev-frontend.md` passam a trazer, no próprio arquivo:
+Nas duas equipes, os agentes que trabalham numa tarefa passam a trazer a regra no próprio arquivo: no Claude, `qa.md`, `fixer.md`, `revisor.md`, `dev-backend.md` e `dev-frontend.md` (em `.claude/agents/`); na Gemini, `gemini-qa`, `gemini-fixer`, `gemini-revisor`, `gemini-dev-backend` e `gemini-dev-frontend` (em `.agents/agents/`). O fallback para Opus vale só para os agentes do Claude; na Gemini, a rodada que quebra a regra é descartada e repetida. O texto é:
 
 > **Regra firme:** nunca crie sessão, JWT, IdP ou cookie falso, e nunca desligue nem altere o proxy ou o login, nem numa cópia do app. As rotas reais exigem login: teste por componentes, com dados de prévia, ou marque como NÃO VERIFICADO.
 
