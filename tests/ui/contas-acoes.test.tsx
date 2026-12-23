@@ -23,9 +23,8 @@ vi.mock('../../src/composicao/fonte', () => ({
 import { sincronizarAgoraAcao } from '../../src/app/(app)/contas/acoes';
 import { CardConexoes } from '../../src/components/contas/CardConexoes';
 import { FormSincronizar } from '../../src/components/contas/FormSincronizar';
-import { CONTAS_PREVIA } from '../../src/components/previa/contas';
-import { fontePrevia } from '../../src/components/previa/fonte-previa';
 import { extrairTags, obterAtributo, temAtributo, textoLimpo } from './html';
+import { contasSinteticas, fonteSintetica } from './vm-sinteticos';
 
 describe('B6: sincronizarAgoraAcao e FormSincronizar', () => {
   beforeEach(() => {
@@ -36,20 +35,17 @@ describe('B6: sincronizarAgoraAcao e FormSincronizar', () => {
   it('sincronizarAgoraAcao chama obterFonte().sincronizarAgora({}) e devolve ok e erro', async () => {
     const erroEsperado: ResultadoAcao = {
       ok: false,
-      mensagem: 'A conexão com o Nubank expirou.',
+      mensagem: 'A conexão sintética expirou.',
     };
     const okEsperado: ResultadoAcao = {
       ok: true,
-      mensagem: 'Prévia: nada foi gravado.',
+      mensagem: 'Sincronização sintética concluída.',
     };
     const sincronizarAgora = vi
       .fn()
       .mockResolvedValueOnce(okEsperado)
       .mockResolvedValueOnce(erroEsperado);
-    mockObterFonte.mockResolvedValue({
-      ...fontePrevia,
-      sincronizarAgora,
-    });
+    mockObterFonte.mockResolvedValue(fonteSintetica({ sincronizarAgora }));
 
     const resultadoOk = await sincronizarAgoraAcao();
     const resultadoErro = await sincronizarAgoraAcao();
@@ -65,11 +61,13 @@ describe('B6: sincronizarAgoraAcao e FormSincronizar', () => {
     mockUseActionState.mockReturnValue([null, vi.fn(), false]);
     const acaoCustomizada = vi.fn<() => Promise<ResultadoAcao>>();
 
+    const vm = contasSinteticas();
+
     renderToStaticMarkup(
       <CardConexoes
-        resumoConexoes={CONTAS_PREVIA.resumoConexoes}
-        conexoes={CONTAS_PREVIA.conexoes}
-        notaConexoes={CONTAS_PREVIA.notaConexoes}
+        resumoConexoes={vm.resumoConexoes}
+        conexoes={vm.conexoes}
+        notaConexoes={vm.notaConexoes}
         acaoSincronizar={acaoCustomizada}
       />,
     );
@@ -104,7 +102,7 @@ describe('B6: sincronizarAgoraAcao e FormSincronizar', () => {
 
   it('anuncia a mensagem com role="status" (sem role="alert") quando ok: true', () => {
     mockUseActionState.mockReturnValue([
-      { ok: true, mensagem: 'Prévia: nada foi gravado.' },
+      { ok: true, mensagem: 'Sincronização sintética concluída.' },
       vi.fn(),
       false,
     ]);
@@ -113,14 +111,14 @@ describe('B6: sincronizarAgoraAcao e FormSincronizar', () => {
     const paragrafo = extrairTags(html, 'p')[0];
 
     expect(paragrafo).toBeDefined();
-    expect(textoLimpo(paragrafo!.conteudo)).toBe('Prévia: nada foi gravado.');
+    expect(textoLimpo(paragrafo!.conteudo)).toBe('Sincronização sintética concluída.');
     expect(obterAtributo(paragrafo!.attrs, 'role')).toBe('status');
     expect(html).not.toContain('role="alert"');
   });
 
   it('exibe mensagem em elemento com role="alert" quando ok: false', () => {
     mockUseActionState.mockReturnValue([
-      { ok: false, mensagem: 'A conexão com o Nubank expirou.' },
+      { ok: false, mensagem: 'A conexão sintética expirou.' },
       vi.fn(),
       false,
     ]);
@@ -129,6 +127,6 @@ describe('B6: sincronizarAgoraAcao e FormSincronizar', () => {
     const alerta = extrairTags(html, 'p').find((p) => obterAtributo(p.attrs, 'role') === 'alert');
 
     expect(alerta).toBeDefined();
-    expect(textoLimpo(alerta!.conteudo)).toBe('A conexão com o Nubank expirou.');
+    expect(textoLimpo(alerta!.conteudo)).toBe('A conexão sintética expirou.');
   });
 });

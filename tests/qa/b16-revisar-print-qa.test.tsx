@@ -11,10 +11,12 @@ import {
   executarAcaoRevisao,
   idsParaDescartar,
 } from '../../src/components/importar/revisao-acoes';
+// Só no teste que confere a própria prévia (totalNovas coerente com as linhas nos 4 cenários).
 import { obterRevisarPrintPrevia } from '../../src/components/previa/importar';
 import { obterFonte } from '../../src/composicao/fonte';
 import type { FonteDeDados, RevisarPrintVM } from '../../src/contrato';
-import { extrairTags, obterAtributo, temAtributo, textoLimpo } from '../ui/html';
+import { botaoComInicio, extrairTags, obterAtributo, temAtributo, textoLimpo } from '../ui/html';
+import { REVISAO_SINTETICA, revisaoSintetica } from '../ui/vm-sinteticos';
 
 vi.mock('next/cache', () => ({ revalidatePath: vi.fn() }));
 vi.mock('../../src/composicao/fonte', async (importOriginal) => {
@@ -29,10 +31,6 @@ const LOCAIS = 'src/components/importar/revisao-acoes.ts';
 
 function ler(relativo: string): string {
   return readFileSync(path.join(RAIZ, relativo), 'utf8');
-}
-
-function botao(html: string, inicio: string) {
-  return extrairTags(html, 'button').find((b) => textoLimpo(b.conteudo).startsWith(inicio));
 }
 
 const acoes = {
@@ -116,6 +114,11 @@ describe('B16 QA, achado 2: foco ao abrir e fechar a pergunta de descarte', () =
     expect(alvoDoFocoDescarte(true, false)).toBe('origem');
     expect(alvoDoFocoDescarte(false, false)).toBeNull();
     expect(alvoDoFocoDescarte(true, true)).toBeNull();
+    // A tela renderizada não pega o foco sozinha (veio de tests/ui/revisar-print-b16).
+    const html = renderToStaticMarkup(
+      <TelaRevisarPrint vm={revisaoSintetica('confere')} acoes={acoes} />,
+    );
+    expect(html).not.toMatch(/autofocus/i);
   });
 
   it('sequência abrir, cancelar, abrir, sim: o alvo acompanha cada transição', () => {
@@ -143,11 +146,13 @@ describe('B16 QA, achado 2: foco ao abrir e fechar a pergunta de descarte', () =
   });
 
   it('precondição do BUG B16-1: com nenhuma linha nova, o botão de origem está desabilitado', () => {
-    const base = obterRevisarPrintPrevia('confere');
+    const base = revisaoSintetica('confere');
     const html = renderToStaticMarkup(
       <TelaRevisarPrint vm={{ ...base, totalNovas: 0 }} acoes={acoes} />,
     );
-    expect(temAtributo(botao(html, 'Descartar linhas novas')!.attrs, 'disabled')).toBe(true);
+    expect(temAtributo(botaoComInicio(html, 'Descartar linhas novas')!.attrs, 'disabled')).toBe(
+      true,
+    );
   });
 });
 
@@ -160,12 +165,16 @@ describe('B16 QA, achado 3: a contagem de novas vem do VM', () => {
   });
 
   it('a tela mostra a contagem do VM (7 no VM, 7 no texto), mesmo que as linhas tragam outra coisa', () => {
-    const base = obterRevisarPrintPrevia('confere');
+    const base = revisaoSintetica('confere');
     const html = renderToStaticMarkup(
       <TelaRevisarPrint vm={{ ...base, totalNovas: 7 }} acoes={acoes} />,
     );
-    expect(html).toContain('<strong class="font-semibold text-texto">7</strong> novas');
-    expect(botao(html, 'Descartar linhas novas')).toBeDefined();
+    expect(extrairTags(html, 'span').some((t) => textoLimpo(t.conteudo) === '7 novas')).toBe(true);
+    // Com novas no VM, o descarte fica liberado e sem a explicação de bloqueio (veio de tests/ui/revisar-print-b16).
+    expect(temAtributo(botaoComInicio(html, 'Descartar linhas novas')!.attrs, 'disabled')).toBe(
+      false,
+    );
+    expect(html).not.toContain('Não há linhas novas para descartar.');
   });
 
   it('a tela não conta linhas: nenhum filter ou length sobre linhas para a contagem', () => {
@@ -176,7 +185,7 @@ describe('B16 QA, achado 3: a contagem de novas vem do VM', () => {
 
   it('o VM da prévia tem totalNovas consistente com as linhas em todos os cenários', () => {
     // Já coberto acima; aqui, a regra de que o botão some quando totalNovas é zero.
-    const base: RevisarPrintVM = obterRevisarPrintPrevia('confere');
+    const base: RevisarPrintVM = revisaoSintetica('confere');
     const html = renderToStaticMarkup(
       <TelaRevisarPrint vm={{ ...base, totalNovas: 0 }} acoes={acoes} />,
     );
@@ -187,46 +196,51 @@ describe('B16 QA, achado 3: a contagem de novas vem do VM', () => {
 describe('B16 QA, achado 4: mensagem de bloqueio ligada ao Confirmar', () => {
   it('Confirmar desabilitado aponta para "ajuda-confirmar", cujo texto é a mensagem de bloqueio', () => {
     const html = renderToStaticMarkup(
-      <TelaRevisarPrint vm={obterRevisarPrintPrevia('erro')} acoes={acoes} />,
+      <TelaRevisarPrint vm={revisaoSintetica('erro')} acoes={acoes} />,
     );
-    const confirmar = botao(html, 'Confirmar 5 lançamentos')!;
+    const confirmar = botaoComInicio(html, REVISAO_SINTETICA.rotuloConfirmar)!;
     expect(temAtributo(confirmar.attrs, 'disabled')).toBe(true);
     expect(obterAtributo(confirmar.attrs, 'aria-describedby')).toBe('ajuda-confirmar');
-    expect(html).toMatch(
-      /id="ajuda-confirmar"[^>]*>Corrija a linha em destaque até o saldo conferir\.</,
-    );
+    const ajuda = new RegExp(`id="ajuda-confirmar"[^>]*>${REVISAO_SINTETICA.mensagemBloqueio}<`);
+    expect(html).toMatch(ajuda);
   });
 
   it('Confirmar habilitado não tem aria-describedby', () => {
     const html = renderToStaticMarkup(
-      <TelaRevisarPrint vm={obterRevisarPrintPrevia('confere')} acoes={acoes} />,
+      <TelaRevisarPrint vm={revisaoSintetica('confere')} acoes={acoes} />,
     );
     expect(
-      obterAtributo(botao(html, 'Confirmar 5 lançamentos')!.attrs, 'aria-describedby'),
+      obterAtributo(
+        botaoComInicio(html, REVISAO_SINTETICA.rotuloConfirmar)!.attrs,
+        'aria-describedby',
+      ),
     ).toBeNull();
   });
 
   it('pendente e bloqueado sem mensagem: sem aria-describedby e sem id órfão', () => {
-    const base = obterRevisarPrintPrevia('erro');
+    const base = revisaoSintetica('erro');
     const vm: RevisarPrintVM = {
       ...base,
       confirmacao: {
         status: 'pendente',
         podeConfirmar: false,
-        rotuloBotao: 'Confirmar 5 lançamentos',
+        rotuloBotao: REVISAO_SINTETICA.rotuloConfirmar,
       },
     };
     const html = renderToStaticMarkup(<TelaRevisarPrint vm={vm} acoes={acoes} />);
     expect(
-      obterAtributo(botao(html, 'Confirmar 5 lançamentos')!.attrs, 'aria-describedby'),
+      obterAtributo(
+        botaoComInicio(html, REVISAO_SINTETICA.rotuloConfirmar)!.attrs,
+        'aria-describedby',
+      ),
     ).toBeNull();
     expect(html).not.toContain('id="ajuda-confirmar"');
   });
 
-  it('o id "ajuda-confirmar" aparece uma vez em cada estado da prévia (é único na página)', () => {
-    for (const codigo of ['aguardando', 'erro', 'confere', 'confirmado']) {
+  it('o id "ajuda-confirmar" aparece uma vez em cada cenário (é único na página)', () => {
+    for (const codigo of ['aguardando', 'erro', 'confere', 'confirmado'] as const) {
       const html = renderToStaticMarkup(
-        <TelaRevisarPrint vm={obterRevisarPrintPrevia(codigo)} acoes={acoes} />,
+        <TelaRevisarPrint vm={revisaoSintetica(codigo)} acoes={acoes} />,
       );
       expect(html.match(/id="ajuda-confirmar"/g) ?? [], codigo).toHaveLength(
         codigo === 'aguardando' || codigo === 'erro' ? 1 : 0,
@@ -235,7 +249,7 @@ describe('B16 QA, achado 4: mensagem de bloqueio ligada ao Confirmar', () => {
   });
 
   it('o id "ajuda-descartar" também aparece no máximo uma vez', () => {
-    const base = obterRevisarPrintPrevia('confere');
+    const base = revisaoSintetica('confere');
     const html = renderToStaticMarkup(
       <TelaRevisarPrint vm={{ ...base, totalNovas: 0 }} acoes={acoes} />,
     );
@@ -257,7 +271,7 @@ describe('B16 QA: sem regra financeira nova', () => {
 
 describe('B16 QA: fixtures alterados pelo dev', () => {
   it('a fixture da 4b agora tem totalNovas consistente com a ausência de linhas novas', () => {
-    const base = obterRevisarPrintPrevia('confere');
+    const base = revisaoSintetica('confere');
     const semNovas: RevisarPrintVM = {
       ...base,
       totalNovas: 0,

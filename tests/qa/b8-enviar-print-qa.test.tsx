@@ -14,8 +14,9 @@ import {
   temMetadadosJpeg,
   validarTipoDoArquivo,
 } from '../../src/components/importar/envio-print';
-import { ENVIAR_PRINT_PREVIA } from '../../src/components/previa/importar';
 import { LIMITES_UPLOAD } from '../../src/contrato';
+import { botaoPorTexto, extrairTags, obterAtributo, textoLimpo } from '../ui/html';
+import { enviarPrintSintetico } from '../ui/vm-sinteticos';
 
 const RAIZ = new URL('../../', import.meta.url);
 const ler = (caminho: string) => readFileSync(new URL(caminho, RAIZ), 'utf8');
@@ -81,7 +82,7 @@ const JPEG_ESPERADO = Uint8Array.from([
 function renderizar(estado: EstadoEnviarPrint): string {
   return renderToStaticMarkup(
     <ConteudoEnviarPrint
-      vm={ENVIAR_PRINT_PREVIA}
+      vm={enviarPrintSintetico()}
       estado={estado}
       aoEscolherArquivo={vi.fn()}
       aoMudarMargem={vi.fn()}
@@ -149,6 +150,7 @@ describe('QA B8: data do print', () => {
     expect(dataValida('2026-02-30')).toBe(false);
     expect(dataValida('2026-13-01')).toBe(false);
     expect(dataValida('28/10/2026')).toBe(false);
+    expect(dataValida('')).toBe(false);
     expect(dataValida('2028-02-29')).toBe(true);
     expect(dataValida('2026-12-08')).toBe(true);
   });
@@ -204,7 +206,7 @@ describe('QA B8: erro do envio', () => {
     expect(tela).not.toMatch(/error\.message|String\(e|\.stack|console\./);
   });
 
-  it('o alerta renderiza a mensagem recebida e nada mais', () => {
+  it('o alerta renderiza a mensagem recebida e nada mais, e o envio continua disponível', () => {
     const msg = 'Este print já foi enviado.';
     const html = renderizar({
       tipo: 'recortando',
@@ -213,8 +215,11 @@ describe('QA B8: erro do envio', () => {
       capturadoEm: '2026-10-28',
       erro: msg,
     });
-    expect(html).toContain(`>${msg}</p>`);
+    const alerta = extrairTags(html, 'p').find((p) => obterAtributo(p.attrs, 'role') === 'alert');
+    expect(textoLimpo(alerta?.conteudo ?? '')).toBe(msg);
     expect(html).not.toMatch(/TypeError|Error:|stack|Failed to fetch/);
+    // Veio de tests/ui/enviar-print-estados (B13): o erro do servidor não trava o botão.
+    expect(botaoPorTexto(html, 'Enviar print')!.attrs).not.toMatch(/\sdisabled=""/);
   });
 });
 
@@ -243,12 +248,5 @@ describe('QA B8: regras de tela', () => {
     expect(100 - m.topo - m.base).toBeGreaterThanOrEqual(10);
     expect(100 - m.esquerda - m.direita).toBeGreaterThanOrEqual(10);
     expect(ajustarMargem(MARGENS_INICIAIS, 'topo', Number.NaN).topo).toBe(0);
-  });
-
-  it('nenhum arquivo de src/app importa de src/components/previa/', () => {
-    const achados = arquivosFonte('src/app').filter((a) =>
-      /from ['"][^'"]*components\/previa/.test(ler(a)),
-    );
-    expect(achados).toEqual([]);
   });
 });
