@@ -46,6 +46,7 @@ const ESTRUTURAS_APROVADAS: ReadonlyMap<string, string> = new Map([
   ['contrato-v1', 'ADR-0031'],
   ['contrato-v2', 'ADR-0032'],
   ['ponte-modelos', 'ADR-0036'],
+  ['organizar-raiz', 'ADR-0040'],
 ]);
 
 const AREAS_DE_CODIGO = [...AREA_A, ...AREA_B, ...CONTRATO, 'tests/qa/'];

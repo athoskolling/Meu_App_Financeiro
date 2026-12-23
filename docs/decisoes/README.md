@@ -47,6 +47,7 @@ Cada decisão relevante vira um arquivo `NNNN-titulo.md` com contexto, decisão 
 | 0037 | Dependências do extrator do Caju: `@anthropic-ai/sdk` (`vision`) e `tesseract.js` (`local`), só no servidor; OpenAI fora até emenda (proposta) | `0037-dependencias-do-extrator-caju.md` (#168 `A33`) |
 | 0038 | Mesclador de prints do Caju: ordem canônica, igualdade de linhas, âncora mínima de 3 (ou 2 com hora), ambiguidade vai para a revisão e aviso de lacuna (aceita; Emenda 1 proposta) | `0038-mesclador-de-prints-caju.md` (#169 `A34`) |
 | 0039 | Opus como fallback dos agentes (Haiku e Sonnet) quando há quebra de regra firme, erro de julgamento confirmado ou rodada que não termina; regra firme de autenticação no arquivo de cada agente (aceita) | `0039-fallback-opus-dos-agentes.md` (pedido do dono) |
+| 0040 | Organizar a raiz: configs em `config/`, docker e `.env.example` em `infra/`, `CHANGELOG` em `docs/`, `GEMINI.md` em `.agents/` (aceita) | `0040-organizar-a-raiz.md` (pedido do dono) |
 
 ## Adiadas, com prazo
 
