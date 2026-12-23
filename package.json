@@ -16,6 +16,7 @@
     "format": "prettier --write .",
     "format:check": "prettier --check .",
     "acompanhar": "node tools/ponte/acompanhar.ts",
+    "projeto": "node tools/github/projeto.ts",
     "test:integracao": "vitest run tests/integration"
   },
   "devDependencies": {
