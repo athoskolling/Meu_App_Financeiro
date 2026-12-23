@@ -108,10 +108,6 @@ export function temAtributo(attrs: string, nome: string): boolean {
   return regex.test(attrs);
 }
 
-export function extrairClasses(attrs: string): string[] {
-  return (obterAtributo(attrs, 'class') ?? '').split(/\s+/).filter(Boolean);
-}
-
 export function extrairLinks(html: string) {
   return extrairTags(html, 'a').map(({ attrs, conteudo }) => ({
     href: obterAtributo(attrs, 'href'),
