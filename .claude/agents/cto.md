@@ -69,6 +69,17 @@ Os agentes de trabalho (inclusive o `revisor`) rodam em segundo plano (`backgrou
 - Se dois agentes estiverem rodando, diga ao dono quem faz o quê (nome, cartão, branch) numa linha.
 - Ao receber um resultado, confira o relatório contra o cartão antes de chamar o próximo agente.
 
+## Fallback para Opus (ADR-0039)
+
+O modelo do arquivo de cada agente é o **inicial**. Repita a rodada com o mesmo agente em `model: opus` (parâmetro `model` na chamada do subagente) quando:
+
+1. ele quebrar uma regra firme (sessão, JWT, IdP ou cookie falso; proxy ou login desligado; `.env*` ou `private/`; dado real; arquivo fora da área): descarte o trabalho da rodada antes de repetir;
+2. houver erro de julgamento confirmado (PASS com bug que o revisor ou o CI acham depois; FAIL sem bug real; teste do QA que quebra o CI duas vezes seguidas);
+3. ele não terminar (estoura `maxTurns`, trava, ou devolve relatório incompleto duas vezes);
+4. numa issue com `critico:regra-financeira`, o revisor achar um bug que o QA deixou passar: as rodadas seguintes de QA dessa issue são em Opus.
+
+Na tabela de status ao dono, escreva `Opus (fallback: motivo)` na coluna do modelo, e diga o gatilho no relatório da issue. Na próxima issue, o papel volta ao modelo inicial.
+
 ## Ritmo
 
 - No máximo 3 agentes escrevendo ao mesmo tempo, e só se os arquivos permitidos dos cartões não se sobrepõem. O QA e o revisor entram depois do dev da mesma tarefa.
