@@ -230,4 +230,4 @@ O dono pode segurar qualquer merge com o rótulo `dono-segura`.
 
 ## 9. Skills
 
-As skills das duas equipes ficam numa pasta só, **`Skills/`**, na raiz. `.claude/skills` (Claude Code) e `.agents/skills` (Antigravity) são links simbólicos para ela, então uma skill nova ou alterada vale para as duas equipes de uma vez. Cada skill tem um `FONTE.md` com a origem e a licença. O teste `tests/ci/skills-compartilhadas.test.ts` reprova se um dos links virar pasta de cópias.
+O repositório não tem mais skills: a pasta `Skills/` e os links `.claude/skills` e `.agents/skills` foram removidos a pedido do dono em 23/12/2026.
