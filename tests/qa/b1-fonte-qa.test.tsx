@@ -31,8 +31,6 @@ vi.mock('../../src/composicao/fonte', () => ({
 import AppLayout, { dynamic as appLayoutDynamic } from '../../src/app/(app)/layout';
 import PaginaPainel from '../../src/app/(app)/page';
 import PaginaTransacoes from '../../src/app/(app)/transacoes/page';
-import PaginaContas from '../../src/app/(app)/contas/page';
-import PaginaImportar from '../../src/app/(app)/importar/page';
 import PaginaRevisarPrint from '../../src/app/(app)/importar/revisar/page';
 import { lerIdParametro, lerMesParametro, lerTextoParametro } from '../../src/app/(app)/parametros';
 import { ResumoMes } from '../../src/components/painel/ResumoMes';
@@ -153,6 +151,7 @@ describe('QA B1: Isolamento estático (direto e indireto) e invariantes visuais'
       );
 
       expect(html).toContain(cabecalho.rotuloStatus);
+      expect(html).toContain('Ok');
       expect(html).not.toContain('Prévia visual com dados fictícios');
       expect(
         extrairTags(html, 'div').some((d) => obterAtributo(d.attrs, 'role') === 'status'),
@@ -177,6 +176,11 @@ describe('QA B1: Isolamento estático (direto e indireto) e invariantes visuais'
     mockObterFonte.mockResolvedValueOnce(casoPreviaSemFlag.fonte);
     const htmlPrevia = renderToStaticMarkup(await AppLayout({ children: <div>Previa</div> }));
     expect(htmlPrevia).toContain('Prévia visual com dados fictícios.');
+    // Veio de tests/ui/b1-fonte-navegacao (B13): em prévia, o Sincronizar fica indisponível.
+    const sync = extrairTags(htmlPrevia, 'button').find(
+      (b) => textoLimpo(b.conteudo) === 'Sincronizar agora',
+    );
+    expect(obterAtributo(sync!.attrs, 'aria-disabled')).toBe('true');
   });
 });
 
@@ -343,17 +347,6 @@ describe('QA B1: Sanitização de parâmetros e proteção contra entradas malfo
 
     await PaginaRevisarPrint();
     expect(espioes.revisarPrint).toHaveBeenLastCalledWith({ importId: undefined });
-  });
-
-  it('PaginaContas e PaginaImportar consultam obterFonte() em modo real sem depender de previa', async () => {
-    const { fonte, espioes } = criarFonteFalsa('real');
-    mockObterFonte.mockResolvedValue(fonte);
-
-    await PaginaContas();
-    await PaginaImportar();
-
-    expect(espioes.contas).toHaveBeenCalledTimes(1);
-    expect(espioes.enviarPrint).toHaveBeenCalledTimes(1);
   });
 });
 

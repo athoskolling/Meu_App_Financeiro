@@ -6,7 +6,6 @@ import { ConteudoEnviarPrint } from '../../src/components/importar/ConteudoEnvia
 import type { EstadoEnviarPrint } from '../../src/components/importar/ConteudoEnviarPrint';
 import {
   ajustarMargem,
-  cabeNoLimite,
   dataValida,
   hojeEmSaoPaulo,
   MARGENS_INICIAIS,
@@ -116,13 +115,6 @@ describe('QA B8: tipo de arquivo', () => {
 });
 
 describe('QA B8: tamanho máximo', () => {
-  it('aceita até a folga do envio (4.400.000) e recusa um byte acima (B15)', () => {
-    expect(LIMITES_UPLOAD.bytesMaximo).toBe(4_500_000);
-    expect(cabeNoLimite(4_400_000)).toBe(true);
-    expect(cabeNoLimite(4_400_001)).toBe(false);
-    expect(cabeNoLimite(10_000_000)).toBe(false);
-  });
-
   it('a fonte de preparação confere o limite antes de devolver o JPEG', () => {
     const fonte = ler('src/components/importar/preparar-imagem.ts');
     expect(fonte).toMatch(/cabeNoLimite\(limpo\.length\)/);

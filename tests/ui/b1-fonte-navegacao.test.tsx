@@ -10,7 +10,7 @@ import type {
   TransacoesVM,
 } from '../../src/contrato';
 import { fontePrevia } from '../../src/components/previa/fonte-previa';
-import { extrairLinks, extrairTags, obterAtributo, textoLimpo } from './html';
+import { extrairLinks, extrairTags, obterAtributo } from './html';
 
 const { mockObterFonte } = vi.hoisted(() => ({
   mockObterFonte: vi.fn<() => Promise<FonteDeDados>>(),
@@ -20,13 +20,10 @@ vi.mock('../../src/composicao/fonte', () => ({
   obterFonte: mockObterFonte,
 }));
 
-import AppLayout from '../../src/app/(app)/layout';
 import PaginaPainel from '../../src/app/(app)/page';
 import PaginaTransacoes from '../../src/app/(app)/transacoes/page';
 import PaginaContas from '../../src/app/(app)/contas/page';
 import PaginaImportar from '../../src/app/(app)/importar/page';
-import PaginaRevisarPrint from '../../src/app/(app)/importar/revisar/page';
-import { TelaTransacoes } from '../../src/components/transacoes/TelaTransacoes';
 
 interface FonteFalsaOpcoes {
   modo: 'previa' | 'real';
@@ -82,59 +79,6 @@ function criarFonteFalsa(opcoes: FonteFalsaOpcoes) {
   };
 }
 
-describe('B1: AppLayout e FaixaPrevia controlados pelo modo da FonteDeDados', () => {
-  beforeEach(() => {
-    mockObterFonte.mockReset();
-  });
-
-  it('oculta FaixaPrevia e usa cabeçalho da fonte quando fonte.modo === "real"', async () => {
-    const { fonte, espioes } = criarFonteFalsa({
-      modo: 'real',
-      cabecalho: { rotuloStatus: 'Sincronizado hoje, 09:40' },
-    });
-    mockObterFonte.mockResolvedValue(fonte);
-
-    const html = renderToStaticMarkup(
-      await AppLayout({ children: <p>Conteúdo interno de teste</p> }),
-    );
-    const botaoSync = extrairTags(html, 'button').find(
-      (b) => textoLimpo(b.conteudo) === 'Sincronizar agora',
-    );
-
-    expect(espioes.cabecalho).toHaveBeenCalledTimes(1);
-    expect(html).toContain('Sincronizado hoje, 09:40');
-    expect(html).toContain('Conteúdo interno de teste');
-    expect(html).not.toContain('Prévia visual com dados fictícios');
-    expect(extrairTags(html, 'div').some((d) => obterAtributo(d.attrs, 'role') === 'status')).toBe(
-      false,
-    );
-    expect(botaoSync).toBeDefined();
-    expect(obterAtributo(botaoSync!.attrs, 'aria-disabled')).toBeNull();
-  });
-
-  it('exibe FaixaPrevia e marca botão de sincronização como em prévia quando fonte.modo === "previa"', async () => {
-    const { fonte, espioes } = criarFonteFalsa({
-      modo: 'previa',
-      cabecalho: { rotuloStatus: 'Sincronizado hoje, 06:12' },
-    });
-    mockObterFonte.mockResolvedValue(fonte);
-
-    const html = renderToStaticMarkup(await AppLayout({ children: <p>Conteúdo prévia</p> }));
-    const botaoSync = extrairTags(html, 'button').find(
-      (b) => textoLimpo(b.conteudo) === 'Sincronizar agora',
-    );
-
-    expect(espioes.cabecalho).toHaveBeenCalledTimes(1);
-    expect(html).toContain('Sincronizado hoje, 06:12');
-    expect(html).toContain('Prévia visual com dados fictícios.');
-    expect(extrairTags(html, 'div').some((d) => obterAtributo(d.attrs, 'role') === 'status')).toBe(
-      true,
-    );
-    expect(botaoSync).toBeDefined();
-    expect(obterAtributo(botaoSync!.attrs, 'aria-disabled')).toBe('true');
-  });
-});
-
 describe('B1: Páginas assíncronas delegam à obterFonte() e renderizam links de mês do VM', () => {
   beforeEach(() => {
     mockObterFonte.mockReset();
@@ -163,29 +107,6 @@ describe('B1: Páginas assíncronas delegam à obterFonte() e renderizam links d
     expect(obterAtributo(linkAnterior?.attrs ?? '', 'href')).toBe('/?mes=2026-07');
     expect(obterAtributo(linkProximo?.attrs ?? '', 'href')).toBe('/?mes=2026-09');
   });
-
-  it.each([
-    { rotulo: 'mês 13', mes: '2026-13' },
-    { rotulo: 'mês 00', mes: '2026-00' },
-    { rotulo: 'texto solto', mes: 'outubro' },
-    { rotulo: 'espaços extras', mes: ' 2026-09 ' },
-    { rotulo: 'array', mes: ['2026-09'] },
-    { rotulo: 'prototype key', mes: '__proto__' },
-    { rotulo: 'XSS', mes: '<script>alert(1)</script>' },
-  ])(
-    'PaginaPainel descarta ?mes inválido ($rotulo) chamando fonte.painel(undefined)',
-    async ({ mes }) => {
-      const { fonte, espioes } = criarFonteFalsa({ modo: 'real' });
-      mockObterFonte.mockResolvedValue(fonte);
-
-      const html = renderToStaticMarkup(
-        await PaginaPainel({ searchParams: Promise.resolve({ mes }) }),
-      );
-
-      expect(espioes.painel).toHaveBeenCalledWith(undefined);
-      expect(html).not.toContain('<script>');
-    },
-  );
 
   it('PaginaTransacoes repassa mes, conta, categoria e busca e renderiza links de mês do VM', async () => {
     const base = await fontePrevia.transacoes({});
@@ -224,20 +145,6 @@ describe('B1: Páginas assíncronas delegam à obterFonte() e renderizam links d
     expect(links.find((l) => l.texto === 'Próximo mês')?.href).toBe('/transacoes?mes=2026-09');
   });
 
-  it('TelaTransacoes não renderiza a navegação de meses quando o VM não traz links', async () => {
-    const base = await fontePrevia.transacoes({});
-    const vmSemLinks: TransacoesVM = {
-      ...base,
-      hrefMesAnterior: undefined,
-      hrefMesSeguinte: undefined,
-    };
-
-    const html = renderToStaticMarkup(<TelaTransacoes vm={vmSemLinks} />);
-
-    expect(html).not.toContain('Navegação entre meses');
-    expect(html).not.toContain('Ver mês anterior');
-  });
-
   it('PaginaContas chama fonte.contas() e renderiza o ViewModel entregue', async () => {
     const base = await fontePrevia.contas();
     const vmCustomizado: ContasPatrimonioVM = {
@@ -270,31 +177,5 @@ describe('B1: Páginas assíncronas delegam à obterFonte() e renderizam links d
     expect(espioes.enviarPrint).toHaveBeenCalledTimes(1);
     expect(html).toContain('Último print real: 21 out.');
     expect(html).toContain('Selecionar print real');
-  });
-
-  it('PaginaRevisarPrint repassa o importId para fonte.revisarPrint()', async () => {
-    const base = await fontePrevia.revisarPrint({ importId: 'confere' });
-    const vmCustomizado: RevisarPrintVM = {
-      ...base,
-      importId: 'imp-99',
-      subtitulo: 'Importação imp-99 pronta para conferência.',
-    };
-    const { fonte, espioes } = criarFonteFalsa({ modo: 'real', revisarPrint: vmCustomizado });
-    mockObterFonte.mockResolvedValue(fonte);
-
-    const html = renderToStaticMarkup(
-      await PaginaRevisarPrint({
-        searchParams: Promise.resolve({ importId: 'imp-99' }),
-      }),
-    );
-
-    expect(espioes.revisarPrint).toHaveBeenCalledWith({ importId: 'imp-99' });
-    expect(html).toContain('Importação imp-99 pronta para conferência.');
-    expect(html).not.toContain('Prévia dos estados:');
-
-    await PaginaRevisarPrint({
-      searchParams: Promise.resolve({ importId: ['erro'] }),
-    });
-    expect(espioes.revisarPrint).toHaveBeenLastCalledWith({ importId: undefined });
   });
 });

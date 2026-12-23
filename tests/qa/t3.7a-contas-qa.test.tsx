@@ -1,9 +1,8 @@
 import { describe, expect, it } from 'vitest';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { BlocoPatrimonio } from '../../src/components/contas/BlocoPatrimonio';
-import { ListaContas } from '../../src/components/contas/ListaContas';
 import { CardConexoes } from '../../src/components/contas/CardConexoes';
-import type { EstadoSelo, PatrimonioResumoVM } from '../../src/contrato';
+import type { PatrimonioResumoVM } from '../../src/contrato';
 import { extrairTags, obterAtributo } from '../ui/html';
 
 function criarVmPatrimonio(parcial: Partial<PatrimonioResumoVM>): PatrimonioResumoVM {

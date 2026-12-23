@@ -96,8 +96,10 @@ afterEach(() => {
 });
 
 describe('B15 QA: limite de bytes do envio (cabeNoLimite)', () => {
+  // Único lugar do limite do print (B13): saíram as cópias de b8, b10 e tests/ui/enviar-print-estados.
   it('o limite de envio é 4.400.000 e fica abaixo do limite do contrato', () => {
     expect(LIMITE_ENVIO_BYTES).toBe(4_400_000);
+    expect(LIMITES_UPLOAD.bytesMaximo).toBe(4_500_000);
     expect(LIMITE_ENVIO_BYTES).toBeLessThan(LIMITES_UPLOAD.bytesMaximo);
   });
 

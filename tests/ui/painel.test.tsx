@@ -1,5 +1,13 @@
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import { renderToStaticMarkup } from 'react-dom/server';
+import type { FonteDeDados } from '../../src/contrato';
+
+// O teste da página usa uma fonte simulada, para provar que a página monta todos os blocos com
+// o VM que recebe (e não só que ela abre).
+const pagina = vi.hoisted(() => ({ fonte: null as FonteDeDados | null }));
+vi.mock('../../src/composicao/fonte', () => ({
+  obterFonte: () => Promise.resolve(pagina.fonte!),
+}));
 import PaginaPainel, { metadata } from '../../src/app/(app)/page';
 import { ResumoMes } from '../../src/components/painel/ResumoMes';
 import { GraficoGastoDiario } from '../../src/components/painel/GraficoGastoDiario';
@@ -24,6 +32,7 @@ import {
   temAtributo,
   textoLimpo,
 } from './html';
+import { fonteSintetica } from './vm-sinteticos';
 
 // Dados sintéticos: a tela é testada com o que a fonte entrega, não com a prévia.
 const DIAS_DO_MES: DiaGastoVM[] = Array.from({ length: 31 }, (_, i) => ({
@@ -108,12 +117,21 @@ const RESUMO: ResumoPainelVM = {
 };
 
 describe('T4.3a: Tela Painel e componentes puros', () => {
-  it('smoke: a página Painel tem título e um único h1 com a fonte padrão', async () => {
+  it('página: título, um único h1 e os 5 blocos montados com o VM da fonte', async () => {
     expect(metadata.title).toBe('Painel · Meu Financeiro');
+    pagina.fonte = fonteSintetica({ painel: () => Promise.resolve(RESUMO) });
 
     const html = await renderPagina(PaginaPainel());
+    const grafico = extrairTags(html, 'div').find((d) => obterAtributo(d.attrs, 'role') === 'img');
 
     expect(extrairTags(html, 'h1')).toHaveLength(1);
+    expect(textoLimpo(extrairTags(html, 'h1')[0]!.conteudo)).toBe(RESUMO.mesTitulo);
+    expect(obterAtributo(grafico?.attrs ?? '', 'aria-label')).toBe(RESUMO.descricaoGraficoDiario);
+    expect(html).toContain('Categoria Sintética A');
+    expect(html).toContain('Últimas movimentações');
+    expect(html).toContain('Loja Sintética');
+    expect(html).toContain('Contas conferidas');
+    expect(html).toContain('Conta Sintética Um');
   });
 
   it('1. resumo do mês: título, subtítulo, sobrou/entrou/saiu e links de mês e caixinhas', () => {

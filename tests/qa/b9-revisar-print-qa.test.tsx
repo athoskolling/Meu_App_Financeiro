@@ -101,27 +101,6 @@ describe('B9 QA: estados da prévia (4 cenários demonstráveis)', () => {
       expect(textoLimpo(atual[0]!.conteudo)).toBe(rotulo);
     }
   });
-
-  it('aguardando e erro: Confirmar desabilitado e motivo de bloqueio visível', async () => {
-    for (const codigo of ['aguardando', 'erro']) {
-      const html = await renderPagina(codigo);
-      const confirmar = botaoComInicio(html, 'Confirmar 5 lançamentos');
-      expect(temAtributo(confirmar!.attrs, 'disabled')).toBe(true);
-      expect(html).toContain('Corrija a linha em destaque até o saldo conferir.');
-    }
-  });
-
-  it('confere: Confirmar habilitado; confirmado: sem Confirmar e com resumo final', async () => {
-    const confere = await renderPagina('confere');
-    expect(temAtributo(botaoComInicio(confere, 'Confirmar 5 lançamentos')!.attrs, 'disabled')).toBe(
-      false,
-    );
-
-    const confirmado = await renderPagina('confirmado');
-    expect(botaoComInicio(confirmado, 'Confirmar')).toBeUndefined();
-    expect(confirmado).toContain('data-resumo-final');
-    expect(confirmado).toContain('5 lançamentos confirmados e gravados.');
-  });
 });
 
 describe('B9 QA: o estado de confirmação vem do VM, não é recalculado na tela', () => {
@@ -159,12 +138,6 @@ describe('B9 QA: o estado de confirmação vem do VM, não é recalculado na tel
 });
 
 describe('B9 QA: resumo final (regra do CTO sobre B9-QA-3)', () => {
-  it('usa o resumoFinal do VM quando ele vem', async () => {
-    const html = await renderPagina('confirmado');
-    expect(html).toContain('lidas · 5 novas · 2 já existentes · 1 corrigida');
-  });
-
-  // Regra do CTO: a tela não monta texto de totais. O resumo vem pronto do VM, com J (corrigidas).
   it('(a) com o VM da prévia confirmado, o resumo exibido traz "corrig" (J)', () => {
     const html = renderToStaticMarkup(<TelaRevisarPrint vm={revisaoSintetica('confirmado')} />);
     const resumo = html.match(/data-resumo-final[^>]*>([^<]*)</)?.[1] ?? '';

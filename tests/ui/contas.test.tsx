@@ -1,5 +1,13 @@
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import { renderToStaticMarkup } from 'react-dom/server';
+import type { FonteDeDados } from '../../src/contrato';
+
+// O teste da página usa uma fonte simulada, para provar que a página monta todos os blocos com
+// o VM que recebe (e não só que ela abre).
+const pagina = vi.hoisted(() => ({ fonte: null as FonteDeDados | null }));
+vi.mock('../../src/composicao/fonte', () => ({
+  obterFonte: () => Promise.resolve(pagina.fonte!),
+}));
 import PaginaContas, { metadata } from '../../src/app/(app)/contas/page';
 import { BlocoPatrimonio } from '../../src/components/contas/BlocoPatrimonio';
 import { ListaContas } from '../../src/components/contas/ListaContas';
@@ -22,6 +30,7 @@ import {
   temAtributo,
   textoLimpo,
 } from './html';
+import { contasSinteticas, fonteSintetica } from './vm-sinteticos';
 
 // Dados sintéticos: a tela é testada com o que a fonte entrega, não com a prévia.
 const PATRIMONIO: PatrimonioResumoVM = {
@@ -89,12 +98,30 @@ const CONEXOES: ConexaoBancoVM[] = [
 const NOTA_CONEXOES = 'Sincronizar atualiza as contas sintéticas.';
 
 describe('T3.7a: Tela Contas e patrimônio (/contas) e componentes puros', () => {
-  it('smoke: a página Contas tem título e um único h1', async () => {
+  it('página: título, um único h1 e os blocos montados com o VM da fonte', async () => {
     expect(metadata.title).toBe('Contas · Meu Financeiro');
+    pagina.fonte = fonteSintetica({
+      contas: () =>
+        Promise.resolve(
+          contasSinteticas({
+            ...PATRIMONIO,
+            contas: CONTAS,
+            caixinhas: CAIXINHAS,
+            conexoes: CONEXOES,
+            notaConexoes: NOTA_CONEXOES,
+            backupMensagem: 'Backup sintético da página.',
+          }),
+        ),
+    });
 
     const html = await renderPagina(PaginaContas());
 
     expect(extrairTags(html, 'h1')).toHaveLength(1);
+    expect(html).toContain(PATRIMONIO.patrimonioFormatado);
+    expect(html).toContain('Conta Sintética A');
+    expect(html).toContain('Caixinha Sintética 1');
+    expect(html).toContain('Banco Sintético A');
+    expect(html).toContain('Backup sintético da página.');
   });
 
   it('1. BlocoPatrimonio: patrimônio, totais por tipo, barra com aria-label e ressalva', () => {

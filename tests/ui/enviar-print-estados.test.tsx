@@ -9,7 +9,6 @@ import {
   ajustarMargem,
   ERRO_GRANDE,
   ERRO_REDE,
-  cabeNoLimite,
   calcularAreaRecorte,
   lerResultadoEnvio,
   maximoDaMargem,
@@ -138,10 +137,6 @@ describe('B15: limite do envio, 413, erro de preparo e memória', () => {
     readFileSync(new URL(`../../${caminho}`, import.meta.url), 'utf8');
 
   it('JPEG entre 4.400.001 e 4.500.000 bytes é recusado e recomprimido', async () => {
-    expect(cabeNoLimite(4_400_000)).toBe(true);
-    expect(cabeNoLimite(4_400_001)).toBe(false);
-    expect(cabeNoLimite(4_500_000)).toBe(false);
-
     // Com um canvas de mentira: a 1ª qualidade gera 4.450.000 bytes, a 2ª cabe.
     const tamanhos = [4_450_000, 1_000_000];
     const jpeg = (n: number) => {

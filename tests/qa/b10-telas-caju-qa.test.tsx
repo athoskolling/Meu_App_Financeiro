@@ -15,11 +15,9 @@ import type {
 import {
   ERRO_GRANDE,
   ERRO_REDE,
-  LIMITE_ENVIO_BYTES,
   MARGENS_INICIAIS,
   ajustarMargem,
   calcularAreaRecorte,
-  cabeNoLimite,
   dataValida,
   hojeEmSaoPaulo,
   lerResultadoEnvio,
@@ -38,8 +36,8 @@ import {
   PRINT_CAJU_DADOS_PREVIA,
 } from '../../src/components/previa/dados';
 import { LIMITES_UPLOAD, ROTAS } from '../../src/contrato';
-import { extrairTags, temAtributo, textoLimpo } from '../ui/html';
-import { REVISAO_SINTETICA, revisaoSintetica, type CenarioRevisao } from '../ui/vm-sinteticos';
+import { extrairTags, temAtributo } from '../ui/html';
+import { revisaoSintetica } from '../ui/vm-sinteticos';
 
 const RAIZ = process.cwd();
 
@@ -103,26 +101,6 @@ const ACOES_FALSAS: AcoesRevisao = {
 // ---------------------------------------------------------------------------------------------
 
 describe('B10 QA critério 1: limite do envio no navegador', () => {
-  it('o limite do navegador é 4.400.000 bytes e fica abaixo do limite do contrato', () => {
-    expect(LIMITE_ENVIO_BYTES).toBe(4_400_000);
-    expect(LIMITE_ENVIO_BYTES).toBeLessThan(LIMITES_UPLOAD.bytesMaximo);
-  });
-
-  it('a fronteira: 4.400.000 cabe, 4.400.001 não, 0 cabe', () => {
-    expect(cabeNoLimite(0)).toBe(true);
-    expect(cabeNoLimite(4_400_000)).toBe(true);
-    expect(cabeNoLimite(4_400_001)).toBe(false);
-  });
-
-  it('propriedade: cabe se e só se o tamanho é <= 4.400.000 (2.000 valores sorteados e fronteiras)', () => {
-    const rnd = gerador(20260412);
-    const casos = [4_399_999, 4_400_000, 4_400_001, 4_500_000, 4_500_001, 1, 0];
-    for (let i = 0; i < 2000; i++) casos.push(inteiroEntre(rnd, 0, 9_000_000));
-    for (const n of casos) {
-      expect(cabeNoLimite(n)).toBe(n <= 4_400_000);
-    }
-  });
-
   it('quando nenhuma combinação de qualidade e escala cabe, o preparo devolve null (nada sai do navegador)', async () => {
     // Todo JPEG "gerado" pelo canvas tem 5 MB: nenhuma das 20 tentativas (4 escalas x 5 qualidades) cabe.
     const chamadas: { escala: number; qualidade: number }[] = [];
@@ -267,46 +245,6 @@ describe('B10 QA critério 2: saldo divergente bloqueia a confirmação', () => 
       CONFERENCIA_PRINT_DADOS.diferencaErroCentavos,
     );
     expect(CONFERENCIA_PRINT_DADOS.diferencaErroCentavos).toBe(diferencaNasLinhas);
-  });
-
-  it('a tela só libera o Confirmar quando o VM diz podeConfirmar (aguardando e erro bloqueiam; confere libera)', () => {
-    const acoes = ACOES_FALSAS;
-    const esperado: Record<string, boolean | 'sem-botao'> = {
-      aguardando: true,
-      erro: true,
-      confere: false,
-      confirmado: 'sem-botao',
-    };
-    for (const [codigo, bloqueado] of Object.entries(esperado)) {
-      const vm = revisaoSintetica(codigo as CenarioRevisao);
-      const html = renderToStaticMarkup(
-        <TelaRevisarPrint
-          vm={vm}
-          acoes={acoes}
-          estadosPrevia={obterEstadosPreviaRevisao(codigo)}
-        />,
-      );
-      const botoes = extrairTags(html, 'button').filter((b) =>
-        textoLimpo(b.conteudo).startsWith('Confirmar'),
-      );
-      if (bloqueado === 'sem-botao') {
-        expect(botoes.length, codigo).toBe(0);
-        continue;
-      }
-      expect(botoes.length, codigo).toBe(1);
-      expect(temAtributo(botoes[0]!.attrs, 'disabled'), `${codigo} desabilitado`).toBe(bloqueado);
-    }
-  });
-
-  it('saldo diverge: o motivo aparece na tela e o botão aponta para ele (aria-describedby)', () => {
-    const acoes = ACOES_FALSAS;
-    const html = renderToStaticMarkup(
-      <TelaRevisarPrint vm={revisaoSintetica('erro')} acoes={acoes} />,
-    );
-    expect(html).toContain('id="ajuda-confirmar"');
-    expect(html).toContain('aria-describedby="ajuda-confirmar"');
-    expect(html).toContain(REVISAO_SINTETICA.mensagemBloqueio);
-    expect(html).toContain('Sintético: diferença de R$ 1,00.');
   });
 
   it('a interface não calcula saldo: os componentes de revisão não importam o domínio', () => {

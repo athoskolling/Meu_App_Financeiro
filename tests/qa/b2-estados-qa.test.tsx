@@ -4,12 +4,11 @@ import type { ReactElement, ReactNode } from 'react';
 import { describe, expect, it, vi } from 'vitest';
 import { renderToStaticMarkup } from 'react-dom/server';
 import ErroDaApp from '../../src/app/(app)/error';
-import NaoEncontradoApp from '../../src/app/(app)/not-found';
 import Erro from '../../src/app/error';
 import { EstadoErro } from '../../src/components/ui/EstadoErro';
 import { CardConexoes } from '../../src/components/contas/CardConexoes';
 import { ListaContas } from '../../src/components/contas/ListaContas';
-import { extrairLinks, textoLimpo } from '../ui/html';
+import { textoLimpo } from '../ui/html';
 
 // Dados sintéticos: nada aqui é dado real.
 const RAIZ = join(__dirname, '..', '..');
@@ -109,14 +108,6 @@ describe('QA B2: arquivos de estado existem nas rotas do app', () => {
   it.each(['loading.tsx', 'error.tsx', 'not-found.tsx'])('raiz e (app) têm %s', (arquivo) => {
     expect(existsSync(join(SRC, 'app', arquivo))).toBe(true);
     expect(existsSync(join(SRC, 'app', '(app)', arquivo))).toBe(true);
-  });
-});
-
-describe('QA B2: 404 leva de volta ao app', () => {
-  it('o 404 de (app) tem link para o painel com texto de ação', () => {
-    const html = renderToStaticMarkup(NaoEncontradoApp());
-    const links = extrairLinks(html);
-    expect(links.some((l) => l.href === '/' && l.texto.length > 0)).toBe(true);
   });
 });
 

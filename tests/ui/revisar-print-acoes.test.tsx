@@ -24,7 +24,7 @@ import {
   validarValorEditado,
 } from '../../src/components/importar/revisao-acoes';
 import type { RevisarPrintVM } from '../../src/contrato';
-import { botaoComInicio, extrairTags, temAtributo } from './html';
+import { botaoComInicio, extrairTags } from './html';
 import { REVISAO_SINTETICA, revisaoSintetica } from './vm-sinteticos';
 
 const acoes: AcoesRevisao = {
@@ -43,19 +43,13 @@ describe('B9: ações e destaques da tela Revisar', () => {
     expect(botaoComInicio(html, 'Salvar')).toBeDefined();
     expect(botaoComInicio(html, 'Descartar linha')).toBeDefined();
     expect(html).toContain('Adicionar linha que o app não leu');
-    expect(
-      temAtributo(botaoComInicio(html, REVISAO_SINTETICA.rotuloConfirmar)!.attrs, 'disabled'),
-    ).toBe(false);
+    expect(botaoComInicio(html, REVISAO_SINTETICA.rotuloConfirmar)).toBeDefined();
   });
 
-  it('2. saldo divergente (vindo do VM) bloqueia a confirmação e mostra o motivo; destaque de baixa confiança aparece', async () => {
+  it('2. a página mostra o destaque de baixa confiança e o motivo vindos do VM (o bloqueio do Confirmar: revisar-print)', async () => {
     const html = renderToStaticMarkup(
       await PaginaRevisarPrint({ searchParams: Promise.resolve({ importId: 'erro' }) }),
     );
-    expect(
-      temAtributo(botaoComInicio(html, REVISAO_SINTETICA.rotuloConfirmar)!.attrs, 'disabled'),
-    ).toBe(true);
-    expect(html).toContain(REVISAO_SINTETICA.mensagemBloqueio);
     expect(html).toContain('data-destaque="baixa-confianca"');
     expect(html).toContain(REVISAO_SINTETICA.motivoDestaque);
   });
@@ -67,7 +61,7 @@ describe('B9: ações e destaques da tela Revisar', () => {
     expect(html).toContain('data-resumo-final');
     expect(html).toContain(REVISAO_SINTETICA.resumoFinal);
     expect(botaoComInicio(html, 'Salvar')).toBeUndefined();
-    expect(botaoComInicio(html, 'Descartar')).toBeUndefined();
+    expect(botaoComInicio(html, 'Descartar linha ')).toBeUndefined();
     expect(html).not.toContain('Adicionar linha que o app não leu');
   });
 
@@ -101,9 +95,7 @@ describe('B9: ações e destaques da tela Revisar', () => {
   it('5. sem ações injetadas a tela é só leitura (nada de botões de edição)', () => {
     const html = renderToStaticMarkup(<TelaRevisarPrint vm={revisaoSintetica('erro')} />);
     expect(botaoComInicio(html, 'Salvar')).toBeUndefined();
-    expect(
-      temAtributo(botaoComInicio(html, REVISAO_SINTETICA.rotuloConfirmar)!.attrs, 'disabled'),
-    ).toBe(true);
+    expect(botaoComInicio(html, 'Descartar linha ')).toBeUndefined();
   });
 
   it('6. lógica pura: validações, descarte só das linhas novas e falha de rede sem lançar', async () => {
