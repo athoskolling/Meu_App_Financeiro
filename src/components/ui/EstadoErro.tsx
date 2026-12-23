@@ -26,6 +26,7 @@ export function EstadoErro({ aoTentarDeNovo }: EstadoErroProps) {
       </p>
       <p className="mt-1 mb-0 text-[14px] text-texto-suave">Tente de novo em alguns instantes.</p>
       <button
+        data-alvo="48"
         type="button"
         onClick={aoTentarDeNovo}
         className="mt-5 inline-flex min-h-[48px] cursor-pointer items-center justify-center rounded-[8px] border-0 bg-primaria px-6 text-[16px] font-semibold text-sobre-primaria transition-opacity hover:opacity-95"

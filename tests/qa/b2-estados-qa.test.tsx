@@ -6,8 +6,6 @@ import { renderToStaticMarkup } from 'react-dom/server';
 import ErroDaApp from '../../src/app/(app)/error';
 import Erro from '../../src/app/error';
 import { EstadoErro } from '../../src/components/ui/EstadoErro';
-import { CardConexoes } from '../../src/components/contas/CardConexoes';
-import { ListaContas } from '../../src/components/contas/ListaContas';
 import { textoLimpo } from '../ui/html';
 
 // Dados sintéticos: nada aqui é dado real.
@@ -42,7 +40,23 @@ function acharElemento(no: ReactNode, tipo: string): ReactElement | undefined {
   return acharElemento(el.props?.children, tipo);
 }
 
-describe('QA B2: erro não vaza detalhe técnico', () => {
+describe('QA B2: erro da fonte com mensagem útil e sem detalhe técnico', () => {
+  it('EstadoErro mostra mensagem em português e botão "Tentar de novo", sem código HTTP', () => {
+    const html = renderToStaticMarkup(<EstadoErro aoTentarDeNovo={() => {}} />);
+
+    expect(html).toContain('Não foi possível carregar esta tela');
+    expect(html).toContain('A fonte de dados não respondeu agora.');
+    expect(html).toContain('Tente de novo em alguns instantes.');
+    expect(html).not.toContain('Error 500');
+    expect(html).not.toContain('500');
+  });
+
+  it('o boundary usa retry quando o Next.js 16.3+ entrega essa função', () => {
+    const retry = vi.fn();
+    const elemento = ErroDaApp({ reset: vi.fn(), retry });
+    expect((elemento.props as { aoTentarDeNovo: () => void }).aoTentarDeNovo).toBe(retry);
+  });
+
   const erroTecnico = Object.assign(
     new Error('connect ECONNREFUSED 10.0.0.7:5432 user=financeiro_app password=segredo-falso'),
     { digest: '3141592653' },
@@ -121,25 +135,10 @@ describe('QA B2: fronteira de camadas da interface', () => {
 
   it('componentes e páginas não importam domínio, banco, Supabase nem módulos do Node', () => {
     const proibido =
-      /from\s+['"](?:[^'"]*\/domain\/|[^'"]*lib\/database|@supabase\/|node:|fs['"]|fs\/)/;
+      /from\s+['"](?:[^'"]*\/domain\/|[^'"]*lib\/database|@supabase\/|drizzle-orm|node:|fs['"]|fs\/)/;
     const infratores = arquivosUi
       .filter((a) => proibido.test(lerFonte(a)))
       .map((a) => relative(RAIZ, a));
     expect(infratores).toEqual([]);
-  });
-});
-
-describe('QA B2: estado vazio com ação', () => {
-  it('lista de contas vazia não deixa a tela sem saída (mensagem com o que fazer)', () => {
-    const html = renderToStaticMarkup(<ListaContas contas={[]} />);
-    expect(textoLimpo(html)).toMatch(/Quando uma conexão bancária for adicionada/);
-  });
-
-  // Achado B2-01 (corrigido): lista vazia usa EstadoVazio.
-  it('conexões vazias usam estado vazio desenhado (EstadoVazio), não texto solto', () => {
-    const html = renderToStaticMarkup(
-      <CardConexoes resumoConexoes="Nenhuma conexão" conexoes={[]} notaConexoes="" />,
-    );
-    expect(html).toContain('Nenhuma conexão configurada.');
   });
 });

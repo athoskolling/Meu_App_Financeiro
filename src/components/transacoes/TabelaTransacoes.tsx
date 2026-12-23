@@ -37,7 +37,8 @@ export function TabelaTransacoes({
   }
 
   const tabela = (
-    <div className="overflow-x-auto">
+    // data-rolagem="lateral": a tabela larga rola de lado, sem alargar a página.
+    <div data-rolagem="lateral" className="overflow-x-auto">
       <table className="w-full min-w-[760px] border-collapse">
         <thead>
           <tr className="text-left text-[14px] text-texto-suave">
@@ -74,6 +75,7 @@ export function TabelaTransacoes({
               <td className="px-3 py-3.5 align-top text-texto">{linha.categoria}</td>
               <td className="px-3 py-3.5 align-top text-texto">{linha.conta}</td>
               <td
+                data-estado={linha.tipo}
                 className={`py-3.5 pr-0 pl-3 text-right align-top font-semibold whitespace-nowrap ${CLASSE_VALOR_MOVIMENTACAO[linha.tipo]}`}
               >
                 {linha.valorFormatado}

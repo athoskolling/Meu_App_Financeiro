@@ -22,7 +22,10 @@ export function FormularioNovaLinha({ ocupado, aoAdicionar }: FormularioNovaLinh
 
   return (
     <details ref={detalhes} className="mt-5 rounded-[12px] border border-borda px-4 py-2">
-      <summary className="flex min-h-[44px] cursor-pointer items-center font-semibold text-texto focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-destaque">
+      <summary
+        data-alvo="44"
+        className="flex min-h-[44px] cursor-pointer items-center font-semibold text-texto focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-destaque"
+      >
         Adicionar linha que o app não leu
       </summary>
       <form
@@ -55,6 +58,7 @@ export function FormularioNovaLinha({ ocupado, aoAdicionar }: FormularioNovaLinh
             Data
           </label>
           <input
+            data-alvo="44"
             id="nova-data"
             name="data"
             type="date"
@@ -67,6 +71,7 @@ export function FormularioNovaLinha({ ocupado, aoAdicionar }: FormularioNovaLinh
             Descrição
           </label>
           <input
+            data-alvo="44"
             id="nova-descricao"
             name="descricao"
             type="text"
@@ -79,6 +84,7 @@ export function FormularioNovaLinha({ ocupado, aoAdicionar }: FormularioNovaLinh
             Valor
           </label>
           <input
+            data-alvo="44"
             id="nova-valor"
             name="valor"
             type="text"
@@ -98,6 +104,7 @@ export function FormularioNovaLinha({ ocupado, aoAdicionar }: FormularioNovaLinh
         ) : null}
         <div className="sm:col-span-3">
           <button
+            data-alvo="44"
             type="submit"
             disabled={ocupado}
             className="min-h-[44px] cursor-pointer rounded-[8px] border-[1.5px] border-borda-campo bg-transparent px-5 text-[15px] font-semibold text-texto transition-colors hover:bg-superficie-sutil focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-destaque disabled:cursor-not-allowed disabled:opacity-60"

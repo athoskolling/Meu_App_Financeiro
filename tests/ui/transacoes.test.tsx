@@ -1,5 +1,8 @@
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import { renderToStaticMarkup } from 'react-dom/server';
+import { createRoot } from 'react-dom/client';
+import { flushSync } from 'react-dom';
+import { criarDomFalso } from './mini-dom';
 import PaginaTransacoes, { metadata } from '../../src/app/(app)/transacoes/page';
 import { BarraFiltros } from '../../src/components/transacoes/BarraFiltros';
 import { TelaTransacoes } from '../../src/components/transacoes/TelaTransacoes';
@@ -267,5 +270,157 @@ describe('T4.4a: Tela Transações (/transacoes)', () => {
     );
     const linkLimpar = extrairLinks(htmlVazio).find((l) => l.texto === 'Limpar filtros');
     expect(linkLimpar?.href).toBe('/transacoes?mes=2026-09');
+  });
+
+  it('1d. o valor de cada linha diz o tipo: receita, despesa ou fora dos gastos', () => {
+    const tipos = ['receita', 'despesa', 'fora_dos_gastos'] as const;
+    const base = vmSintetico().linhas[0]!;
+    const linhas = tipos.map((tipo) => ({ ...base, id: tipo, tipo, valorFormatado: `R$ ${tipo}` }));
+    const html = renderTela(vmSintetico({ linhas }));
+    const celulas = extrairTags(html, 'td').filter((td) => obterAtributo(td.attrs, 'data-estado'));
+
+    expect(
+      celulas.map((td) => [obterAtributo(td.attrs, 'data-estado'), textoLimpo(td.conteudo)]),
+    ).toEqual(tipos.map((tipo) => [tipo, `R$ ${tipo}`]));
+  });
+
+  // Os campos são não controlados: sem a `key` do formulário, o que sobrou na tela continuaria
+  // valendo depois de o filtro da URL mudar.
+  it('8. ao trocar o filtro, o que foi digitado e não enviado é zerado; sem troca, fica', async () => {
+    const { documento, janela, raiz } = criarDomFalso();
+    vi.stubGlobal('window', janela);
+    vi.stubGlobal('document', documento);
+    try {
+      const tela = createRoot(raiz as unknown as Element);
+      const mostrar = (filtroConta?: string) =>
+        flushSync(() =>
+          tela.render(
+            <BarraFiltros
+              opcoesConta={[CONTA_NUBANK]}
+              opcoesCategoria={[]}
+              filtroConta={filtroConta}
+              filtroBusca="uber"
+            />,
+          ),
+        );
+      const busca = () => raiz.porId('f-busca')!;
+
+      mostrar();
+      expect(busca().value).toBe('uber');
+      busca().value = 'digitado sem enviar';
+      mostrar();
+      expect(busca().value).toBe('digitado sem enviar');
+      mostrar('nubank-conta');
+      expect(busca().value).toBe('uber');
+      flushSync(() => tela.unmount());
+      // O agendador do React ainda roda uma tarefa que lê `window`.
+      await new Promise((ok) => setImmediate(ok));
+    } finally {
+      vi.unstubAllGlobals();
+    }
+  });
+
+  // Mês e busca vindas da URL também fazem parte da `key` do formulário (B17): o que foi digitado e
+  // não enviado é zerado quando qualquer um deles muda. O teste 8 acima só cobre a conta.
+  it('8b. ao mudar o mês da URL, o que foi digitado e não enviado é zerado; sem troca, fica', async () => {
+    const { documento, janela, raiz } = criarDomFalso();
+    vi.stubGlobal('window', janela);
+    vi.stubGlobal('document', documento);
+    try {
+      const tela = createRoot(raiz as unknown as Element);
+      const mostrar = (mes: string) =>
+        flushSync(() =>
+          tela.render(
+            <BarraFiltros
+              opcoesConta={[CONTA_NUBANK]}
+              opcoesCategoria={[]}
+              filtroBusca="uber"
+              mes={mes}
+            />,
+          ),
+        );
+      const busca = () => raiz.porId('f-busca')!;
+
+      mostrar('2026-09');
+      expect(busca().value).toBe('uber');
+      busca().value = 'digitado no mês 09';
+      mostrar('2026-09');
+      expect(busca().value).toBe('digitado no mês 09');
+      mostrar('2026-10');
+      expect(busca().value).toBe('uber');
+      flushSync(() => tela.unmount());
+      // O agendador do React ainda roda uma tarefa que lê `window`.
+      await new Promise((ok) => setImmediate(ok));
+    } finally {
+      vi.unstubAllGlobals();
+    }
+  });
+
+  it('8c. ao mudar a busca vinda da URL, o que foi digitado e não enviado é zerado', async () => {
+    const { documento, janela, raiz } = criarDomFalso();
+    vi.stubGlobal('window', janela);
+    vi.stubGlobal('document', documento);
+    try {
+      const tela = createRoot(raiz as unknown as Element);
+      const mostrar = (filtroBusca: string) =>
+        flushSync(() =>
+          tela.render(
+            <BarraFiltros
+              opcoesConta={[CONTA_NUBANK]}
+              opcoesCategoria={[]}
+              filtroBusca={filtroBusca}
+              mes="2026-10"
+            />,
+          ),
+        );
+      const busca = () => raiz.porId('f-busca')!;
+
+      mostrar('uber');
+      busca().value = 'digitado sem enviar';
+      mostrar('uber');
+      expect(busca().value).toBe('digitado sem enviar');
+      mostrar('');
+      expect(busca().value).toBe('');
+      flushSync(() => tela.unmount());
+      // O agendador do React ainda roda uma tarefa que lê `window`.
+      await new Promise((ok) => setImmediate(ok));
+    } finally {
+      vi.unstubAllGlobals();
+    }
+  });
+
+  it('8d. ao mudar a categoria da URL, o que foi digitado e não enviado é zerado; sem troca, fica', async () => {
+    const { documento, janela, raiz } = criarDomFalso();
+    vi.stubGlobal('window', janela);
+    vi.stubGlobal('document', documento);
+    try {
+      const tela = createRoot(raiz as unknown as Element);
+      const mostrar = (filtroCategoria?: string) =>
+        flushSync(() =>
+          tela.render(
+            <BarraFiltros
+              opcoesConta={[CONTA_NUBANK]}
+              opcoesCategoria={[CATEGORIA_MERCADO]}
+              filtroCategoria={filtroCategoria}
+              filtroBusca="uber"
+              mes="2026-10"
+            />,
+          ),
+        );
+      const busca = () => raiz.porId('f-busca')!;
+
+      mostrar();
+      expect(busca().value).toBe('uber');
+      busca().value = 'digitado sem enviar';
+      mostrar();
+      expect(busca().value).toBe('digitado sem enviar');
+      mostrar('cat-mercado');
+      expect(busca().value).toBe('uber');
+      flushSync(() => tela.unmount());
+      // O agendador do React ainda roda uma tarefa que lê `window`.
+      await new Promise((ok) => setImmediate(ok));
+    } finally {
+      vi.unstubAllGlobals();
+    }
   });
 });

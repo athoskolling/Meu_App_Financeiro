@@ -59,6 +59,7 @@ export default async function PaginaEntrar({ searchParams }: PaginaEntrarProps) 
 
           <form method="post" action={ROTAS.entrar} className="mt-5">
             <button
+              data-alvo="48"
               type="submit"
               className="min-h-[48px] w-full cursor-pointer rounded-[8px] border-0 bg-primaria px-4 text-[16px] font-semibold text-sobre-primaria transition-opacity hover:opacity-95"
             >

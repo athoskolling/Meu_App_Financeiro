@@ -58,6 +58,8 @@ export function CardContasConferidas({ contasConferidas, pendencias }: CardConta
             return (
               <li
                 key={pendencia.id}
+                // Tom da pendência: aviso | neutro.
+                data-estado={pendencia.destaque}
                 className={
                   isAviso
                     ? 'rounded-lg bg-aviso-fundo px-3.5 py-3 text-aviso-texto'
@@ -66,6 +68,7 @@ export function CardContasConferidas({ contasConferidas, pendencias }: CardConta
               >
                 <p className="m-0">{pendencia.mensagem}</p>
                 <Link
+                  data-alvo="44"
                   href={pendencia.href}
                   className={`inline-flex min-h-[44px] items-center font-semibold hover:underline ${
                     isAviso ? 'text-aviso-texto' : 'text-destaque'

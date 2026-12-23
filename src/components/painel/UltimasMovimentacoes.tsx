@@ -13,6 +13,7 @@ export function UltimasMovimentacoes({
       <div className="flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1">
         <h2 className="font-titulo text-[24px] font-semibold text-texto">Últimas movimentações</h2>
         <Link
+          data-alvo="44"
           href={hrefTransacoes()}
           className="inline-flex min-h-[44px] items-center font-medium text-destaque hover:underline"
         >
@@ -43,6 +44,7 @@ export function UltimasMovimentacoes({
                 {mov.badge ? <BadgeMovimentacao texto={mov.badge} /> : null}
               </span>
               <span
+                data-estado={mov.tipo}
                 className={`text-right font-semibold whitespace-nowrap ${CLASSE_VALOR_MOVIMENTACAO[mov.tipo]}`}
               >
                 {mov.valorFormatado}

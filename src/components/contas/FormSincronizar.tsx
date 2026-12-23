@@ -26,6 +26,7 @@ export function FormSincronizar({
     <div className={className}>
       <form action={acaoForm}>
         <button
+          data-alvo="44"
           type="submit"
           disabled={pendente}
           className={`inline-flex min-h-[44px] items-center justify-center rounded-lg border-[1.5px] px-4 text-[14px] font-semibold ${

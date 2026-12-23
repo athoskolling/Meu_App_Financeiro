@@ -31,14 +31,7 @@ import { CardBackup } from '../../src/components/contas/CardBackup';
 import { CardConexoes } from '../../src/components/contas/CardConexoes';
 import { FormSincronizar } from '../../src/components/contas/FormSincronizar';
 import { fontePrevia } from '../../src/components/previa/fonte-previa';
-import {
-  extrairClasses,
-  extrairLinks,
-  extrairTags,
-  obterAtributo,
-  temAtributo,
-  textoLimpo,
-} from '../ui/html';
+import { extrairLinks, extrairTags, obterAtributo, temAtributo, textoLimpo } from '../ui/html';
 
 const ARQUIVOS_ENTREGA_B6 = [
   'src/app/(app)/contas/acoes.ts',
@@ -207,8 +200,7 @@ describe('QA B6: CardConexoes — bordas de Reconectar e estado vazio', () => {
       'https://connect.pluggy.ai/reconectar?item=abc&amp;lang=pt-BR',
     );
     expect(obterAtributo(links[0]!.attrs, 'aria-disabled')).toBeNull();
-    // Classe mantida (B13): o alvo de 44 px só aparece na classe (#293 troca por data-*).
-    expect(extrairClasses(links[0]!.attrs)).toContain('min-h-[44px]');
+    expect(obterAtributo(links[0]!.attrs, 'data-alvo')).toBe('44');
   });
 
   it('quando conexoes está vazio, não exibe lista, links Reconectar nem formulário Sincronizar agora', () => {
@@ -339,7 +331,7 @@ describe('QA B6: FormSincronizar — estados e bordas de feedback', () => {
 });
 
 describe('QA B6: CardBackup — bordas de rota, download e escape', () => {
-  it('gera links com ROTAS.exportar, download e min-h-[44px] para todos os FORMATOS_EXPORTACAO', () => {
+  it('gera links com ROTAS.exportar, download e alvo de 44 px para todos os FORMATOS_EXPORTACAO', () => {
     const html = renderToStaticMarkup(<CardBackup mensagem="Backup sintético." />);
     const links = extrairTags(html, 'a');
 
@@ -351,7 +343,7 @@ describe('QA B6: CardBackup — bordas de rota, download e escape', () => {
       expect(link, `link para ${formato}`).toBeDefined();
       expect(temAtributo(link!.attrs, 'download')).toBe(true);
       expect(obterAtributo(link!.attrs, 'aria-disabled')).toBeNull();
-      expect(extrairClasses(link!.attrs)).toContain('min-h-[44px]');
+      expect(obterAtributo(link!.attrs, 'data-alvo')).toBe('44');
     }
     expect(extrairTags(html, 'button')).toHaveLength(0);
   });

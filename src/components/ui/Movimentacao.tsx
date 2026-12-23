@@ -1,5 +1,6 @@
 import type { TipoMovimentacao } from '../../contrato';
 
+/** O elemento que mostra o valor leva `data-estado`: receita | despesa | fora_dos_gastos. */
 export const CLASSE_VALOR_MOVIMENTACAO: Record<TipoMovimentacao, string> = {
   receita: 'text-confere',
   despesa: 'text-texto',

@@ -163,6 +163,7 @@ describe('T3.7a: Tela Contas e patrimônio (/contas) e componentes puros', () =>
 
     const htmlVazio = renderToStaticMarkup(<ListaContas contas={[]} />);
     expect(htmlVazio).toContain('Nenhuma conta cadastrada.');
+    expect(htmlVazio).toContain('Quando uma conexão bancária for adicionada');
     expect(extrairTags(htmlVazio, 'ul')).toHaveLength(0);
   });
 
@@ -211,6 +212,27 @@ describe('T3.7a: Tela Contas e patrimônio (/contas) e componentes puros', () =>
     expect(obterAtributo(botaoSincronizar!.attrs, 'type')).toBe('submit');
     expect(extrairTags(html, 'form')).toHaveLength(1);
     expect(html).not.toContain('E3');
+  });
+
+  it('4b. CardConexoes: a conexão expirada se distingue da ativa', () => {
+    const html = renderToStaticMarkup(
+      <CardConexoes
+        resumoConexoes="x"
+        conexoes={[
+          { id: 'a', instituicao: 'Banco A', statusTexto: 'Em dia', expirada: false },
+          { id: 'b', instituicao: 'Banco B', statusTexto: 'Expirou', expirada: true },
+        ]}
+        notaConexoes=""
+      />,
+    );
+    const estados = extrairTags(html, 'span')
+      .filter((s) => obterAtributo(s.attrs, 'data-estado'))
+      .map((s) => [textoLimpo(s.conteudo), obterAtributo(s.attrs, 'data-estado')]);
+
+    expect(estados).toEqual([
+      ['Em dia', 'ativa'],
+      ['Expirou', 'expirada'],
+    ]);
   });
 
   it('5. CardBackup: seção Backup e links de download JSON e CSV pelo contrato, sem botão', () => {

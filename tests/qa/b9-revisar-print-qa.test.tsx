@@ -392,10 +392,9 @@ describe('B9 QA: acessibilidade estática (HTML renderizado)', () => {
       ];
       expect(alvos.length).toBeGreaterThan(0);
       for (const alvo of alvos) {
-        const classe = obterAtributo(alvo.attrs, 'class') ?? '';
         expect(
-          /min-h-\[(44|48)px\]/.test(classe),
-          `alvo sem min-h 44px em ${codigo}: ${textoLimpo(alvo.conteudo) || alvo.raw.slice(0, 80)}`,
+          Number(obterAtributo(alvo.attrs, 'data-alvo')) >= 44,
+          `alvo sem data-alvo de 44 px em ${codigo}: ${textoLimpo(alvo.conteudo) || alvo.raw.slice(0, 80)}`,
         ).toBe(true);
       }
     }

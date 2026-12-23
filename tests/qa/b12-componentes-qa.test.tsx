@@ -1,6 +1,5 @@
 // QA da B12 (issue #205): mesma aparência de antes, componentes novos em src/components/ui/
-// e nenhum código de tarefa no texto visível. As classes esperadas estão fixadas aqui (vieram do
-// HTML renderizado de origin/main antes da B12), sem depender de outro worktree.
+// e nenhum código de tarefa no texto visível.
 import { describe, expect, it, vi } from 'vitest';
 import { renderToStaticMarkup } from 'react-dom/server';
 import AppLayout from '../../src/app/(app)/layout';
@@ -14,36 +13,25 @@ import { fontePrevia } from '../../src/components/previa/fonte-previa';
 import { BotaoIndisponivel } from '../../src/components/ui/BotaoIndisponivel';
 import { BotaoSecundario } from '../../src/components/ui/BotaoSecundario';
 import { PaginaNaoEncontrada } from '../../src/components/ui/PaginaNaoEncontrada';
-import {
-  botaoPorTexto,
-  extrairClasses,
-  extrairTags,
-  linkPorTexto,
-  obterAtributo,
-  textoLimpo,
-} from '../ui/html';
+import { botaoPorTexto, extrairTags, linkPorTexto, obterAtributo, textoLimpo } from '../ui/html';
 
 vi.mock('next/cache', () => ({ revalidatePath: vi.fn(), revalidateTag: vi.fn() }));
 
 const MOTIVO_NOVO = 'Disponível quando a conexão com o banco estiver pronta';
 
-// B13: as listas de classes saíram (a aparência não é testada por classe). Fica só o alvo de
-// toque de 44 px dos botões e links, porque a classe é o único sinal do tamanho (pedido de
-// data-* para a Parte B).
-const ALVO_44 = 'min-h-[44px]';
-
 const searchVazio = Promise.resolve({});
 
-describe('B12 QA: semântica e alvo de toque (sem listas de classes, B13)', () => {
+describe('B12 QA: semântica e alvo de toque (atributos, não classes)', () => {
   it('Cabecalho fora da prévia (B7): o botão envia o formulário de sincronizar e não parece indisponível', () => {
     const html = renderToStaticMarkup(<Cabecalho statusSincronizacao="Sincronizado hoje" />);
     const botao = botaoPorTexto(html, 'Sincronizar agora')!;
     // Classes do formulário de Contas, o mesmo botão.
-    expect(extrairClasses(botao.attrs)).toContain(ALVO_44);
+    expect(obterAtributo(botao.attrs, 'data-alvo')).toBe('44');
     expect(obterAtributo(botao.attrs, 'type')).toBe('submit');
     expect(extrairTags(html, 'form').some((f) => f.conteudo.includes('Sincronizar agora'))).toBe(
       true,
     );
+    expect(obterAtributo(botao.attrs, 'data-estado')).toBeNull();
     expect(obterAtributo(botao.attrs, 'aria-disabled')).toBeNull();
     expect(obterAtributo(botao.attrs, 'title')).toBeNull();
     expect(obterAtributo(botao.attrs, 'aria-describedby')).toBeNull();
@@ -54,7 +42,7 @@ describe('B12 QA: semântica e alvo de toque (sem listas de classes, B13)', () =
       <Cabecalho statusSincronizacao="Sincronizado hoje" emPrevia={true} />,
     );
     const botao = botaoPorTexto(html, 'Sincronizar agora')!;
-    expect(extrairClasses(botao.attrs)).toContain(ALVO_44);
+    expect(obterAtributo(botao.attrs, 'data-alvo')).toBe('44');
     expect(obterAtributo(botao.attrs, 'type')).toBe('button');
     expect(obterAtributo(botao.attrs, 'aria-disabled')).toBe('true');
     expect(obterAtributo(botao.attrs, 'title')).toBe(MOTIVO_NOVO);
@@ -64,7 +52,7 @@ describe('B12 QA: semântica e alvo de toque (sem listas de classes, B13)', () =
   it('Cabecalho real (AppLayout em prévia): botão Sincronizar agora indisponível, com alvo de 44 px', async () => {
     const html = renderToStaticMarkup(await AppLayout({ children: <span>filho</span> }));
     const botao = botaoPorTexto(html, 'Sincronizar agora')!;
-    expect(extrairClasses(botao.attrs)).toContain(ALVO_44);
+    expect(obterAtributo(botao.attrs, 'data-alvo')).toBe('44');
     expect(obterAtributo(botao.attrs, 'aria-disabled')).toBe('true');
   });
 
@@ -84,7 +72,7 @@ describe('B12 QA: semântica e alvo de toque (sem listas de classes, B13)', () =
 
     const anterior = linkPorTexto(html, 'Ver mês anterior')!;
     expect(obterAtributo(anterior.attrs, 'href')).toBe('/transacoes?mes=2026-09');
-    expect(extrairClasses(anterior.attrs)).toContain(ALVO_44);
+    expect(obterAtributo(anterior.attrs, 'data-alvo')).toBe('44');
   });
 
   it('Transações: "Próximo mês" leva ao mês seguinte, com alvo de 44 px', async () => {
@@ -93,7 +81,7 @@ describe('B12 QA: semântica e alvo de toque (sem listas de classes, B13)', () =
     );
     const proximo = linkPorTexto(html, 'Próximo mês')!;
     expect(obterAtributo(proximo.attrs, 'href')).toBe('/transacoes?mes=2026-10');
-    expect(extrairClasses(proximo.attrs)).toContain(ALVO_44);
+    expect(obterAtributo(proximo.attrs, 'data-alvo')).toBe('44');
   });
 
   it('BarraFiltros: botão "Filtrar" é submit, com alvo de 44 px', async () => {
@@ -102,7 +90,7 @@ describe('B12 QA: semântica e alvo de toque (sem listas de classes, B13)', () =
     );
     const filtrar = botaoPorTexto(html, 'Filtrar')!;
     expect(obterAtributo(filtrar.attrs, 'type')).toBe('submit');
-    expect(extrairClasses(filtrar.attrs)).toContain(ALVO_44);
+    expect(obterAtributo(filtrar.attrs, 'data-alvo')).toBe('44');
   });
 
   it('Revisar: <h1 id="titulo-revisar"> com tabindex -1 (alvo de foco programático)', async () => {
@@ -153,6 +141,7 @@ describe('B12 QA: BotaoIndisponivel (acessibilidade)', () => {
     );
     const botao = extrairTags(html, 'button')[0]!;
     expect(textoLimpo(botao.conteudo)).toBe('Sincronizar agora');
+    expect(obterAtributo(botao.attrs, 'data-estado')).toBe('indisponivel');
     expect(obterAtributo(botao.attrs, 'aria-disabled')).toBe('true');
     expect(obterAtributo(botao.attrs, 'type')).toBe('button');
     expect(obterAtributo(botao.attrs, 'aria-label')).toBeNull();

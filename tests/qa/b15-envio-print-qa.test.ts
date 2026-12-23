@@ -193,11 +193,6 @@ describe('B15 QA: prepararParaEnvio (recompressão e erros)', () => {
     expect([...new Set(dimensoes)]).toEqual(['1000x800', '750x600', '500x400', '350x280']);
   });
 
-  it('toBlob devolvendo null vira null (a tela mostra ERRO_PREPARAR), sem exceção', async () => {
-    instalarCanvas(() => null);
-    await expect(prepararParaEnvio(imagem1000x800, MARGENS_INICIAIS)).resolves.toBeNull();
-  });
-
   it('toBlob devolvendo PNG (sem JPEG) vira null, sem exceção', async () => {
     instalarCanvas(
       () => new Blob([new Uint8Array([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a])]),

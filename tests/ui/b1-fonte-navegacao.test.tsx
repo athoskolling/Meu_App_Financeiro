@@ -1,7 +1,6 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { renderToStaticMarkup } from 'react-dom/server';
 import type {
-  ContasPatrimonioVM,
   EnviarPrintVM,
   FonteDeDados,
   ResumoPainelVM,
@@ -22,7 +21,6 @@ vi.mock('../../src/composicao/fonte', () => ({
 
 import PaginaPainel from '../../src/app/(app)/page';
 import PaginaTransacoes from '../../src/app/(app)/transacoes/page';
-import PaginaContas from '../../src/app/(app)/contas/page';
 import PaginaImportar from '../../src/app/(app)/importar/page';
 
 interface FonteFalsaOpcoes {
@@ -30,7 +28,6 @@ interface FonteFalsaOpcoes {
   cabecalho?: ResumoSyncHeader;
   painel?: ResumoPainelVM;
   transacoes?: TransacoesVM;
-  contas?: ContasPatrimonioVM;
   enviarPrint?: EnviarPrintVM;
   revisarPrint?: RevisarPrintVM;
 }
@@ -50,9 +47,6 @@ function criarFonteFalsa(opcoes: FonteFalsaOpcoes) {
   const transacoes = vi.fn<FonteDeDados['transacoes']>((filtros) =>
     opcoes.transacoes ? Promise.resolve(opcoes.transacoes) : fontePrevia.transacoes(filtros),
   );
-  const contas = vi.fn<FonteDeDados['contas']>(() =>
-    opcoes.contas ? Promise.resolve(opcoes.contas) : fontePrevia.contas(),
-  );
   const enviarPrint = vi.fn<FonteDeDados['enviarPrint']>(() =>
     opcoes.enviarPrint ? Promise.resolve(opcoes.enviarPrint) : fontePrevia.enviarPrint(),
   );
@@ -68,14 +62,13 @@ function criarFonteFalsa(opcoes: FonteFalsaOpcoes) {
     cabecalho,
     painel,
     transacoes,
-    contas,
     enviarPrint,
     revisarPrint,
   };
 
   return {
     fonte,
-    espioes: { cabecalho, painel, transacoes, contas, enviarPrint, revisarPrint },
+    espioes: { cabecalho, painel, transacoes, enviarPrint, revisarPrint },
   };
 }
 
@@ -143,23 +136,6 @@ describe('B1: Páginas assíncronas delegam à obterFonte() e renderizam links d
     expect(navMeses).toBeDefined();
     expect(links.find((l) => l.texto === 'Ver mês anterior')?.href).toBe('/transacoes?mes=2026-07');
     expect(links.find((l) => l.texto === 'Próximo mês')?.href).toBe('/transacoes?mes=2026-09');
-  });
-
-  it('PaginaContas chama fonte.contas() e renderiza o ViewModel entregue', async () => {
-    const base = await fontePrevia.contas();
-    const vmCustomizado: ContasPatrimonioVM = {
-      ...base,
-      patrimonioFormatado: 'R$ 12.345,67',
-      resumoConexoes: '1 de 5 conexões do MeuPluggy em uso.',
-    };
-    const { fonte, espioes } = criarFonteFalsa({ modo: 'real', contas: vmCustomizado });
-    mockObterFonte.mockResolvedValue(fonte);
-
-    const html = renderToStaticMarkup(await PaginaContas());
-
-    expect(espioes.contas).toHaveBeenCalledTimes(1);
-    expect(html).toContain('R$ 12.345,67');
-    expect(html).toContain('1 de 5 conexões do MeuPluggy em uso.');
   });
 
   it('PaginaImportar chama fonte.enviarPrint() e renderiza o ViewModel entregue', async () => {

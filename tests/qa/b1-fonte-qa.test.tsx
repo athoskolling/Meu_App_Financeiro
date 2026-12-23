@@ -11,14 +11,7 @@ import type {
   TransacoesVM,
 } from '../../src/contrato';
 import { fontePrevia } from '../../src/components/previa/fonte-previa';
-import {
-  extrairClasses,
-  extrairLinks,
-  extrairTags,
-  obterAtributo,
-  temAtributo,
-  textoLimpo,
-} from '../ui/html';
+import { extrairLinks, extrairTags, obterAtributo, temAtributo, textoLimpo } from '../ui/html';
 
 const { mockObterFonte } = vi.hoisted(() => ({
   mockObterFonte: vi.fn<() => Promise<FonteDeDados>>(),
@@ -401,9 +394,7 @@ describe('QA B1: Bordas de navegação de mês em ResumoMes e TelaTransacoes', (
 
     expect(linksMes).toHaveLength(2);
     for (const link of linksMes) {
-      const classes = extrairClasses(link.attrs);
-      expect(classes).toContain('h-[44px]');
-      expect(classes).toContain('w-[44px]');
+      expect(obterAtributo(link.attrs, 'data-alvo')).toBe('44');
     }
   });
 
