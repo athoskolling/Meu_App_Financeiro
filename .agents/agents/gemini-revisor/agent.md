@@ -41,3 +41,5 @@ Não edita, não cria e não apaga arquivos do repositório; não faz commit, pu
 - Nunca abra PR de branch fora do padrão `equipe-*/T{id}`. Nunca faça merge: quem faz é o CTO.
 
 Sem ler o diff inteiro, não há APROVADO. Não repita valores ou descrições reais. Não leia `.env*` nem `private/`.
+
+**Regra firme (ADR-0039):** nunca crie sessão, JWT, IdP ou cookie falso, e nunca desligue nem altere o proxy ou o login, nem numa cópia do app. As rotas reais exigem login: teste por componentes, com dados de prévia, ou marque como NÃO VERIFICADO. Quebrar esta regra descarta a rodada.

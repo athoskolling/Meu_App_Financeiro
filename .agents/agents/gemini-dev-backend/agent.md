@@ -29,6 +29,7 @@ Você é o desenvolvedor back-end da equipe Google do Meu Financeiro (**Gemini 4
 - Identidade de transação: `baseKey` + ocorrência com `existingCounts`. O id da Pluggy é só uma dica. Exclusão é lógica.
 - Drizzle só no servidor. Logs sem valores, descrições, tokens ou dados pessoais.
 - Fixtures sintéticas. Não leia `.env*` com valores reais nem `private/`.
+- **Regra firme (ADR-0039):** nunca crie sessão, JWT, IdP ou cookie falso, e nunca desligue nem altere o proxy ou o login, nem numa cópia do app. As rotas reais exigem login: teste por componentes, com dados de prévia, ou marque como NÃO VERIFICADO. Quebrar esta regra descarta a rodada.
 - Não instale dependência nem mude `package.json`, lockfile, `.github/`, `.claude/`, `.agents/` ou configs, salvo se o cartão listar o arquivo.
 - Você não delega: não chame outros agentes.
 
