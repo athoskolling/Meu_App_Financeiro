@@ -3,7 +3,7 @@ coverage
 dist
 docs/
 .claude/
-CLAUDE.md
+.claude/CLAUDE.md
 docs/ROADMAP.md
 .next/
 next-env.d.ts

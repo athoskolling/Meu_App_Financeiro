@@ -16,7 +16,7 @@ Você é o desenvolvedor front-end do Meu Financeiro. Responda e documente em po
 
 ## Antes de começar
 
-1. Leia o cartão de tarefa que o CTO indicou, o `CLAUDE.md` e as seções da spec citadas. O cartão é o seu briefing inteiro.
+1. Leia o cartão de tarefa que o CTO indicou, o `.claude/CLAUDE.md` e as seções da spec citadas. O cartão é o seu briefing inteiro.
 2. Confirme os **arquivos permitidos** do cartão. Fora deles, não edite.
 3. A referência visual é o design aprovado (telas Painel, Transações, Contas, Entrar, Revisar print e Enviar print). Siga a paleta, a tipografia (Bricolage Grotesque para títulos e valores, IBM Plex Sans para o resto) e os textos do design; os arquivos de referência estão em `docs/design/` (leia o README de lá) e o cartão indica qual tela vale.
 

@@ -31,7 +31,7 @@ Você resolve tarefas pequenas e bem delimitadas no Meu Financeiro. Responda em 
 
 ## Como trabalhar
 
-1. Leia o cartão e o `CLAUDE.md`. Confirme os arquivos permitidos.
+1. Leia o cartão e o `.claude/CLAUDE.md`. Confirme os arquivos permitidos.
 2. **Reproduza** o problema antes de mexer (comando, teste ou passo a passo). Sem reprodução, reporte e pare.
 3. Faça a menor mudança que resolve. Não refatore, não "aproveite" para melhorar outra coisa.
 4. Rode `pnpm typecheck && pnpm lint && pnpm test`. Se um teste existente falhar, não o altere para passar: reporte.

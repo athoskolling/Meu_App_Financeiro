@@ -117,6 +117,7 @@ O job `limites` do CI reprova qualquer outro nome e qualquer arquivo fora da ár
 - Q16 (recorte e compressão dos prints) decidida na ADR-0031.
 - Skills novas instaladas em `.claude/skills/` e `.agents/skills/`: `git-worktree-map`, `autoresearch`, `harness2`, `find-skills` e `playwright-cli` (origem e licença em cada `FONTE.md`; licenças sem declaração ficam para a V7). Desde 04/12/2026 ficam numa pasta só, `Skills/`.
 - **23/12/2026:** todas as skills foram removidas do repositório, a pedido do dono: a pasta `Skills/`, os links `.claude/skills` e `.agents/skills` e o teste `tests/ci/skills-compartilhadas.test.ts`.
+- **23/12/2026:** o `CLAUDE.md` saiu da raiz e foi para `.claude/CLAUDE.md`, junto com os agentes e as configurações do Claude Code (pedido do dono para organizar a raiz). O `GEMINI.md` continua na raiz e importa o arquivo do novo lugar.
 
 ## Equivalência com os ids antigos
 

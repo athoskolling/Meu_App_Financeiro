@@ -18,7 +18,7 @@ Este guia explica como funciona, quem faz o quê e como rodar. O plano de tarefa
 
 Pense numa equipe pequena: um líder técnico (CTO) que planeja e revisa, dois desenvolvedores, uma pessoa para consertos pequenos, uma pessoa de QA, um segundo revisor de código e um tutor que só explica as coisas a você. No Claude Code, cada "pessoa" é uma instância de modelo com:
 
-- **contexto próprio**: ela só sabe o que está no cartão de tarefa, no `CLAUDE.md` e nos arquivos que ler. Não vê a conversa do líder;
+- **contexto próprio**: ela só sabe o que está no cartão de tarefa, no `.claude/CLAUDE.md` e nos arquivos que ler. Não vê a conversa do líder;
 - **ferramentas próprias**: cada papel recebe só as ferramentas de que precisa;
 - **modelo e esforço próprios**: Opus para decidir e revisar, Sonnet para implementar e para a segunda revisão, Haiku para tarefas pequenas, verificação e explicações.
 
@@ -87,7 +87,7 @@ Pré-requisitos: Claude Code **v2.1.293 ou mais novo** (o alias `haiku` só apon
    claude --agent cto --model opus --effort medium
    ```
 
-   O `initialPrompt` do CTO faz ele ler `CLAUDE.md`, este guia e o `docs/ROADMAP.md`, dizer em que estágio estamos e propor os cartões.
+   O `initialPrompt` do CTO faz ele ler `.claude/CLAUDE.md`, este guia e o `docs/ROADMAP.md`, dizer em que estágio estamos e propor os cartões.
 
 2. Confira os agentes carregados com `/agents`. Devem aparecer `cto`, `dev-backend`, `dev-frontend`, `fixer`, `qa`, `revisor` e `tutor`.
 

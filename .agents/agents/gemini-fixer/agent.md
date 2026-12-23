@@ -25,7 +25,7 @@ Dinheiro, sinal, identidade, transferência, cartão, categorização; schema, m
 
 ## Como trabalhar
 
-1. Leia o cartão, o `GEMINI.md` e o `CLAUDE.md`. Confirme os arquivos permitidos.
+1. Leia o cartão, o `GEMINI.md` e o `.claude/CLAUDE.md`. Confirme os arquivos permitidos.
 2. **Reproduza** o problema antes de mexer. Sem reprodução, reporte e pare.
 3. Faça a menor mudança que resolve. Não refatore.
 4. `pnpm typecheck && pnpm lint && pnpm test && pnpm format:check`. Se um teste existente falhar, não o altere: reporte.
