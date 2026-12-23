@@ -6,10 +6,17 @@ import type {
   RepositorioLancamentos,
 } from '../../src/application/lancamento-manual';
 import { cents } from '../../src/domain/money';
+import {
+  assignIdentities,
+  baseKey,
+  identityKey,
+  type NormalizedTransaction,
+} from '../../src/domain/transactions';
 import { criarFonteReal, ErroNaoImplementado, sha256 } from '../../src/infrastructure/fonte-real';
 
 const CONTA = '11111111-1111-4111-8111-111111111111';
 const CAT = '22222222-2222-4222-8222-222222222222';
+const HAVIA_IGUAL = 'Já havia um lançamento igual neste dia; este foi gravado como outro.';
 
 function repoFalso() {
   const gravados: LancamentoParaGravar[] = [];
@@ -76,13 +83,35 @@ describe('criarLancamento', () => {
     expect(sha256('abc')).toBe('ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad');
   });
 
-  it('reenvio idêntico não duplica', async () => {
+  it('duas compras idênticas viram 2 linhas, ocorrências 1 e 2; a terceira é a 3', async () => {
+    const { fonte, gravados } = nova();
+    const r1 = await fonte.criarLancamento(base);
+    const r2 = await fonte.criarLancamento(base);
+    const r3 = await fonte.criarLancamento(base);
+    expect(gravados).toHaveLength(3);
+    const bk = gravados[0]?.baseKey ?? '';
+    expect(bk).toMatch(/^[0-9a-f]{64}$/);
+    expect(gravados.map((g) => g.baseKey)).toEqual([bk, bk, bk]);
+    expect(gravados.map((g) => g.identityKey)).toEqual(
+      [1, 2, 3].map((n) => identityKey(bk, n, sha256)),
+    );
+    expect(r1).toEqual({
+      ok: true,
+      mensagem: 'Lançamento salvo.',
+      redirecionarPara: '/transacoes',
+    });
+    // Sem redirecionamento, para o aviso aparecer na tela.
+    for (const r of [r2, r3]) expect(r).toEqual({ ok: true, mensagem: HAVIA_IGUAL });
+  });
+
+  it('compra diferente não é afetada pelas iguais já gravadas', async () => {
     const { fonte, gravados } = nova();
     await fonte.criarLancamento(base);
-    const r = await fonte.criarLancamento(base);
-    expect(r.ok).toBe(true);
-    expect(gravados).toHaveLength(1);
-    expect(r.ok && r.mensagem).toMatch(/já existe/);
+    await fonte.criarLancamento(base);
+    const r = await fonte.criarLancamento({ ...base, valor: '1.234,57' });
+    expect(r).toMatchObject({ mensagem: 'Lançamento salvo.', redirecionarPara: '/transacoes' });
+    const nova3 = gravados[2];
+    expect(nova3?.identityKey).toBe(identityKey(nova3?.baseKey ?? '', 1, sha256));
   });
 
   it('mesmo valor em outro dia ou outra descrição é outro lançamento', async () => {
@@ -94,11 +123,13 @@ describe('criarLancamento', () => {
     expect(new Set(gravados.map((g) => g.identityKey)).size).toBe(3);
   });
 
-  it('descrição com caixa e espaços diferentes cai na mesma identidade', async () => {
+  it('descrição com caixa e espaços diferentes conta como igual (ocorrência 2)', async () => {
     const { fonte, gravados } = nova();
     await fonte.criarLancamento(base);
-    await fonte.criarLancamento({ ...base, descricao: '  PADARIA ' });
-    expect(gravados).toHaveLength(1);
+    const r = await fonte.criarLancamento({ ...base, descricao: '  PADARIA ' });
+    expect(r).toMatchObject({ ok: true, mensagem: HAVIA_IGUAL });
+    expect(gravados).toHaveLength(2);
+    expect(gravados[1]?.baseKey).toBe(gravados[0]?.baseKey);
   });
 
   it.each([
@@ -160,30 +191,34 @@ describe('criarLancamento', () => {
     if (!r.ok) expect(Object.keys(r.campos ?? {}).length).toBeGreaterThan(0);
   });
 
-  it('chave única como garantia final: "ja_existia" do repositório não é erro', async () => {
+  it('corrida no índice único: não gravou, então ok:false com mensagem', async () => {
     const f = repoFalso();
-    f.repo.contarPorBaseKey = () => Promise.resolve(new Map<string, number>());
-    await f.repo.inserir({
-      contaId: CONTA,
-      identityKey: 'k',
-      baseKey: 'b',
-      tx: {} as never,
-    });
     const fonte = criarFonteReal({
       repositorio: () => ({ ...f.repo, inserir: () => Promise.resolve('ja_existia' as const) }),
     });
     const r = await fonte.criarLancamento(base);
-    expect(r).toMatchObject({ ok: true });
+    expect(r).toMatchObject({ ok: false });
+    expect(!r.ok && r.mensagem).toMatch(/Nada foi gravado/);
+    expect(r).not.toHaveProperty('redirecionarPara');
   });
 });
 
-describe('ocorrência da identidade (assignIdentities)', () => {
-  it('a segunda ocorrência do mesmo dia, se já houver uma gravada, não é nova no modo completo', async () => {
-    const { fonte, gravados } = nova();
-    await fonte.criarLancamento(base);
-    await fonte.criarLancamento(base);
-    expect(gravados).toHaveLength(1);
-    expect(gravados[0]?.baseKey).toMatch(/^[0-9a-f]{64}$/);
+describe('identidade em lote completo (sincronização) não muda', () => {
+  it('reimportar o mesmo lote não cria linha; só o excedente é novo', () => {
+    const tx: NormalizedTransaction = {
+      source: 'open_finance',
+      accountRef: CONTA,
+      date: '2026-12-07',
+      description: 'Padaria',
+      amount: cents(-800),
+      currency: 'BRL',
+      type: 'expense',
+      status: 'posted',
+    };
+    const bk = baseKey(tx, sha256);
+    const lote = assignIdentities([tx, tx, tx], new Map([[bk, 2]]), 'complete', sha256);
+    expect(lote.map((l) => l.occurrence)).toEqual([1, 2, 3]);
+    expect(lote.map((l) => l.isNew)).toEqual([false, false, true]);
   });
 });
 

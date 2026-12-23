@@ -387,28 +387,36 @@ describe('B4 QA: reenvio e concorrência do lançamento manual (item 1 do roteir
     expect(linhas).toHaveLength(1);
   });
 
-  it('reenvio idêntico não cria segunda linha', async () => {
+  // #278 opção (a): o dono decidiu que envio idêntico é compra nova (ocorrência 2), com aviso.
+  // Antes, este teste esperava que não criasse segunda linha; a expectativa antiga foi revogada.
+  it('reenvio idêntico grava segunda linha como ocorrência 2, com aviso (#278 opção (a))', async () => {
     const { repositorio, linhas } = repositorioFalso();
-    await criarLancamentoManual({ repositorio, hash }, ENTRADA_VALIDA);
+    const primeira = await criarLancamentoManual({ repositorio, hash }, ENTRADA_VALIDA);
     const segunda = await criarLancamentoManual({ repositorio, hash }, ENTRADA_VALIDA);
-    expect(segunda.ok && segunda.criado).toBe(false);
-    expect(linhas).toHaveLength(1);
+    expect(primeira).toEqual({ ok: true, criado: true, mensagem: 'Lançamento salvo.' });
+    expect(segunda).toEqual({
+      ok: true,
+      criado: true,
+      haviaIgual: true,
+      mensagem: 'Já havia um lançamento igual neste dia; este foi gravado como outro.',
+    });
+    expect(linhas).toHaveLength(2);
+    expect(linhas[0]?.baseKey).toBe(linhas[1]?.baseKey);
+    expect(linhas[0]?.identityKey).not.toBe(linhas[1]?.identityKey);
   });
 
-  it.fails(
-    '#278 (A43, BUG-2): duas compras idênticas de verdade (mesmo dia, valor e descrição) são gravadas as duas',
-    async () => {
-      // Pela identidade de transação (baseKey + ocorrência, CLAUDE.md), a segunda é outra ocorrência.
-      const { repositorio, linhas } = repositorioFalso();
-      const primeira = await criarLancamentoManual({ repositorio, hash }, ENTRADA_VALIDA);
-      const segunda = await criarLancamentoManual({ repositorio, hash }, ENTRADA_VALIDA);
-      expect(primeira.ok && primeira.criado).toBe(true);
-      expect(segunda.ok && segunda.criado, segunda.ok ? segunda.mensagem : segunda.mensagem).toBe(
-        true,
-      );
-      expect(linhas).toHaveLength(2);
-    },
-  );
+  // #278 opção (a): antes era it.fails (bug esperado). Agora é o comportamento decidido pelo dono.
+  it('#278 (A43, BUG-2): duas compras idênticas de verdade (mesmo dia, valor e descrição) são gravadas as duas', async () => {
+    // Pela identidade de transação (baseKey + ocorrência, CLAUDE.md), a segunda é outra ocorrência.
+    const { repositorio, linhas } = repositorioFalso();
+    const primeira = await criarLancamentoManual({ repositorio, hash }, ENTRADA_VALIDA);
+    const segunda = await criarLancamentoManual({ repositorio, hash }, ENTRADA_VALIDA);
+    expect(primeira.ok && primeira.criado).toBe(true);
+    expect(segunda.ok && segunda.criado, segunda.ok ? segunda.mensagem : segunda.mensagem).toBe(
+      true,
+    );
+    expect(linhas).toHaveLength(2);
+  });
 
   it('duas submissões simultâneas idênticas gravam só uma linha', async () => {
     const { repositorio, linhas } = repositorioFalso();

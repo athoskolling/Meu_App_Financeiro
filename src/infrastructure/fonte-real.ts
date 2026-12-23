@@ -136,6 +136,8 @@ export function criarFonteReal(deps: DependenciasFonteReal = {}): FonteDeDados {
         };
       }
       if (!r.ok) return { ok: false, mensagem: r.mensagem, campos: r.campos };
+      // O redirecionamento apagaria o aviso de "havia um igual": nesse caso, fica no formulário.
+      if (r.haviaIgual) return { ok: true, mensagem: r.mensagem };
       return { ok: true, mensagem: r.mensagem, redirecionarPara: hrefTransacoes() };
     },
     recategorizar: transacoes.recategorizar,
