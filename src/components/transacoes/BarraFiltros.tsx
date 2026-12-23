@@ -1,4 +1,5 @@
 import { PAGINAS, PARAMETROS_URL, type OpcaoVM } from '../../contrato';
+import { BotaoSecundario } from '../ui/BotaoSecundario';
 
 interface BarraFiltrosProps {
   opcoesConta: OpcaoVM[];
@@ -79,12 +80,9 @@ export function BarraFiltros({
         />
       </div>
 
-      <button
-        type="submit"
-        className="inline-flex min-h-[44px] w-full cursor-pointer items-center justify-center rounded-lg border-[1.5px] border-primaria bg-transparent px-[18px] text-[14px] font-semibold text-primaria transition-colors hover:bg-primaria-fundo/40 sm:w-auto"
-      >
+      <BotaoSecundario type="submit" className="w-full px-[18px] sm:w-auto">
         Filtrar
-      </button>
+      </BotaoSecundario>
     </form>
   );
 }
