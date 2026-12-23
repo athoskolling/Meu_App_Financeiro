@@ -8,7 +8,6 @@ import type { DiaGastoVM, PendenciaPainelVM, ResumoMesVM } from '../../src/contr
 import { hrefImportar, hrefTransacoes } from '../../src/contrato';
 import {
   botaoPorAriaLabel,
-  extrairClasses,
   extrairLinks,
   extrairTags,
   obterAtributo,
@@ -109,9 +108,8 @@ describe('QA T4.3a: ResumoMes (bordas de navegação e valores)', () => {
 });
 
 describe('QA T4.3a: GraficoGastoDiario (31 barras, tokens e bordas de calendário)', () => {
-  // Único arquivo das barras do gráfico (B13). A cor da barra é o único sinal de passado, hoje e
-  // futuro: as classes ficam até a tela expor um data-estado (pedido para a Parte B).
-  it('renderiza uma barra por dia (31) e a cor de cada estado: 1 hoje, 13 passados e 17 futuros', () => {
+  // Único arquivo das barras do gráfico (B13): o estado de cada dia sai em `data-estado`.
+  it('renderiza uma barra por dia (31) e o estado de cada uma: 1 hoje, 13 passados e 17 futuros', () => {
     const dias: DiaGastoVM[] = Array.from({ length: 31 }, (_, i) => ({
       dia: i + 1,
       alturaPx: 5,
@@ -123,12 +121,15 @@ describe('QA T4.3a: GraficoGastoDiario (31 barras, tokens e bordas de calendári
     const barras = extrairTags(html, 'div').filter(
       (d) => obterAtributo(d.attrs, 'data-dia') !== null,
     );
-    const comCor = (cor: string) => barras.filter((b) => extrairClasses(b.attrs).includes(cor));
+    const comEstado = (estado: string) =>
+      barras
+        .filter((b) => obterAtributo(b.attrs, 'data-estado') === estado)
+        .map((b) => Number(obterAtributo(b.attrs, 'data-dia')));
 
     expect(barras).toHaveLength(31);
-    expect(comCor('bg-destaque').map((b) => obterAtributo(b.attrs, 'data-dia'))).toEqual(['14']);
-    expect(comCor('bg-primaria')).toHaveLength(13);
-    expect(comCor('bg-barra-futuro')).toHaveLength(17);
+    expect(comEstado('hoje')).toEqual([14]);
+    expect(comEstado('passado')).toEqual(dias.slice(0, 13).map((d) => d.dia));
+    expect(comEstado('futuro')).toEqual(dias.slice(14).map((d) => d.dia));
   });
 
   it('suporta mês de 29 dias (ano bissexto) e lista vazia sem renderizar eixo', () => {
@@ -229,12 +230,9 @@ describe('QA T4.3a: CardContasConferidas (selos nao_confere/aguardando e pendên
     const itemDe = (texto: string) => itens.find((li) => textoLimpo(li.conteudo).includes(texto))!;
     expect(textoLimpo(itemDe('Santander').conteudo)).toContain('Não confere');
     expect(textoLimpo(itemDe('Caju').conteudo)).toContain('Aguardando');
-    // Classe mantida (B13): o tom é o único sinal de pendência de aviso x neutra (#293 troca por data-*).
-    const aviso = extrairClasses(itemDe('Pendência sintética de aviso.').attrs);
-    const neutra = extrairClasses(itemDe('Pendência sintética neutra.').attrs);
-    expect(aviso).toContain('bg-aviso-fundo');
-    expect(neutra).not.toContain('bg-aviso-fundo');
-    expect(neutra).toContain('bg-superficie-sutil');
+    const tomDe = (texto: string) => obterAtributo(itemDe(texto).attrs, 'data-estado');
+    expect(tomDe('Pendência sintética de aviso.')).toBe('aviso');
+    expect(tomDe('Pendência sintética neutra.')).toBe('neutro');
     expect(links.some((l) => l.href === '/transacoes?conta=conta-sint')).toBe(true);
     expect(links.some((l) => l.href === '/importar')).toBe(true);
   });

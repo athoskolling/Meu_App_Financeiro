@@ -9,7 +9,7 @@ import PaginaEntrar from '../../src/app/entrar/page';
 import { BotaoSair } from '../../src/components/BotaoSair';
 import { Cabecalho } from '../../src/components/Cabecalho';
 import { NavegacaoMobile } from '../../src/components/Navegacao';
-import { extrairClasses, extrairTags, obterAtributo, textoLimpo } from '../ui/html';
+import { extrairTags, obterAtributo, textoLimpo } from '../ui/html';
 
 const MENSAGEM_RECUSADO = 'Essa conta Google não tem acesso a este app.';
 const MENSAGEM_FALHA = 'Não foi possível entrar. Tente de novo.';
@@ -176,10 +176,13 @@ describe('QA B3: botão Sair é sempre POST para ROTAS.sair', () => {
 
   it('no cabeçalho o Sair fica escondido abaixo de sm e visível a partir de sm', () => {
     const html = renderToStaticMarkup(<Cabecalho />);
-    // Ordem dos atributos do form não é contrato: o teste aceita qualquer ordem.
-    expect(html).toMatch(
-      /<div class="ml-auto hidden sm:flex"><form (?=[^>]*method="post")(?=[^>]*action="\/api\/auth\/logout")[^>]*>/,
+    const escondido = extrairTags(html, 'div').filter(
+      (d) => obterAtributo(d.attrs, 'data-tela') === 'desktop',
     );
+    const comSair = escondido.find((d) => textoLimpo(d.conteudo) === 'Sair')!;
+    const form = extrairTags(comSair.conteudo, 'form')[0]!;
+    expect(obterAtributo(form.attrs, 'method')).toBe('post');
+    expect(obterAtributo(form.attrs, 'action')).toBe('/api/auth/logout');
   });
 
   it('a navegação do celular fica só abaixo de sm, e Sair é o 5º item', () => {
@@ -189,22 +192,20 @@ describe('QA B3: botão Sair é sempre POST para ROTAS.sair', () => {
     );
     expect(posicoes.every((p) => p >= 0)).toBe(true);
     expect([...posicoes].sort((a, b) => a - b)).toEqual(posicoes);
-    // Classe mantida (B13): é o único sinal de que a barra some a partir de sm (#293 troca por data-*).
     const nav = extrairTags(html, 'nav').find(
       (n) => obterAtributo(n.attrs, 'aria-label') === 'Navegação principal mobile',
     );
-    expect(extrairClasses(nav!.attrs)).toContain('sm:hidden');
+    expect(obterAtributo(nav!.attrs, 'data-tela')).toBe('celular');
   });
 
-  // Classe mantida (B13): o tamanho do alvo só aparece na classe (#293 troca por data-*).
-  it('alvo de toque: Sair do cabeçalho com min-h 44px e da barra do celular com min-h 56px', () => {
+  it('alvo de toque: Sair do cabeçalho com 44 px e da barra do celular com 56 px', () => {
     const botaoCabecalho = extrairTags(renderToStaticMarkup(<Cabecalho />), 'button')[0]!;
     const botaoMobile = extrairTags(
       renderToStaticMarkup(<NavegacaoMobile atual="/" />),
       'button',
     )[0]!;
-    expect(extrairClasses(botaoCabecalho.attrs)).toContain('min-h-[44px]');
-    expect(extrairClasses(botaoMobile.attrs)).toContain('min-h-[56px]');
+    expect(obterAtributo(botaoCabecalho.attrs, 'data-alvo')).toBe('44');
+    expect(obterAtributo(botaoMobile.attrs, 'data-alvo')).toBe('56');
   });
 
   it('com o layout (cabeçalho + barra do celular): dois botões Sair no HTML, um em cada barra', () => {
