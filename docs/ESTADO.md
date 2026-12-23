@@ -116,6 +116,7 @@ O job `limites` do CI reprova qualquer outro nome e qualquer arquivo fora da ár
 - Dúvida da issue #124 resolvida: o contrato saiu de `src/components/contratos/` para `src/contrato/`.
 - Q16 (recorte e compressão dos prints) decidida na ADR-0031.
 - Skills novas instaladas em `.claude/skills/` e `.agents/skills/`: `git-worktree-map`, `autoresearch`, `harness2`, `find-skills` e `playwright-cli` (origem e licença em cada `FONTE.md`; licenças sem declaração ficam para a V7). Desde 04/12/2026 ficam numa pasta só, `Skills/`.
+- **23/12/2026:** todas as skills foram removidas do repositório, a pedido do dono: a pasta `Skills/`, os links `.claude/skills` e `.agents/skills` e o teste `tests/ci/skills-compartilhadas.test.ts`.
 
 ## Equivalência com os ids antigos
 
