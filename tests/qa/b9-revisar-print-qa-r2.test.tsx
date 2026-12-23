@@ -12,9 +12,9 @@ import {
   idsParaDescartar,
 } from '../../src/components/importar/revisao-acoes';
 import { obterFonte } from '../../src/composicao/fonte';
-import { obterRevisarPrintPrevia } from '../../src/components/previa/importar';
 import { PAGINAS, type FonteDeDados, type ResultadoAcao } from '../../src/contrato';
-import { extrairLinks, extrairTags, obterAtributo, temAtributo, textoLimpo } from '../ui/html';
+import { botaoComInicio, extrairLinks, obterAtributo, temAtributo } from '../ui/html';
+import { revisaoSintetica } from '../ui/vm-sinteticos';
 
 // Mesmo recorte do arquivo da rodada 1: só as Server Actions usam fonte e cache falsos.
 vi.mock('next/cache', () => ({ revalidatePath: vi.fn() }));
@@ -38,10 +38,6 @@ function lerArquivo(relativo: string): string {
 function fonteComDescarte(descartar: unknown): void {
   const fonte = { modo: 'previa', descartarLinhaImportada: descartar } as unknown as FonteDeDados;
   vi.mocked(obterFonte).mockResolvedValueOnce(fonte);
-}
-
-function botao(html: string, inicio: string) {
-  return extrairTags(html, 'button').find((b) => textoLimpo(b.conteudo).startsWith(inicio));
 }
 
 const OK: ResultadoAcao = { ok: true };
@@ -155,17 +151,17 @@ describe('B9 QA r2: textos do descarte', () => {
     const html = renderToStaticMarkup(
       await PaginaRevisarPrint({ searchParams: Promise.resolve({ importId: 'confere' }) }),
     );
-    expect(botao(html, 'Descartar linhas novas')).toBeDefined();
+    expect(botaoComInicio(html, 'Descartar linhas novas')).toBeDefined();
     expect(html).not.toContain('Descartar print');
   });
 });
 
 describe('B9 QA r2: descartar linhas novas desabilitado sem linhas novas', () => {
   it('sem linhas novas: botão desabilitado, ligado a uma explicação', () => {
-    const base = obterRevisarPrintPrevia('confere');
+    const base = revisaoSintetica('confere');
     const semNovas = { ...base, totalNovas: 0, linhas: base.linhas.filter((l) => l.duplicada) };
     const html = renderToStaticMarkup(<TelaRevisarPrint vm={semNovas} acoes={acoesVazias()} />);
-    const b = botao(html, 'Descartar linhas novas')!;
+    const b = botaoComInicio(html, 'Descartar linhas novas')!;
     expect(temAtributo(b.attrs, 'disabled')).toBe(true);
     const descrito = obterAtributo(b.attrs, 'aria-describedby');
     expect(descrito).not.toBeNull();
@@ -175,9 +171,11 @@ describe('B9 QA r2: descartar linhas novas desabilitado sem linhas novas', () =>
 
   it('com linhas novas: botão habilitado (sem ações injetadas, continua desabilitado)', () => {
     const html = renderToStaticMarkup(
-      <TelaRevisarPrint vm={obterRevisarPrintPrevia('confere')} acoes={acoesVazias()} />,
+      <TelaRevisarPrint vm={revisaoSintetica('confere')} acoes={acoesVazias()} />,
     );
-    expect(temAtributo(botao(html, 'Descartar linhas novas')!.attrs, 'disabled')).toBe(false);
+    expect(temAtributo(botaoComInicio(html, 'Descartar linhas novas')!.attrs, 'disabled')).toBe(
+      false,
+    );
     expect(html).not.toContain('Não há linhas novas para descartar.');
   });
 
@@ -192,25 +190,6 @@ describe('B9 QA r2: descartar linhas novas desabilitado sem linhas novas', () =>
 });
 
 describe('B9 QA r2: estados e Confirmar (regressão após c2f36ea)', () => {
-  it('aguardando e erro: Confirmar desabilitado; confere: habilitado; confirmado: sem Confirmar', async () => {
-    for (const codigo of ['aguardando', 'erro']) {
-      const html = renderToStaticMarkup(
-        await PaginaRevisarPrint({ searchParams: Promise.resolve({ importId: codigo }) }),
-      );
-      expect(temAtributo(botao(html, 'Confirmar 5 lançamentos')!.attrs, 'disabled'), codigo).toBe(
-        true,
-      );
-    }
-    const confere = renderToStaticMarkup(
-      await PaginaRevisarPrint({ searchParams: Promise.resolve({ importId: 'confere' }) }),
-    );
-    expect(temAtributo(botao(confere, 'Confirmar 5 lançamentos')!.attrs, 'disabled')).toBe(false);
-    const confirmado = renderToStaticMarkup(
-      await PaginaRevisarPrint({ searchParams: Promise.resolve({ importId: 'confirmado' }) }),
-    );
-    expect(botao(confirmado, 'Confirmar')).toBeUndefined();
-  });
-
   it('os links de navegação continuam saindo de paginas.ts', async () => {
     const html = renderToStaticMarkup(
       await PaginaRevisarPrint({ searchParams: Promise.resolve({ importId: 'confirmado' }) }),

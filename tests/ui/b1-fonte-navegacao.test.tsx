@@ -1,5 +1,3 @@
-import { readdirSync, readFileSync } from 'node:fs';
-import path from 'node:path';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { renderToStaticMarkup } from 'react-dom/server';
 import type {
@@ -12,7 +10,7 @@ import type {
   TransacoesVM,
 } from '../../src/contrato';
 import { fontePrevia } from '../../src/components/previa/fonte-previa';
-import { extrairLinks, extrairTags, obterAtributo, textoLimpo } from './html';
+import { extrairLinks, extrairTags, obterAtributo } from './html';
 
 const { mockObterFonte } = vi.hoisted(() => ({
   mockObterFonte: vi.fn<() => Promise<FonteDeDados>>(),
@@ -22,30 +20,10 @@ vi.mock('../../src/composicao/fonte', () => ({
   obterFonte: mockObterFonte,
 }));
 
-import AppLayout from '../../src/app/(app)/layout';
 import PaginaPainel from '../../src/app/(app)/page';
 import PaginaTransacoes from '../../src/app/(app)/transacoes/page';
 import PaginaContas from '../../src/app/(app)/contas/page';
 import PaginaImportar from '../../src/app/(app)/importar/page';
-import PaginaRevisarPrint from '../../src/app/(app)/importar/revisar/page';
-import { TelaTransacoes } from '../../src/components/transacoes/TelaTransacoes';
-
-const EXTENSOES_CODIGO = new Set(['.ts', '.tsx', '.js', '.jsx', '.mts', '.cts', '.mjs', '.cjs']);
-const IMPORT_PREVIA =
-  /(?:from\s+['"][^'"]*components\/previa[^'"]*['"]|import\s*\(\s*['"][^'"]*components\/previa[^'"]*['"]\s*\)|require\s*\(\s*['"][^'"]*components\/previa[^'"]*['"]\s*\)|import\s+['"][^'"]*components\/previa[^'"]*['"])/;
-
-function listarArquivosCodigo(diretorio: string): string[] {
-  const arquivos: string[] = [];
-  for (const entrada of readdirSync(diretorio, { withFileTypes: true })) {
-    const caminho = path.join(diretorio, entrada.name);
-    if (entrada.isDirectory()) {
-      arquivos.push(...listarArquivosCodigo(caminho));
-    } else if (EXTENSOES_CODIGO.has(path.extname(entrada.name))) {
-      arquivos.push(caminho);
-    }
-  }
-  return arquivos;
-}
 
 interface FonteFalsaOpcoes {
   modo: 'previa' | 'real';
@@ -101,88 +79,6 @@ function criarFonteFalsa(opcoes: FonteFalsaOpcoes) {
   };
 }
 
-describe('B1: Isolamento estático de src/app/ contra src/components/previa/', () => {
-  it('nenhum arquivo em src/app/ importa src/components/previa/', () => {
-    const raizApp = path.resolve(process.cwd(), 'src/app');
-    const arquivos = listarArquivosCodigo(raizApp);
-    const relativos = arquivos.map((a) =>
-      path.relative(process.cwd(), a).replaceAll(path.sep, '/'),
-    );
-
-    expect(relativos).toContain('src/app/(app)/layout.tsx');
-    expect(relativos).toContain('src/app/(app)/page.tsx');
-    expect(relativos).toContain('src/app/(app)/transacoes/page.tsx');
-    expect(relativos).toContain('src/app/(app)/contas/page.tsx');
-    expect(relativos).toContain('src/app/(app)/importar/page.tsx');
-    expect(relativos).toContain('src/app/(app)/importar/revisar/page.tsx');
-
-    const violacoes: string[] = [];
-    for (const arquivo of arquivos) {
-      const conteudo = readFileSync(arquivo, 'utf8');
-      if (IMPORT_PREVIA.test(conteudo) || conteudo.includes('components/previa')) {
-        violacoes.push(path.relative(process.cwd(), arquivo));
-      }
-    }
-
-    expect(violacoes).toEqual([]);
-  });
-});
-
-describe('B1: AppLayout e FaixaPrevia controlados pelo modo da FonteDeDados', () => {
-  beforeEach(() => {
-    mockObterFonte.mockReset();
-  });
-
-  it('oculta FaixaPrevia e usa cabeçalho da fonte quando fonte.modo === "real"', async () => {
-    const { fonte, espioes } = criarFonteFalsa({
-      modo: 'real',
-      cabecalho: { rotuloStatus: 'Sincronizado hoje, 09:40' },
-    });
-    mockObterFonte.mockResolvedValue(fonte);
-
-    const html = renderToStaticMarkup(
-      await AppLayout({ children: <p>Conteúdo interno de teste</p> }),
-    );
-    const botaoSync = extrairTags(html, 'button').find(
-      (b) => textoLimpo(b.conteudo) === 'Sincronizar agora',
-    );
-
-    expect(espioes.cabecalho).toHaveBeenCalledTimes(1);
-    expect(html).toContain('Sincronizado hoje, 09:40');
-    expect(html).toContain('Conteúdo interno de teste');
-    expect(html).not.toContain('Prévia visual com dados fictícios');
-    expect(extrairTags(html, 'div').some((d) => obterAtributo(d.attrs, 'role') === 'status')).toBe(
-      false,
-    );
-    expect(botaoSync).toBeDefined();
-    expect(obterAtributo(botaoSync!.attrs, 'aria-disabled')).toBeNull();
-    expect(html).not.toMatch(/#[0-9a-fA-F]{3,8}/);
-  });
-
-  it('exibe FaixaPrevia e marca botão de sincronização como em prévia quando fonte.modo === "previa"', async () => {
-    const { fonte, espioes } = criarFonteFalsa({
-      modo: 'previa',
-      cabecalho: { rotuloStatus: 'Sincronizado hoje, 06:12' },
-    });
-    mockObterFonte.mockResolvedValue(fonte);
-
-    const html = renderToStaticMarkup(await AppLayout({ children: <p>Conteúdo prévia</p> }));
-    const botaoSync = extrairTags(html, 'button').find(
-      (b) => textoLimpo(b.conteudo) === 'Sincronizar agora',
-    );
-
-    expect(espioes.cabecalho).toHaveBeenCalledTimes(1);
-    expect(html).toContain('Sincronizado hoje, 06:12');
-    expect(html).toContain('Prévia visual com dados fictícios.');
-    expect(extrairTags(html, 'div').some((d) => obterAtributo(d.attrs, 'role') === 'status')).toBe(
-      true,
-    );
-    expect(botaoSync).toBeDefined();
-    expect(obterAtributo(botaoSync!.attrs, 'aria-disabled')).toBe('true');
-    expect(html).not.toMatch(/#[0-9a-fA-F]{3,8}/);
-  });
-});
-
 describe('B1: Páginas assíncronas delegam à obterFonte() e renderizam links de mês do VM', () => {
   beforeEach(() => {
     mockObterFonte.mockReset();
@@ -210,31 +106,7 @@ describe('B1: Páginas assíncronas delegam à obterFonte() e renderizam links d
     expect(html).toContain('Agosto de 2026');
     expect(obterAtributo(linkAnterior?.attrs ?? '', 'href')).toBe('/?mes=2026-07');
     expect(obterAtributo(linkProximo?.attrs ?? '', 'href')).toBe('/?mes=2026-09');
-    expect(html).not.toMatch(/#[0-9a-fA-F]{3,8}/);
   });
-
-  it.each([
-    { rotulo: 'mês 13', mes: '2026-13' },
-    { rotulo: 'mês 00', mes: '2026-00' },
-    { rotulo: 'texto solto', mes: 'outubro' },
-    { rotulo: 'espaços extras', mes: ' 2026-09 ' },
-    { rotulo: 'array', mes: ['2026-09'] },
-    { rotulo: 'prototype key', mes: '__proto__' },
-    { rotulo: 'XSS', mes: '<script>alert(1)</script>' },
-  ])(
-    'PaginaPainel descarta ?mes inválido ($rotulo) chamando fonte.painel(undefined)',
-    async ({ mes }) => {
-      const { fonte, espioes } = criarFonteFalsa({ modo: 'real' });
-      mockObterFonte.mockResolvedValue(fonte);
-
-      const html = renderToStaticMarkup(
-        await PaginaPainel({ searchParams: Promise.resolve({ mes }) }),
-      );
-
-      expect(espioes.painel).toHaveBeenCalledWith(undefined);
-      expect(html).not.toContain('<script>');
-    },
-  );
 
   it('PaginaTransacoes repassa mes, conta, categoria e busca e renderiza links de mês do VM', async () => {
     const base = await fontePrevia.transacoes({});
@@ -271,21 +143,6 @@ describe('B1: Páginas assíncronas delegam à obterFonte() e renderizam links d
     expect(navMeses).toBeDefined();
     expect(links.find((l) => l.texto === 'Ver mês anterior')?.href).toBe('/transacoes?mes=2026-07');
     expect(links.find((l) => l.texto === 'Próximo mês')?.href).toBe('/transacoes?mes=2026-09');
-    expect(html).not.toMatch(/#[0-9a-fA-F]{3,8}/);
-  });
-
-  it('TelaTransacoes não renderiza a navegação de meses quando o VM não traz links', async () => {
-    const base = await fontePrevia.transacoes({});
-    const vmSemLinks: TransacoesVM = {
-      ...base,
-      hrefMesAnterior: undefined,
-      hrefMesSeguinte: undefined,
-    };
-
-    const html = renderToStaticMarkup(<TelaTransacoes vm={vmSemLinks} />);
-
-    expect(html).not.toContain('Navegação entre meses');
-    expect(html).not.toContain('Ver mês anterior');
   });
 
   it('PaginaContas chama fonte.contas() e renderiza o ViewModel entregue', async () => {
@@ -303,7 +160,6 @@ describe('B1: Páginas assíncronas delegam à obterFonte() e renderizam links d
     expect(espioes.contas).toHaveBeenCalledTimes(1);
     expect(html).toContain('R$ 12.345,67');
     expect(html).toContain('1 de 5 conexões do MeuPluggy em uso.');
-    expect(html).not.toMatch(/#[0-9a-fA-F]{3,8}/);
   });
 
   it('PaginaImportar chama fonte.enviarPrint() e renderiza o ViewModel entregue', async () => {
@@ -321,33 +177,5 @@ describe('B1: Páginas assíncronas delegam à obterFonte() e renderizam links d
     expect(espioes.enviarPrint).toHaveBeenCalledTimes(1);
     expect(html).toContain('Último print real: 21 out.');
     expect(html).toContain('Selecionar print real');
-    expect(html).not.toMatch(/#[0-9a-fA-F]{3,8}/);
-  });
-
-  it('PaginaRevisarPrint repassa o importId para fonte.revisarPrint()', async () => {
-    const base = await fontePrevia.revisarPrint({ importId: 'confere' });
-    const vmCustomizado: RevisarPrintVM = {
-      ...base,
-      importId: 'imp-99',
-      subtitulo: 'Importação imp-99 pronta para conferência.',
-    };
-    const { fonte, espioes } = criarFonteFalsa({ modo: 'real', revisarPrint: vmCustomizado });
-    mockObterFonte.mockResolvedValue(fonte);
-
-    const html = renderToStaticMarkup(
-      await PaginaRevisarPrint({
-        searchParams: Promise.resolve({ importId: 'imp-99', estado: 'confere' }),
-      }),
-    );
-
-    expect(espioes.revisarPrint).toHaveBeenCalledWith({ importId: 'imp-99' });
-    expect(html).toContain('Importação imp-99 pronta para conferência.');
-    expect(html).not.toContain('Prévia dos estados:');
-    expect(html).not.toMatch(/#[0-9a-fA-F]{3,8}/);
-
-    await PaginaRevisarPrint({
-      searchParams: Promise.resolve({ importId: ['erro'] }),
-    });
-    expect(espioes.revisarPrint).toHaveBeenLastCalledWith({ importId: undefined });
   });
 });

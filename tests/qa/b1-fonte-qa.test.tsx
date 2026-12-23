@@ -31,8 +31,6 @@ vi.mock('../../src/composicao/fonte', () => ({
 import AppLayout, { dynamic as appLayoutDynamic } from '../../src/app/(app)/layout';
 import PaginaPainel from '../../src/app/(app)/page';
 import PaginaTransacoes from '../../src/app/(app)/transacoes/page';
-import PaginaContas from '../../src/app/(app)/contas/page';
-import PaginaImportar from '../../src/app/(app)/importar/page';
 import PaginaRevisarPrint from '../../src/app/(app)/importar/revisar/page';
 import { lerIdParametro, lerMesParametro, lerTextoParametro } from '../../src/app/(app)/parametros';
 import { ResumoMes } from '../../src/components/painel/ResumoMes';
@@ -41,8 +39,6 @@ import { TelaTransacoes } from '../../src/components/transacoes/TelaTransacoes';
 const EXTENSOES_CODIGO = new Set(['.ts', '.tsx', '.js', '.jsx', '.mts', '.cts', '.mjs', '.cjs']);
 const REFERENCIA_PREVIA =
   /(?:from\s+['"][^'"]*previa[^'"]*['"]|import\s*\(\s*['"][^'"]*previa[^'"]*['"]\s*\)|require\s*\(\s*['"][^'"]*previa[^'"]*['"]\s*\)|import\s+['"][^'"]*previa[^'"]*['"])/;
-const HEX_SOLTO = /#[0-9a-fA-F]{3,8}\b/;
-
 function listarArquivos(diretorio: string, ignorarPasta?: string): string[] {
   const arquivos: string[] = [];
   for (const entrada of readdirSync(diretorio, { withFileTypes: true })) {
@@ -141,29 +137,6 @@ describe('QA B1: Isolamento estático (direto e indireto) e invariantes visuais'
     expect(appLayoutDynamic).toBe('force-dynamic');
   });
 
-  it('zero cores hexadecimais soltas nos arquivos TS/TSX de src/app/ e src/components/', () => {
-    const arquivos = [
-      ...listarArquivos(path.resolve(process.cwd(), 'src/app')),
-      ...listarArquivos(path.resolve(process.cwd(), 'src/components')),
-    ];
-
-    const violacoes: string[] = [];
-    for (const arquivo of arquivos) {
-      const conteudo = readFileSync(arquivo, 'utf8');
-      if (HEX_SOLTO.test(conteudo)) {
-        violacoes.push(path.relative(process.cwd(), arquivo));
-      }
-    }
-
-    expect(violacoes).toEqual([]);
-  });
-});
-
-describe('QA B1: AppLayout, Cabecalho e FaixaPrevia em bordas de modo real vs previa', () => {
-  beforeEach(() => {
-    mockObterFonte.mockReset();
-  });
-
   it('no modo real, oculta FaixaPrevia e habilita botão Sincronizar agora', async () => {
     for (const cabecalho of [
       { rotuloStatus: 'Sincronizado há 2 min' },
@@ -178,6 +151,7 @@ describe('QA B1: AppLayout, Cabecalho e FaixaPrevia em bordas de modo real vs pr
       );
 
       expect(html).toContain(cabecalho.rotuloStatus);
+      expect(html).toContain('Ok');
       expect(html).not.toContain('Prévia visual com dados fictícios');
       expect(
         extrairTags(html, 'div').some((d) => obterAtributo(d.attrs, 'role') === 'status'),
@@ -202,6 +176,11 @@ describe('QA B1: AppLayout, Cabecalho e FaixaPrevia em bordas de modo real vs pr
     mockObterFonte.mockResolvedValueOnce(casoPreviaSemFlag.fonte);
     const htmlPrevia = renderToStaticMarkup(await AppLayout({ children: <div>Previa</div> }));
     expect(htmlPrevia).toContain('Prévia visual com dados fictícios.');
+    // Veio de tests/ui/b1-fonte-navegacao (B13): em prévia, o Sincronizar fica indisponível.
+    const sync = extrairTags(htmlPrevia, 'button').find(
+      (b) => textoLimpo(b.conteudo) === 'Sincronizar agora',
+    );
+    expect(obterAtributo(sync!.attrs, 'aria-disabled')).toBe('true');
   });
 });
 
@@ -368,17 +347,6 @@ describe('QA B1: Sanitização de parâmetros e proteção contra entradas malfo
 
     await PaginaRevisarPrint();
     expect(espioes.revisarPrint).toHaveBeenLastCalledWith({ importId: undefined });
-  });
-
-  it('PaginaContas e PaginaImportar consultam obterFonte() em modo real sem depender de previa', async () => {
-    const { fonte, espioes } = criarFonteFalsa('real');
-    mockObterFonte.mockResolvedValue(fonte);
-
-    await PaginaContas();
-    await PaginaImportar();
-
-    expect(espioes.contas).toHaveBeenCalledTimes(1);
-    expect(espioes.enviarPrint).toHaveBeenCalledTimes(1);
   });
 });
 

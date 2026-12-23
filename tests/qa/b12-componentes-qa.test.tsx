@@ -14,67 +14,32 @@ import { fontePrevia } from '../../src/components/previa/fonte-previa';
 import { BotaoIndisponivel } from '../../src/components/ui/BotaoIndisponivel';
 import { BotaoSecundario } from '../../src/components/ui/BotaoSecundario';
 import { PaginaNaoEncontrada } from '../../src/components/ui/PaginaNaoEncontrada';
-import { TituloPagina } from '../../src/components/ui/TituloPagina';
-import { extrairClasses, extrairTags, obterAtributo, textoLimpo } from '../ui/html';
+import {
+  botaoPorTexto,
+  extrairClasses,
+  extrairTags,
+  linkPorTexto,
+  obterAtributo,
+  textoLimpo,
+} from '../ui/html';
 
 vi.mock('next/cache', () => ({ revalidatePath: vi.fn(), revalidateTag: vi.fn() }));
 
 const MOTIVO_NOVO = 'Disponível quando a conexão com o banco estiver pronta';
 
-// Classes do main antes da B12, como conjunto (a ordem não importa para o CSS).
-const CLASSES_SINCRONIZAR =
-  'inline-flex min-h-[44px] cursor-pointer items-center rounded-lg border-[1.5px] border-primaria bg-transparent px-[18px] text-[14px] font-semibold text-primaria';
-const CLASSES_FORM_SINCRONIZAR =
-  'inline-flex min-h-[44px] cursor-pointer items-center justify-center rounded-lg border-[1.5px] border-primaria bg-transparent px-4 text-[14px] font-semibold text-primaria transition-colors hover:bg-superficie-sutil';
-const CLASSES_TITULO_PADRAO =
-  'm-0 font-titulo text-[34px] font-semibold leading-[1.1] tracking-[-0.02em] text-texto sm:text-[44px]';
-const CLASSES_TITULO_ENVIAR =
-  'm-0 font-titulo text-[34px] font-semibold leading-[1.08] tracking-[-0.02em] text-texto sm:text-[40px]';
-const CLASSES_TITULO_REVISAR =
-  'mt-1 mb-0 font-titulo text-[34px] font-semibold leading-[1.1] outline-none tracking-[-0.02em] text-texto sm:text-[44px]';
-const CLASSES_TITULO_NAO_ENCONTRADA =
-  'mt-2 mb-0 font-titulo text-[34px] font-semibold leading-[1.1] tracking-[-0.02em] text-texto sm:text-[44px]';
-const CLASSES_LINK_ANTERIOR =
-  'inline-flex min-h-[44px] items-center justify-center rounded-lg border-[1.5px] border-texto bg-transparent px-6 text-[14px] font-semibold text-texto no-underline transition-colors hover:bg-superficie-sutil';
-const CLASSES_LINK_PROXIMO =
-  'inline-flex min-h-[44px] items-center justify-center rounded-lg border-[1.5px] border-primaria bg-transparent px-6 text-[14px] font-semibold text-primaria no-underline transition-colors hover:bg-primaria-fundo/40';
-const CLASSES_FILTRAR =
-  'inline-flex min-h-[44px] w-full cursor-pointer items-center justify-center rounded-lg border-[1.5px] border-primaria bg-transparent px-[18px] text-[14px] font-semibold text-primaria transition-colors hover:bg-primaria-fundo/40 sm:w-auto';
-
-function conjunto(classes: string): string[] {
-  return classes.split(/\s+/).filter(Boolean).sort();
-}
-
-function classesDe(attrs: string): string[] {
-  return [...new Set(extrairClasses(attrs))].sort();
-}
-
-function primeiraTag(html: string, tag: string) {
-  const el = extrairTags(html, tag)[0];
-  if (!el) throw new Error(`sem <${tag}> no HTML`);
-  return el;
-}
-
-function linkComTexto(html: string, texto: string) {
-  const el = extrairTags(html, 'a').find((a) => textoLimpo(a.conteudo) === texto);
-  if (!el) throw new Error(`sem link "${texto}"`);
-  return el;
-}
-
-function botaoComTexto(html: string, texto: string) {
-  const el = extrairTags(html, 'button').find((b) => textoLimpo(b.conteudo) === texto);
-  if (!el) throw new Error(`sem botão "${texto}"`);
-  return el;
-}
+// B13: as listas de classes saíram (a aparência não é testada por classe). Fica só o alvo de
+// toque de 44 px dos botões e links, porque a classe é o único sinal do tamanho (pedido de
+// data-* para a Parte B).
+const ALVO_44 = 'min-h-[44px]';
 
 const searchVazio = Promise.resolve({});
 
-describe('B12 QA: mesma aparência (classes do main antes da B12)', () => {
+describe('B12 QA: semântica e alvo de toque (sem listas de classes, B13)', () => {
   it('Cabecalho fora da prévia (B7): o botão envia o formulário de sincronizar e não parece indisponível', () => {
     const html = renderToStaticMarkup(<Cabecalho statusSincronizacao="Sincronizado hoje" />);
-    const botao = botaoComTexto(html, 'Sincronizar agora');
+    const botao = botaoPorTexto(html, 'Sincronizar agora')!;
     // Classes do formulário de Contas, o mesmo botão.
-    expect(classesDe(botao.attrs)).toEqual(conjunto(CLASSES_FORM_SINCRONIZAR));
+    expect(extrairClasses(botao.attrs)).toContain(ALVO_44);
     expect(obterAtributo(botao.attrs, 'type')).toBe('submit');
     expect(extrairTags(html, 'form').some((f) => f.conteudo.includes('Sincronizar agora'))).toBe(
       true,
@@ -84,111 +49,98 @@ describe('B12 QA: mesma aparência (classes do main antes da B12)', () => {
     expect(obterAtributo(botao.attrs, 'aria-describedby')).toBeNull();
   });
 
-  it('Cabecalho em prévia: mesmas classes de antes; só o title (intencional) e a descrição mudam', () => {
+  it('Cabecalho em prévia: botão indisponível (aria-disabled e title), com alvo de 44 px', () => {
     const html = renderToStaticMarkup(
       <Cabecalho statusSincronizacao="Sincronizado hoje" emPrevia={true} />,
     );
-    const botao = botaoComTexto(html, 'Sincronizar agora');
-    expect(classesDe(botao.attrs)).toEqual(conjunto(CLASSES_SINCRONIZAR));
+    const botao = botaoPorTexto(html, 'Sincronizar agora')!;
+    expect(extrairClasses(botao.attrs)).toContain(ALVO_44);
     expect(obterAtributo(botao.attrs, 'type')).toBe('button');
     expect(obterAtributo(botao.attrs, 'aria-disabled')).toBe('true');
     expect(obterAtributo(botao.attrs, 'title')).toBe(MOTIVO_NOVO);
     expect(html).not.toMatch(/\(E3\)/);
   });
 
-  it('Cabecalho real (AppLayout em prévia): mesma aparência do botão Sincronizar agora', async () => {
+  it('Cabecalho real (AppLayout em prévia): botão Sincronizar agora indisponível, com alvo de 44 px', async () => {
     const html = renderToStaticMarkup(await AppLayout({ children: <span>filho</span> }));
-    const botao = botaoComTexto(html, 'Sincronizar agora');
-    expect(classesDe(botao.attrs)).toEqual(conjunto(CLASSES_SINCRONIZAR));
+    const botao = botaoPorTexto(html, 'Sincronizar agora')!;
+    expect(extrairClasses(botao.attrs)).toContain(ALVO_44);
     expect(obterAtributo(botao.attrs, 'aria-disabled')).toBe('true');
   });
 
-  it('Contas: <h1> com as classes de antes', async () => {
+  it('Contas: <h1> com o título da página', async () => {
     const html = renderToStaticMarkup(await PaginaContas());
-    const h1 = primeiraTag(html, 'h1');
+    const h1 = extrairTags(html, 'h1')[0]!;
     expect(textoLimpo(h1.conteudo)).toBe('Contas e patrimônio');
-    expect(classesDe(h1.attrs)).toEqual(conjunto(CLASSES_TITULO_PADRAO));
   });
 
-  it('Transações: <h1 id="titulo-transacoes"> com as classes de antes e os dois links de mês', async () => {
+  it('Transações: <h1 id="titulo-transacoes"> e o link do mês anterior com alvo de 44 px', async () => {
     const html = renderToStaticMarkup(
       await PaginaTransacoes({ searchParams: Promise.resolve({ mes: '2026-10' }) }),
     );
-    const h1 = primeiraTag(html, 'h1');
+    const h1 = extrairTags(html, 'h1')[0]!;
     expect(obterAtributo(h1.attrs, 'id')).toBe('titulo-transacoes');
     expect(textoLimpo(h1.conteudo)).toBe('Transações');
-    expect(classesDe(h1.attrs)).toEqual(conjunto(CLASSES_TITULO_PADRAO));
 
-    const anterior = linkComTexto(html, 'Ver mês anterior');
+    const anterior = linkPorTexto(html, 'Ver mês anterior')!;
     expect(obterAtributo(anterior.attrs, 'href')).toBe('/transacoes?mes=2026-09');
-    expect(classesDe(anterior.attrs)).toEqual(conjunto(CLASSES_LINK_ANTERIOR));
+    expect(extrairClasses(anterior.attrs)).toContain(ALVO_44);
   });
 
-  it('Transações: "Próximo mês" (link de contorno primária) com as classes de antes', async () => {
+  it('Transações: "Próximo mês" leva ao mês seguinte, com alvo de 44 px', async () => {
     const html = renderToStaticMarkup(
       await PaginaTransacoes({ searchParams: Promise.resolve({ mes: '2026-09' }) }),
     );
-    const proximo = linkComTexto(html, 'Próximo mês');
+    const proximo = linkPorTexto(html, 'Próximo mês')!;
     expect(obterAtributo(proximo.attrs, 'href')).toBe('/transacoes?mes=2026-10');
-    expect(classesDe(proximo.attrs)).toEqual(conjunto(CLASSES_LINK_PROXIMO));
+    expect(extrairClasses(proximo.attrs)).toContain(ALVO_44);
   });
 
-  it('BarraFiltros: botão "Filtrar" é submit e tem as classes de antes', async () => {
+  it('BarraFiltros: botão "Filtrar" é submit, com alvo de 44 px', async () => {
     const html = renderToStaticMarkup(
       await PaginaTransacoes({ searchParams: Promise.resolve({ mes: '2026-10' }) }),
     );
-    const filtrar = botaoComTexto(html, 'Filtrar');
+    const filtrar = botaoPorTexto(html, 'Filtrar')!;
     expect(obterAtributo(filtrar.attrs, 'type')).toBe('submit');
-    expect(classesDe(filtrar.attrs)).toEqual(conjunto(CLASSES_FILTRAR));
+    expect(extrairClasses(filtrar.attrs)).toContain(ALVO_44);
   });
 
-  it('Revisar: <h1 id="titulo-revisar"> com tabindex -1, outline-none e as classes de antes', async () => {
+  it('Revisar: <h1 id="titulo-revisar"> com tabindex -1 (alvo de foco programático)', async () => {
     const html = renderToStaticMarkup(
       await PaginaRevisarPrint({ searchParams: Promise.resolve({ importId: 'erro' }) }),
     );
-    const h1 = primeiraTag(html, 'h1');
+    const h1 = extrairTags(html, 'h1')[0]!;
     expect(obterAtributo(h1.attrs, 'id')).toBe('titulo-revisar');
     expect(obterAtributo(h1.attrs, 'tabindex')).toBe('-1');
     expect(textoLimpo(h1.conteudo)).toBe('Revisar print do Caju');
-    expect(classesDe(h1.attrs)).toEqual(conjunto(CLASSES_TITULO_REVISAR));
   });
 
-  it('Enviar print: <h1> compacto (40 px no desktop) com as classes de antes', async () => {
+  it('Enviar print: <h1> com o título da página', async () => {
     const html = renderToStaticMarkup(await PaginaImportar());
-    const h1 = primeiraTag(html, 'h1');
+    const h1 = extrairTags(html, 'h1')[0]!;
     expect(textoLimpo(h1.conteudo)).toBe('Enviar print do Caju');
-    expect(classesDe(h1.attrs)).toEqual(conjunto(CLASSES_TITULO_ENVIAR));
   });
 
-  it('Página não encontrada (raiz e (app)): <h1> com as classes de antes', () => {
+  it('Página não encontrada (raiz e (app)): <h1> com o título', () => {
     for (const html of [
       renderToStaticMarkup(<NaoEncontrado />),
       renderToStaticMarkup(<PaginaNaoEncontrada />),
     ]) {
-      const h1 = primeiraTag(html, 'h1');
+      const h1 = extrairTags(html, 'h1')[0]!;
       expect(textoLimpo(h1.conteudo)).toBe('Não encontramos esta página');
-      expect(classesDe(h1.attrs)).toEqual(conjunto(CLASSES_TITULO_NAO_ENCONTRADA));
     }
   });
 
-  it('TituloPagina: sem className usa m-0 (como as telas de antes), e o tamanho compacto troca só o tamanho', () => {
-    const padrao = renderToStaticMarkup(<TituloPagina>Título</TituloPagina>);
-    expect(classesDe(primeiraTag(padrao, 'h1').attrs)).toEqual(conjunto(CLASSES_TITULO_PADRAO));
-    const compacto = renderToStaticMarkup(<TituloPagina tamanho="compacto">Título</TituloPagina>);
-    expect(classesDe(primeiraTag(compacto, 'h1').attrs)).toEqual(conjunto(CLASSES_TITULO_ENVIAR));
-  });
-
-  it('BotaoSecundario: com href vira <a> (sem sublinhado); sem href é <button type="button"> por padrão', () => {
+  it('BotaoSecundario: com href vira <a>; sem href é <button type="button"> por padrão', () => {
     const link = renderToStaticMarkup(
       <BotaoSecundario href="/transacoes?mes=2026-09" tom="texto">
         Ver
       </BotaoSecundario>,
     );
-    expect(primeiraTag(link, 'a').attrs).toMatch(/href="\/transacoes\?mes=2026-09"/);
-    expect(classesDe(primeiraTag(link, 'a').attrs)).toContain('no-underline');
+    expect(extrairTags(link, 'a')[0]!.attrs).toMatch(/href="\/transacoes\?mes=2026-09"/);
 
     const botao = renderToStaticMarkup(<BotaoSecundario>Ok</BotaoSecundario>);
-    expect(obterAtributo(primeiraTag(botao, 'button').attrs, 'type')).toBe('button');
+    expect(obterAtributo(extrairTags(botao, 'button')[0]!.attrs, 'type')).toBe('button');
   });
 });
 
@@ -199,7 +151,7 @@ describe('B12 QA: BotaoIndisponivel (acessibilidade)', () => {
         Sincronizar agora
       </BotaoIndisponivel>,
     );
-    const botao = primeiraTag(html, 'button');
+    const botao = extrairTags(html, 'button')[0]!;
     expect(textoLimpo(botao.conteudo)).toBe('Sincronizar agora');
     expect(obterAtributo(botao.attrs, 'aria-disabled')).toBe('true');
     expect(obterAtributo(botao.attrs, 'type')).toBe('button');
@@ -213,7 +165,7 @@ describe('B12 QA: BotaoIndisponivel (acessibilidade)', () => {
     const html = renderToStaticMarkup(
       <BotaoIndisponivel motivo={MOTIVO_NOVO}>Sincronizar agora</BotaoIndisponivel>,
     );
-    const botao = primeiraTag(html, 'button');
+    const botao = extrairTags(html, 'button')[0]!;
     const idDescricao = obterAtributo(botao.attrs, 'aria-describedby');
     expect(idDescricao).toBeTruthy();
     expect(html.split(`id="${idDescricao}"`).length - 1).toBe(1);
@@ -251,7 +203,7 @@ describe('B12 QA: BotaoIndisponivel (acessibilidade)', () => {
     const ids = [...html.matchAll(/\sid="([^"]+)"/g)].map((m) => m[1]);
     const duplicados = ids.filter((id, i) => ids.indexOf(id) !== i);
     expect(duplicados).toEqual([]);
-    const botao = botaoComTexto(html, 'Sincronizar agora');
+    const botao = botaoPorTexto(html, 'Sincronizar agora')!;
     const idDescricao = obterAtributo(botao.attrs, 'aria-describedby');
     expect(idDescricao).toBeTruthy();
     expect(ids.filter((id) => id === idDescricao)).toHaveLength(1);

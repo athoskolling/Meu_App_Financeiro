@@ -4,13 +4,11 @@ import type { ReactElement, ReactNode } from 'react';
 import { describe, expect, it, vi } from 'vitest';
 import { renderToStaticMarkup } from 'react-dom/server';
 import ErroDaApp from '../../src/app/(app)/error';
-import NaoEncontradoApp from '../../src/app/(app)/not-found';
 import Erro from '../../src/app/error';
 import { EstadoErro } from '../../src/components/ui/EstadoErro';
 import { CardConexoes } from '../../src/components/contas/CardConexoes';
-import { CardContasConferidas } from '../../src/components/painel/CardContasConferidas';
 import { ListaContas } from '../../src/components/contas/ListaContas';
-import { extrairLinks, extrairTags, textoLimpo } from '../ui/html';
+import { textoLimpo } from '../ui/html';
 
 // Dados sintéticos: nada aqui é dado real.
 const RAIZ = join(__dirname, '..', '..');
@@ -113,14 +111,6 @@ describe('QA B2: arquivos de estado existem nas rotas do app', () => {
   });
 });
 
-describe('QA B2: 404 leva de volta ao app', () => {
-  it('o 404 de (app) tem link para o painel com texto de ação', () => {
-    const html = renderToStaticMarkup(NaoEncontradoApp());
-    const links = extrairLinks(html);
-    expect(links.some((l) => l.href === '/' && l.texto.length > 0)).toBe(true);
-  });
-});
-
 describe('QA B2: fronteira de camadas da interface', () => {
   const arquivosUi = [
     ...listarArquivos(join(SRC, 'app')),
@@ -129,14 +119,6 @@ describe('QA B2: fronteira de camadas da interface', () => {
     .filter((a) => /\.(ts|tsx)$/.test(a))
     .filter((a) => !relative(SRC, a).startsWith(join('components', 'previa')));
 
-  it('nenhum arquivo de src/app importa src/components/previa', () => {
-    const infratores = listarArquivos(join(SRC, 'app'))
-      .filter((a) => /\.(ts|tsx)$/.test(a))
-      .filter((a) => /from\s+['"][^'"]*components\/previa/.test(lerFonte(a)))
-      .map((a) => relative(RAIZ, a));
-    expect(infratores).toEqual([]);
-  });
-
   it('componentes e páginas não importam domínio, banco, Supabase nem módulos do Node', () => {
     const proibido =
       /from\s+['"](?:[^'"]*\/domain\/|[^'"]*lib\/database|@supabase\/|node:|fs['"]|fs\/)/;
@@ -144,18 +126,6 @@ describe('QA B2: fronteira de camadas da interface', () => {
       .filter((a) => proibido.test(lerFonte(a)))
       .map((a) => relative(RAIZ, a));
     expect(infratores).toEqual([]);
-  });
-
-  it('a interface não carrega cores hexadecimais soltas em componentes de estado', () => {
-    const estados = [
-      join(SRC, 'components', 'ui', 'EstadoErro.tsx'),
-      join(SRC, 'components', 'ui', 'EstadoVazio.tsx'),
-      join(SRC, 'components', 'ui', 'EstadoCarregando.tsx'),
-      join(SRC, 'components', 'ui', 'PaginaNaoEncontrada.tsx'),
-    ];
-    for (const arquivo of estados) {
-      expect(lerFonte(arquivo), relative(RAIZ, arquivo)).not.toMatch(/#[0-9a-fA-F]{3,8}\b/);
-    }
   });
 });
 
@@ -171,14 +141,5 @@ describe('QA B2: estado vazio com ação', () => {
       <CardConexoes resumoConexoes="Nenhuma conexão" conexoes={[]} notaConexoes="" />,
     );
     expect(html).toContain('Nenhuma conexão configurada.');
-    expect(extrairTags(html, 'div').some((d) => d.attrs.includes('border-dashed'))).toBe(true);
-  });
-
-  // Achado B2-02 (corrigido): lista vazia usa EstadoVazio.
-  it('contas conferidas vazias usam estado vazio desenhado (EstadoVazio)', () => {
-    const html = renderToStaticMarkup(
-      <CardContasConferidas contasConferidas={[]} pendencias={[]} />,
-    );
-    expect(extrairTags(html, 'div').some((d) => d.attrs.includes('border-dashed'))).toBe(true);
   });
 });

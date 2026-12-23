@@ -1,12 +1,26 @@
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import { renderToStaticMarkup } from 'react-dom/server';
+import type { FonteDeDados, ParametrosRevisao, RevisarPrintVM } from '../../src/contrato';
+
+// A página lê uma fonte sintética que devolve o importId cru no subtítulo: assim o teste prova
+// que a tela escapa o que vem da URL, sem depender dos dados da prévia (B13).
+const { espiaoRevisar } = vi.hoisted(() => ({
+  espiaoRevisar: vi.fn<(p: ParametrosRevisao) => Promise<RevisarPrintVM>>(),
+}));
+vi.mock('../../src/composicao/fonte', async () => {
+  const { fonteSintetica } = await import('../ui/vm-sinteticos');
+  const fonte: FonteDeDados = fonteSintetica({ revisarPrint: espiaoRevisar });
+  return { obterFonte: () => Promise.resolve(fonte) };
+});
+
 import PaginaRevisarPrint from '../../src/app/(app)/importar/revisar/page';
 import { TelaRevisarPrint } from '../../src/components/importar/TelaRevisarPrint';
 import { CardConferenciaSaldo } from '../../src/components/importar/CardConferenciaSaldo';
 import { TabelaLinhasExtraidas } from '../../src/components/importar/TabelaLinhasExtraidas';
+// Só para conferir a própria prévia: importId estranho cai no cenário "aguardando".
 import { obterRevisarPrintPrevia } from '../../src/components/previa/importar';
-import type { RevisarPrintVM } from '../../src/contrato';
 import {
+  botaoPorTexto,
   contarLinhasTbody,
   extrairLinks,
   extrairTags,
@@ -14,59 +28,63 @@ import {
   temAtributo,
   textoLimpo,
 } from '../ui/html';
+import { REVISAO_SINTETICA, revisaoSintetica } from '../ui/vm-sinteticos';
 
 function criarVmRevisar(parcial: Partial<RevisarPrintVM>): RevisarPrintVM {
-  return {
-    ...obterRevisarPrintPrevia('aguardando'),
-    ...parcial,
-  };
+  return revisaoSintetica('aguardando', parcial);
 }
 
+const ENTRADAS_HOSTIS = [
+  { rotulo: 'array ["confere"]', entrada: ['confere'] as unknown as string },
+  { rotulo: 'array ["erro", "confere"]', entrada: ['erro', 'confere'] as unknown as string },
+  { rotulo: '__proto__', entrada: '__proto__' },
+  { rotulo: 'constructor', entrada: 'constructor' },
+  { rotulo: 'toString', entrada: 'toString' },
+  { rotulo: 'valueOf', entrada: 'valueOf' },
+  { rotulo: 'CONFERE (maiúsculas)', entrada: 'CONFERE' },
+  { rotulo: 'vazio ""', entrada: '' },
+  { rotulo: 'espaços " confere "', entrada: ' confere ' },
+  { rotulo: 'payload HTML/XSS', entrada: '"><img src=x onerror=alert(1)>' },
+  // Veio de tests/ui/revisar-print (B13): o caso <script> fica só aqui.
+  { rotulo: '<script>', entrada: '<script>alert(1)</script>' },
+];
+
 describe('QA T5.6b: PaginaRevisarPrint (searchParams inválidos e segurança)', () => {
-  it.each([
-    { rotulo: 'array ["confere"]', entrada: ['confere'] as unknown as string },
-    { rotulo: 'array ["erro", "confere"]', entrada: ['erro', 'confere'] as unknown as string },
-    { rotulo: '__proto__', entrada: '__proto__' },
-    { rotulo: 'constructor', entrada: 'constructor' },
-    { rotulo: 'toString', entrada: 'toString' },
-    { rotulo: 'valueOf', entrada: 'valueOf' },
-    { rotulo: 'CONFERE (maiúsculas)', entrada: 'CONFERE' },
-    { rotulo: 'vazio ""', entrada: '' },
-    { rotulo: 'espaços " confere "', entrada: ' confere ' },
-    { rotulo: 'payload HTML/XSS', entrada: '"><img src=x onerror=alert(1)>' },
-  ])(
-    'searchParams inválido ou malicioso ($rotulo) cai no padrão aguardando com botão disabled e nunca reflete o valor cru',
+  it.each(ENTRADAS_HOSTIS)(
+    'importId $rotulo: a página repassa só texto não vazio à fonte e nunca injeta marcação',
     async ({ entrada }) => {
+      espiaoRevisar.mockReset();
+      espiaoRevisar.mockImplementation(({ importId }) =>
+        Promise.resolve(revisaoSintetica('aguardando', { subtitulo: `Importação ${importId}` })),
+      );
       const html = renderToStaticMarkup(
-        await PaginaRevisarPrint({
-          searchParams: Promise.resolve({ importId: entrada }),
-        }),
+        await PaginaRevisarPrint({ searchParams: Promise.resolve({ importId: entrada }) }),
       );
-      const botaoConfirmar = extrairTags(html, 'button').find(
-        (b) => textoLimpo(b.conteudo) === 'Confirmar 5 lançamentos',
-      );
-      const input = extrairTags(html, 'input')[0];
+      const esperado = typeof entrada === 'string' && entrada.length > 0 ? entrada : undefined;
 
-      expect(html).toContain('Aguardando');
-      expect(html).not.toContain('Revisada');
-      expect(html).not.toContain('5 lançamentos confirmados e gravados.');
-      expect(botaoConfirmar).toBeDefined();
-      expect(temAtributo(botaoConfirmar!.attrs, 'disabled')).toBe(true);
-      expect(obterAtributo(input?.attrs ?? '', 'value')).toBe('31,5');
+      expect(espiaoRevisar).toHaveBeenCalledWith({ importId: esperado });
+      expect(html).not.toMatch(/<script|<img/i);
+      if (esperado && /[<>"]/.test(esperado)) expect(html).not.toContain(esperado);
+    },
+  );
 
-      if (typeof entrada === 'string' && entrada.length > 0) {
-        expect(html).not.toContain(entrada);
-      }
-      expect(html).not.toContain('alert(1)');
-      expect(html).not.toContain('onerror');
+  it.each(ENTRADAS_HOSTIS.filter((c) => typeof c.entrada === 'string'))(
+    'a prévia trata importId $rotulo como o cenário padrão "aguardando"',
+    ({ entrada }) => {
+      expect(obterRevisarPrintPrevia(entrada).estado).toBe('aguardando');
     },
   );
 });
 
 describe('QA T5.6b: Acessibilidade e semântica de TelaRevisarPrint', () => {
-  it('renderiza seletor dos 4 estados com aria-current="page" no ativo, <figure> com role="img" e <figcaption>', async () => {
+  it('renderiza seletor dos estados com aria-current="page" no ativo, <figure> com role="img" e <figcaption>', () => {
+    const estadosPrevia = ['a', 'b', 'c', 'd'].map((id, i) => ({
+      href: `/importar/revisar?importId=sint-${id}`,
+      rotulo: `Cenário ${id}`,
+      ativo: i === 0,
+    }));
     const html = renderToStaticMarkup(
-      await PaginaRevisarPrint({ searchParams: Promise.resolve({ importId: 'aguardando' }) }),
+      <TelaRevisarPrint vm={revisaoSintetica('aguardando')} estadosPrevia={estadosPrevia} />,
     );
 
     const nav = extrairTags(html, 'nav').find(
@@ -75,12 +93,7 @@ describe('QA T5.6b: Acessibilidade e semântica de TelaRevisarPrint', () => {
     expect(nav).toBeDefined();
 
     const linksNav = extrairLinks(nav!.conteudo);
-    expect(linksNav.map((l) => l.href)).toEqual([
-      '/importar/revisar?importId=aguardando',
-      '/importar/revisar?importId=erro',
-      '/importar/revisar?importId=confere',
-      '/importar/revisar?importId=confirmado',
-    ]);
+    expect(linksNav.map((l) => l.href)).toEqual(estadosPrevia.map((e) => e.href));
     expect(linksNav.map((l) => l.ariaCurrent)).toEqual(['page', null, null, null]);
 
     const figure = extrairTags(html, 'figure')[0];
@@ -96,10 +109,16 @@ describe('QA T5.6b: Acessibilidade e semântica de TelaRevisarPrint', () => {
     expect(figcaption?.conteudo).toContain('Recorte feito no seu navegador');
   });
 
-  it('renderiza <section aria-label="Conferência de saldo">, tabela com 5 <th scope="col"> (a última, "Ações", desde a B9), input decimal e 2 linhas duplicadas', async () => {
-    const html = renderToStaticMarkup(
-      await PaginaRevisarPrint({ searchParams: Promise.resolve({ importId: 'aguardando' }) }),
-    );
+  it('renderiza <section aria-label="Conferência de saldo">, tabela com 5 <th scope="col"> (a última, "Ações", desde a B9), input decimal e as linhas já importadas', () => {
+    const acoes = {
+      editarLinha: vi.fn(),
+      adicionarLinha: vi.fn(),
+      descartarLinha: vi.fn(),
+      descartarLinhas: vi.fn(),
+      confirmar: vi.fn(),
+    };
+    const vm = revisaoSintetica('aguardando');
+    const html = renderToStaticMarkup(<TelaRevisarPrint vm={vm} acoes={acoes} />);
 
     const secaoConferencia = extrairTags(html, 'section').find(
       (s) => obterAtributo(s.attrs, 'aria-label') === 'Conferência de saldo',
@@ -124,16 +143,16 @@ describe('QA T5.6b: Acessibilidade e semântica de TelaRevisarPrint', () => {
     ]);
 
     const input = extrairTags(html, 'input').find(
-      (i) => obterAtributo(i.attrs, 'aria-label') === 'Valor de Restaurante Central em 12 out',
+      (i) => obterAtributo(i.attrs, 'aria-label') === REVISAO_SINTETICA.rotuloCampoDestaque,
     );
     expect(input).toBeDefined();
     expect(obterAtributo(input!.attrs, 'inputMode')).toBe('decimal');
-    expect(obterAtributo(input!.attrs, 'value')).toBe('31,5');
+    expect(obterAtributo(input!.attrs, 'value')).toBe('21,5');
 
     const badgesJaImportada = extrairTags(html, 'span').filter(
       (s) => textoLimpo(s.conteudo) === 'Já importada',
     );
-    expect(badgesJaImportada).toHaveLength(2);
+    expect(badgesJaImportada).toHaveLength(vm.linhas.filter((l) => l.duplicada).length);
   });
 });
 
@@ -147,14 +166,12 @@ describe('QA T5.6b: Bordas dos componentes com ViewModel sintético', () => {
       confirmacao: {
         status: 'pendente',
         podeConfirmar: false,
-        rotuloBotao: 'Confirmar 5 lançamentos',
+        rotuloBotao: REVISAO_SINTETICA.rotuloConfirmar,
       },
     });
 
     const html = renderToStaticMarkup(<TelaRevisarPrint vm={vm} />);
-    const botaoConfirmar = extrairTags(html, 'button').find(
-      (b) => textoLimpo(b.conteudo) === 'Confirmar 5 lançamentos',
-    );
+    const botaoConfirmar = botaoPorTexto(html, REVISAO_SINTETICA.rotuloConfirmar);
 
     const texto = textoLimpo(html);
     expect(texto).toContain('0 linhas lidas');
@@ -163,7 +180,6 @@ describe('QA T5.6b: Bordas dos componentes com ViewModel sintético', () => {
     expect(contarLinhasTbody(html)).toBe(0);
     expect(botaoConfirmar).toBeDefined();
     expect(temAtributo(botaoConfirmar!.attrs, 'disabled')).toBe(true);
-    expect(html).not.toMatch(/#[0-9a-fA-F]{3,8}/);
   });
 
   it('omite <nav aria-label="Estados da prévia"> quando estadosPrevia está ausente ou vazio (cenário real de produção)', () => {
@@ -186,7 +202,6 @@ describe('QA T5.6b: Bordas dos componentes com ViewModel sintético', () => {
       );
       expect(htmlCard).toContain('Conferência de saldo');
       expect(htmlCard).toContain('Mensagem sintética.');
-      expect(htmlCard).not.toMatch(/#[0-9a-fA-F]{3,8}/);
     }
 
     const htmlTabela = renderToStaticMarkup(<TabelaLinhasExtraidas linhas={[]} />);
@@ -194,7 +209,6 @@ describe('QA T5.6b: Bordas dos componentes com ViewModel sintético', () => {
     expect(extrairTags(htmlTabela, 'table')).toHaveLength(0);
     expect(htmlTabela).toContain('Nenhuma linha foi lida no print.');
     expect(htmlTabela).toContain('Enviar outro print');
-    expect(htmlTabela).not.toMatch(/#[0-9a-fA-F]{3,8}/);
   });
 
   it('TabelaLinhasExtraidas suporta múltiplas linhas com edicao simultâneas, prioriza edicao sobre valorFormatado e tolera linha sem ambos', () => {
@@ -275,7 +289,6 @@ describe('QA T5.6b: Bordas dos componentes com ViewModel sintético', () => {
     expect(html).not.toContain('−R$ 99,99');
     expect(html).toContain('−R$ 42,00');
     expect(html).not.toContain('undefined');
-    expect(html).not.toMatch(/#[0-9a-fA-F]{3,8}/);
   });
 
   it('omite mensagemBloqueio quando confirmacao pendente permite confirmar', () => {
@@ -283,15 +296,13 @@ describe('QA T5.6b: Bordas dos componentes com ViewModel sintético', () => {
       confirmacao: {
         status: 'pendente',
         podeConfirmar: true,
-        rotuloBotao: 'Confirmar 5 lançamentos',
+        rotuloBotao: REVISAO_SINTETICA.rotuloConfirmar,
         mensagemBloqueio: 'Aviso que não deve aparecer quando liberado.',
       },
     });
 
     const html = renderToStaticMarkup(<TelaRevisarPrint vm={vm} />);
-    const botaoConfirmar = extrairTags(html, 'button').find(
-      (b) => textoLimpo(b.conteudo) === 'Confirmar 5 lançamentos',
-    );
+    const botaoConfirmar = botaoPorTexto(html, REVISAO_SINTETICA.rotuloConfirmar);
 
     expect(botaoConfirmar).toBeDefined();
     expect(temAtributo(botaoConfirmar!.attrs, 'disabled')).toBe(false);

@@ -9,7 +9,7 @@ import PaginaEntrar from '../../src/app/entrar/page';
 import { BotaoSair } from '../../src/components/BotaoSair';
 import { Cabecalho } from '../../src/components/Cabecalho';
 import { NavegacaoMobile } from '../../src/components/Navegacao';
-import { extrairTags, obterAtributo, textoLimpo } from '../ui/html';
+import { extrairClasses, extrairTags, obterAtributo, textoLimpo } from '../ui/html';
 
 const MENSAGEM_RECUSADO = 'Essa conta Google não tem acesso a este app.';
 const MENSAGEM_FALHA = 'Não foi possível entrar. Tente de novo.';
@@ -109,6 +109,25 @@ describe('QA B3: tela Entrar, recusado e falha', () => {
     }
   });
 
+  // Veio de t2.5-shell-entrar-qa e de tests/ui/entrar (B13): um só lugar para ?erro= hostil.
+  it.each([
+    { rotulo: 'toString (prototype)', erro: 'toString' },
+    { rotulo: 'constructor (prototype)', erro: 'constructor' },
+    { rotulo: '__proto__ (prototype)', erro: '__proto__' },
+    { rotulo: 'recusado com espaço', erro: 'recusado ' },
+    { rotulo: 'array ["recusado"]', erro: ['recusado'] },
+    { rotulo: 'XSS payload', erro: '"><img src=x onerror=alert(1)>' },
+    { rotulo: '<script>', erro: '<script>alert(1)</script>' },
+  ])('erro=$rotulo não vira alerta nem aparece no HTML', async ({ erro }) => {
+    const html = await renderizarEntrar(erro);
+    expect(html).not.toContain('role="alert"');
+    expect(html).not.toContain('onerror');
+    expect(html).not.toContain('alert(1)');
+    expect(html).not.toMatch(/<img|<script/);
+    expect(html).not.toContain('toString');
+    expect(html).not.toContain('__proto__');
+  });
+
   it('erro repetido (array) não quebra a página e não gera alerta', async () => {
     const html = await renderizarEntrar(['falha', 'recusado']);
     expect(alertasDe(html)).toEqual([]);
@@ -165,16 +184,30 @@ describe('QA B3: botão Sair é sempre POST para ROTAS.sair', () => {
 
   it('a navegação do celular fica só abaixo de sm, e Sair é o 5º item', () => {
     const html = renderToStaticMarkup(<NavegacaoMobile atual="/" />);
-    const nav = extrairTags(html, 'nav')[0];
-    expect(obterAtributo(nav!.attrs, 'class')).toContain('sm:hidden');
     const posicoes = ['Painel', 'Transações', 'Contas', 'Importar', 'Sair'].map((rotulo) =>
       html.indexOf(`>${rotulo}<`),
     );
     expect(posicoes.every((p) => p >= 0)).toBe(true);
     expect([...posicoes].sort((a, b) => a - b)).toEqual(posicoes);
+    // Classe mantida (B13): é o único sinal de que a barra some a partir de sm (#293 troca por data-*).
+    const nav = extrairTags(html, 'nav').find(
+      (n) => obterAtributo(n.attrs, 'aria-label') === 'Navegação principal mobile',
+    );
+    expect(extrairClasses(nav!.attrs)).toContain('sm:hidden');
   });
 
-  it('com o layout (cabeçalho + barra do celular): dois botões no HTML, cada um escondido em um breakpoint', () => {
+  // Classe mantida (B13): o tamanho do alvo só aparece na classe (#293 troca por data-*).
+  it('alvo de toque: Sair do cabeçalho com min-h 44px e da barra do celular com min-h 56px', () => {
+    const botaoCabecalho = extrairTags(renderToStaticMarkup(<Cabecalho />), 'button')[0]!;
+    const botaoMobile = extrairTags(
+      renderToStaticMarkup(<NavegacaoMobile atual="/" />),
+      'button',
+    )[0]!;
+    expect(extrairClasses(botaoCabecalho.attrs)).toContain('min-h-[44px]');
+    expect(extrairClasses(botaoMobile.attrs)).toContain('min-h-[56px]');
+  });
+
+  it('com o layout (cabeçalho + barra do celular): dois botões Sair no HTML, um em cada barra', () => {
     const html = renderToStaticMarkup(
       <>
         <Cabecalho />
@@ -183,17 +216,6 @@ describe('QA B3: botão Sair é sempre POST para ROTAS.sair', () => {
     );
     const botoesSair = extrairTags(html, 'button').filter((b) => textoLimpo(b.conteudo) === 'Sair');
     expect(botoesSair).toHaveLength(2);
-    expect(html).toMatch(/<div class="ml-auto hidden sm:flex"><form[^>]*><button/);
-    expect(html).toMatch(/<nav aria-label="Navegação principal mobile" class="[^"]*sm:hidden/);
-  });
-
-  it('alvo de toque: Sair do cabeçalho com min-h 44px e da barra do celular com min-h 56px', () => {
-    const cabecalho = renderToStaticMarkup(<Cabecalho />);
-    const mobile = renderToStaticMarkup(<NavegacaoMobile atual="/" />);
-    const botaoCabecalho = extrairTags(cabecalho, 'button')[0]!;
-    const botaoMobile = extrairTags(mobile, 'button')[0]!;
-    expect(obterAtributo(botaoCabecalho.attrs, 'class')).toContain('min-h-[44px]');
-    expect(obterAtributo(botaoMobile.attrs, 'class')).toContain('min-h-[56px]');
   });
 
   it('foco visível: o CSS global define :focus-visible com contorno', () => {

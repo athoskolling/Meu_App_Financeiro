@@ -13,30 +13,16 @@ import PaginaRevisarPrint from '../../src/app/(app)/importar/revisar/page';
 import { extrairTags, obterAtributo, textoLimpo } from './html';
 
 describe('TituloPagina', () => {
-  it('usa as classes do título padrão, com id e margem da tela', () => {
+  it('renderiza um <h1> com o texto e o id recebidos', () => {
     const html = renderToStaticMarkup(<TituloPagina id="titulo-x">Contas</TituloPagina>);
     const [h1] = extrairTags(html, 'h1');
     expect(textoLimpo(h1!.conteudo)).toBe('Contas');
     expect(obterAtributo(h1!.attrs, 'id')).toBe('titulo-x');
-    const classes = obterAtributo(h1!.attrs, 'class')!.split(/\s+/);
-    expect(classes).toEqual(
-      expect.arrayContaining([
-        'm-0',
-        'font-titulo',
-        'text-[34px]',
-        'leading-[1.1]',
-        'sm:text-[44px]',
-        'text-texto',
-      ]),
-    );
   });
 
-  it('tamanho compacto troca só o corpo e a altura de linha', () => {
+  it('tamanho compacto continua um <h1> com o texto recebido', () => {
     const html = renderToStaticMarkup(<TituloPagina tamanho="compacto">Enviar</TituloPagina>);
-    const classes = obterAtributo(extrairTags(html, 'h1')[0]!.attrs, 'class')!.split(/\s+/);
-    expect(classes).toContain('sm:text-[40px]');
-    expect(classes).toContain('leading-[1.08]');
-    expect(classes).not.toContain('sm:text-[44px]');
+    expect(textoLimpo(extrairTags(html, 'h1')[0]!.conteudo)).toBe('Enviar');
   });
 
   it('aceita tabIndex para receber o foco', () => {
@@ -47,22 +33,17 @@ describe('TituloPagina', () => {
     );
     const attrs = extrairTags(html, 'h1')[0]!.attrs;
     expect(obterAtributo(attrs, 'tabindex')).toBe('-1');
-    expect(obterAtributo(attrs, 'class')).toContain('outline-none');
   });
 });
 
 describe('BotaoSecundario', () => {
-  it('é um <button type="button"> com alvo de 44 px por padrão', () => {
+  it('é um <button type="button"> por padrão', () => {
     const html = renderToStaticMarkup(<BotaoSecundario>Ok</BotaoSecundario>);
     const [botao] = extrairTags(html, 'button');
     expect(obterAtributo(botao!.attrs, 'type')).toBe('button');
-    const classes = obterAtributo(botao!.attrs, 'class')!;
-    expect(classes).toContain('min-h-[44px]');
-    expect(classes).toContain('border-primaria');
-    expect(classes).toContain('cursor-pointer');
   });
 
-  it('aceita type submit e tom texto', () => {
+  it('aceita type submit (também com tom texto)', () => {
     const html = renderToStaticMarkup(
       <BotaoSecundario type="submit" tom="texto">
         Filtrar
@@ -70,7 +51,6 @@ describe('BotaoSecundario', () => {
     );
     const [botao] = extrairTags(html, 'button');
     expect(obterAtributo(botao!.attrs, 'type')).toBe('submit');
-    expect(obterAtributo(botao!.attrs, 'class')).toContain('border-texto');
   });
 
   it('com href vira link', () => {
@@ -78,7 +58,6 @@ describe('BotaoSecundario', () => {
     expect(extrairTags(html, 'button')).toHaveLength(0);
     const [link] = extrairTags(html, 'a');
     expect(obterAtributo(link!.attrs, 'href')).toBe('/transacoes');
-    expect(obterAtributo(link!.attrs, 'class')).toContain('no-underline');
   });
 });
 

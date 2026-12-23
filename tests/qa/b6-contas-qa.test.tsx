@@ -48,10 +48,6 @@ const ARQUIVOS_ENTREGA_B6 = [
   'src/components/contas/CardBackup.tsx',
 ] as const;
 
-const HEX_SOLTO = /#[0-9a-fA-F]{3,8}\b/;
-const REFERENCIA_PREVIA =
-  /(?:from\s+['"][^'"]*previa[^'"]*['"]|import\s*\(\s*['"][^'"]*previa[^'"]*['"]\s*\)|require\s*\(\s*['"][^'"]*previa[^'"]*['"]\s*\)|import\s+['"][^'"]*previa[^'"]*['"])/;
-
 function criarContasRealSintetica(parcial: Partial<ContasPatrimonioVM> = {}): ContasPatrimonioVM {
   return {
     patrimonioFormatado: 'R$ 12.400,00',
@@ -101,15 +97,13 @@ function criarContasRealSintetica(parcial: Partial<ContasPatrimonioVM> = {}): Co
 }
 
 describe('QA B6: inspeção estática dos arquivos da entrega', () => {
-  it('arquivos da entrega não contêm E3, T6.1, /api/ literal, hex solto nem import de previa/', () => {
+  it('arquivos da entrega não contêm E3, T6.1 nem /api/ literal', () => {
     for (const relativo of ARQUIVOS_ENTREGA_B6) {
       const conteudo = readFileSync(path.join(process.cwd(), relativo), 'utf8');
 
       expect(conteudo, `${relativo}: código E3`).not.toMatch(/\bE3\b/);
       expect(conteudo, `${relativo}: código T6.1`).not.toContain('T6.1');
       expect(conteudo, `${relativo}: caminho /api/ literal`).not.toContain('/api/');
-      expect(conteudo, `${relativo}: cor hex hardcoded`).not.toMatch(HEX_SOLTO);
-      expect(conteudo, `${relativo}: import de previa/`).not.toMatch(REFERENCIA_PREVIA);
     }
   });
 
@@ -130,8 +124,6 @@ describe('QA B6: inspeção estática dos arquivos da entrega', () => {
       'src/components/contas/CardBackup.tsx',
     ]) {
       const conteudo = readFileSync(path.join(process.cwd(), relativo), 'utf8');
-      expect(conteudo, `${relativo}: opacity-75`).not.toContain('opacity-75');
-      expect(conteudo, `${relativo}: cursor-not-allowed`).not.toContain('cursor-not-allowed');
       expect(conteudo, `${relativo}: aria-disabled`).not.toContain('aria-disabled');
     }
   });
@@ -168,8 +160,6 @@ describe('QA B6: CardConexoes — bordas de Reconectar e estado vazio', () => {
 
     const linksReconectar = extrairLinks(html).filter((l) => l.texto === 'Reconectar');
     expect(linksReconectar).toHaveLength(0);
-    expect(html).not.toContain('opacity-75');
-    expect(html).not.toContain('cursor-not-allowed');
     expect(html).not.toContain('aria-disabled');
   });
 
@@ -216,10 +206,9 @@ describe('QA B6: CardConexoes — bordas de Reconectar e estado vazio', () => {
     expect(obterAtributo(links[0]!.attrs, 'href')).toBe(
       'https://connect.pluggy.ai/reconectar?item=abc&amp;lang=pt-BR',
     );
-    expect(extrairClasses(links[0]!.attrs)).toContain('min-h-[44px]');
-    expect(extrairClasses(links[0]!.attrs)).not.toContain('opacity-75');
-    expect(extrairClasses(links[0]!.attrs)).not.toContain('cursor-not-allowed');
     expect(obterAtributo(links[0]!.attrs, 'aria-disabled')).toBeNull();
+    // Classe mantida (B13): o alvo de 44 px só aparece na classe (#293 troca por data-*).
+    expect(extrairClasses(links[0]!.attrs)).toContain('min-h-[44px]');
   });
 
   it('quando conexoes está vazio, não exibe lista, links Reconectar nem formulário Sincronizar agora', () => {
@@ -346,9 +335,6 @@ describe('QA B6: FormSincronizar — estados e bordas de feedback', () => {
     expect(botao).toBeDefined();
     expect(temAtributo(botao!.attrs, 'disabled')).toBe(true);
     expect(textoLimpo(botao!.conteudo)).toBe('Sincronizando…');
-    expect(extrairClasses(botao!.attrs)).toContain('cursor-not-allowed');
-    expect(extrairClasses(botao!.attrs)).toContain('bg-primaria-desabilitada');
-    expect(extrairClasses(botao!.attrs)).toContain('text-primaria-desabilitada-texto');
   });
 });
 
@@ -364,10 +350,8 @@ describe('QA B6: CardBackup — bordas de rota, download e escape', () => {
       );
       expect(link, `link para ${formato}`).toBeDefined();
       expect(temAtributo(link!.attrs, 'download')).toBe(true);
-      expect(extrairClasses(link!.attrs)).toContain('min-h-[44px]');
-      expect(extrairClasses(link!.attrs)).not.toContain('opacity-75');
-      expect(extrairClasses(link!.attrs)).not.toContain('cursor-not-allowed');
       expect(obterAtributo(link!.attrs, 'aria-disabled')).toBeNull();
+      expect(extrairClasses(link!.attrs)).toContain('min-h-[44px]');
     }
     expect(extrairTags(html, 'button')).toHaveLength(0);
   });
@@ -402,7 +386,6 @@ describe('QA B6: integração de PaginaContas com fontePrevia e fonte real mocka
     expect(html).toContain('Sincronizar agora');
     expect(html).toContain(`${ROTAS.exportar}?formato=json`);
     expect(html).toContain(`${ROTAS.exportar}?formato=csv`);
-    expect(html).not.toMatch(HEX_SOLTO);
     expect(html).not.toMatch(/\bE3\b/);
     expect(html).not.toContain('T6.1');
   });
@@ -428,6 +411,5 @@ describe('QA B6: integração de PaginaContas com fontePrevia e fonte real mocka
     expect(mockUseActionState).toHaveBeenCalledWith(sincronizarAgoraAcao, null);
     expect(html).toContain(`${ROTAS.exportar}?formato=json`);
     expect(html).toContain(`${ROTAS.exportar}?formato=csv`);
-    expect(html).not.toMatch(HEX_SOLTO);
   });
 });

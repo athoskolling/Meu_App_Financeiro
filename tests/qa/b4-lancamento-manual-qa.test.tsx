@@ -117,6 +117,8 @@ describe('B4 QA: redirecionamento só para caminho interno (critério 2 e item 4
   it('aceita caminhos internos simples', () => {
     expect(destinoSeguro('/transacoes')).toBe('/transacoes');
     expect(destinoSeguro('/transacoes?mes=2026-10')).toBe('/transacoes?mes=2026-10');
+    // Veio de tests/ui/lancamento-manual (B13): o destino sai normalizado.
+    expect(destinoSeguro('/a/../transacoes?mes=2026-10')).toBe('/transacoes?mes=2026-10');
   });
 
   it('rejeita protocolo-relativo, URL absoluta, http, javascript, texto vazio e ausente', () => {
@@ -205,6 +207,27 @@ describe('B4 QA: o valor digitado vai como texto, sem conversão (item 5)', () =
       formulario({ ...base, sentido: 'entrada', categoriaId: CATEGORIA }),
     );
     expect(comCategoria.categoriaId).toBe(CATEGORIA);
+  });
+
+  it('a entrada sai inteira com os campos do formulário; sentido desconhecido vira saída', () => {
+    // Veio de tests/ui/lancamento-manual (B13).
+    const dados = formulario({
+      contaId: CONTA,
+      data: '2026-10-05',
+      descricao: 'Padaria',
+      valor: '1.234,56',
+      sentido: 'entrada',
+      categoriaId: '',
+    });
+    expect(montarEntradaLancamento(dados)).toEqual({
+      contaId: CONTA,
+      data: '2026-10-05',
+      descricao: 'Padaria',
+      valor: '1.234,56',
+      sentido: 'entrada',
+    });
+    dados.set('sentido', 'x');
+    expect(montarEntradaLancamento(dados).sentido).toBe('saida');
   });
 });
 
@@ -542,8 +565,8 @@ describe('B4 QA r3: alvo do foco no erro (alvoDoFocoErro)', () => {
     const { renderToStaticMarkup } = await import('react-dom/server');
     const { FormularioLancamento } =
       await import('../../src/components/lancamento/FormularioLancamento');
-    const { fontePrevia } = await import('../../src/components/previa/fonte-previa');
-    const vm = await fontePrevia.formularioLancamento();
+    const { formularioSintetico } = await import('../ui/vm-sinteticos');
+    const vm = formularioSintetico();
     const html = renderToStaticMarkup(<FormularioLancamento vm={vm} />);
     const nomes: string[] = [
       ...new Set([...html.matchAll(/ name="([A-Za-z]+)"/g)].map((m): string => m[1] ?? '')),

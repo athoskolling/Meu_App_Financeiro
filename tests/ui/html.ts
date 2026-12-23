@@ -1,3 +1,6 @@
+import type { ReactElement, ReactNode } from 'react';
+import { renderToStaticMarkup } from 'react-dom/server';
+
 const VOID_TAGS = new Set([
   'area',
   'base',
@@ -125,4 +128,32 @@ export function extrairTbody(html: string): string {
 export function contarLinhasTbody(html: string): number {
   const tbody = extrairTags(html, 'tbody')[0];
   return tbody ? extrairTags(tbody.conteudo, 'tr').length : 0;
+}
+
+/** Botão cujo texto visível é exatamente `texto`. */
+export function botaoPorTexto(html: string, texto: string): TagHtml | undefined {
+  return extrairTags(html, 'button').find((b) => textoLimpo(b.conteudo) === texto);
+}
+
+/** Botão cujo texto visível começa com `inicio` (ex.: "Confirmar 5 lançamentos" sem contar o número). */
+export function botaoComInicio(html: string, inicio: string): TagHtml | undefined {
+  return extrairTags(html, 'button').find((b) => textoLimpo(b.conteudo).startsWith(inicio));
+}
+
+/** Link cujo texto visível é exatamente `texto`. */
+export function linkPorTexto(html: string, texto: string): TagHtml | undefined {
+  return extrairTags(html, 'a').find((a) => textoLimpo(a.conteudo) === texto);
+}
+
+/** Botão pelo `aria-label`, para os que não têm texto visível. */
+export function botaoPorAriaLabel(html: string, rotulo: string): TagHtml | undefined {
+  return extrairTags(html, 'button').find((b) => obterAtributo(b.attrs, 'aria-label') === rotulo);
+}
+
+/**
+ * Renderiza uma página assíncrona (`await PaginaX({...})`) ou um elemento já pronto.
+ * Use com `await renderPagina(PaginaX({ searchParams: Promise.resolve({...}) }))`.
+ */
+export async function renderPagina(elemento: ReactNode | Promise<ReactNode>): Promise<string> {
+  return renderToStaticMarkup((await elemento) as ReactElement);
 }

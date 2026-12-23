@@ -1,5 +1,12 @@
 import { describe, expect, it, vi } from 'vitest';
 import { renderToStaticMarkup } from 'react-dom/server';
+
+// A página lê a fonte sintética (2 linhas), não a prévia.
+vi.mock('../../src/composicao/fonte', async () => {
+  const { fonteSintetica } = await import('./vm-sinteticos');
+  return { obterFonte: () => Promise.resolve(fonteSintetica()) };
+});
+
 import PaginaTransacoes from '../../src/app/(app)/transacoes/page';
 import { TelaTransacoes } from '../../src/components/transacoes/TelaTransacoes';
 import {
@@ -7,15 +14,17 @@ import {
   mensagemDoResultado,
   validarRecategorizacao,
 } from '../../src/components/transacoes/acoes-transacao';
-import { obterTransacoesPrevia } from '../../src/components/previa/transacoes';
 import { extrairTags, obterAtributo, textoLimpo } from './html';
+import { transacoesSinteticas } from './vm-sinteticos';
 
 describe('B5: ações da tela Transações', () => {
   it('a página mostra, em cada linha, as ações de alterar categoria com os dois alcances', async () => {
     const html = renderToStaticMarkup(
       await PaginaTransacoes({ searchParams: Promise.resolve({}) }),
     );
-    expect(extrairTags(html, 'details').length).toBeGreaterThanOrEqual(10);
+    expect(extrairTags(html, 'details').length).toBeGreaterThanOrEqual(
+      transacoesSinteticas().linhas.length,
+    );
     expect(html).toContain('Só esta transação');
     expect(html).toContain('Sempre este estabelecimento');
     expect(html).toContain('as outras parecidas do mesmo estabelecimento');
@@ -39,12 +48,12 @@ describe('B5: ações da tela Transações', () => {
   });
 
   it('sem ações a tabela fica só de leitura', () => {
-    const html = renderToStaticMarkup(<TelaTransacoes vm={obterTransacoesPrevia()} />);
+    const html = renderToStaticMarkup(<TelaTransacoes vm={transacoesSinteticas()} />);
     expect(html).not.toContain('Salvar categoria');
   });
 
   it('linha que não pode ser excluída explica por quê', () => {
-    const vm = obterTransacoesPrevia();
+    const vm = transacoesSinteticas();
     const linhas = vm.linhas.map((l, i) => (i === 0 ? { ...l, podeExcluir: false } : l));
     const acoes = { recategorizar: vi.fn(), excluir: vi.fn() };
     const html = renderToStaticMarkup(<TelaTransacoes vm={{ ...vm, linhas }} acoes={acoes} />);

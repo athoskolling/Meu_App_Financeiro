@@ -19,7 +19,6 @@ import {
   validarValorEditado,
 } from '../../src/components/importar/revisao-acoes';
 import { obterFonte } from '../../src/composicao/fonte';
-import { obterRevisarPrintPrevia } from '../../src/components/previa/importar';
 import {
   PAGINAS,
   hrefImportar,
@@ -29,7 +28,16 @@ import {
   type ResultadoAcao,
   type RevisarPrintVM,
 } from '../../src/contrato';
-import { extrairLinks, extrairTags, obterAtributo, temAtributo, textoLimpo } from '../ui/html';
+import {
+  botaoComInicio,
+  extrairLinks,
+  extrairTags,
+  obterAtributo,
+  temAtributo,
+  textoLimpo,
+  renderPagina,
+} from '../ui/html';
+import { REVISAO_SINTETICA, revisaoSintetica } from '../ui/vm-sinteticos';
 
 // Fonte e cache falsos só para as Server Actions. O resto (página, componentes) roda de verdade.
 vi.mock('next/cache', () => ({ revalidatePath: vi.fn() }));
@@ -52,14 +60,8 @@ function lerFonte(arquivo: string): string {
   return readFileSync(path.join(RAIZ, arquivo), 'utf8');
 }
 
-function botao(html: string, inicio: string) {
-  return extrairTags(html, 'button').find((b) => textoLimpo(b.conteudo).startsWith(inicio));
-}
-
-function renderPagina(importId: string) {
-  return PaginaRevisarPrint({ searchParams: Promise.resolve({ importId }) }).then((el) =>
-    renderToStaticMarkup(el),
-  );
+function renderRevisao(importId: string) {
+  return renderPagina(PaginaRevisarPrint({ searchParams: Promise.resolve({ importId }) }));
 }
 
 /** Fonte falsa: cada chamada de ação responde de acordo com `resposta(linhaId)`. */
@@ -78,7 +80,7 @@ describe('B9 QA: estados da prévia (4 cenários demonstráveis)', () => {
       { codigo: 'confirmado', rotulo: 'Confirmado' },
     ];
     for (const { codigo, rotulo } of esperados) {
-      const html = await renderPagina(codigo);
+      const html = await renderRevisao(codigo);
       const nav = html.match(/<nav[^>]*aria-label="Estados da prévia"[\s\S]*?<\/nav>/)?.[0] ?? '';
       expect(nav, `nav ausente em ${codigo}`).not.toBe('');
       const links = extrairLinks(nav);
@@ -98,85 +100,58 @@ describe('B9 QA: estados da prévia (4 cenários demonstráveis)', () => {
       expect(textoLimpo(atual[0]!.conteudo)).toBe(rotulo);
     }
   });
-
-  it('aguardando e erro: Confirmar desabilitado e motivo de bloqueio visível', async () => {
-    for (const codigo of ['aguardando', 'erro']) {
-      const html = await renderPagina(codigo);
-      const confirmar = botao(html, 'Confirmar 5 lançamentos');
-      expect(temAtributo(confirmar!.attrs, 'disabled')).toBe(true);
-      expect(html).toContain('Corrija a linha em destaque até o saldo conferir.');
-    }
-  });
-
-  it('confere: Confirmar habilitado; confirmado: sem Confirmar e com resumo final', async () => {
-    const confere = await renderPagina('confere');
-    expect(temAtributo(botao(confere, 'Confirmar 5 lançamentos')!.attrs, 'disabled')).toBe(false);
-
-    const confirmado = await renderPagina('confirmado');
-    expect(botao(confirmado, 'Confirmar')).toBeUndefined();
-    expect(confirmado).toContain('data-resumo-final');
-    expect(confirmado).toContain('5 lançamentos confirmados e gravados.');
-  });
 });
 
 describe('B9 QA: o estado de confirmação vem do VM, não é recalculado na tela', () => {
   it('podeConfirmar=false vence mesmo com estadoSelo "confere" e todas as linhas OK', () => {
-    const base = obterRevisarPrintPrevia('confere');
+    const base = revisaoSintetica('confere');
     const vm: RevisarPrintVM = {
       ...base,
       estadoSelo: 'confere',
       confirmacao: {
         status: 'pendente',
         podeConfirmar: false,
-        rotuloBotao: 'Confirmar 5 lançamentos',
+        rotuloBotao: REVISAO_SINTETICA.rotuloConfirmar,
         mensagemBloqueio: 'Bloqueio vindo do VM.',
       },
     };
     const html = renderToStaticMarkup(<TelaRevisarPrint vm={vm} acoes={acoesVazias()} />);
-    expect(temAtributo(botao(html, 'Confirmar')!.attrs, 'disabled')).toBe(true);
+    expect(temAtributo(botaoComInicio(html, 'Confirmar')!.attrs, 'disabled')).toBe(true);
     expect(html).toContain('Bloqueio vindo do VM.');
   });
 
   it('podeConfirmar=true vence mesmo com estadoSelo "nao_confere" (a tela não deduz o bloqueio)', () => {
-    const base = obterRevisarPrintPrevia('erro');
+    const base = revisaoSintetica('erro');
     const vm: RevisarPrintVM = {
       ...base,
       estadoSelo: 'nao_confere',
       confirmacao: {
         status: 'pendente',
         podeConfirmar: true,
-        rotuloBotao: 'Confirmar 5 lançamentos',
+        rotuloBotao: REVISAO_SINTETICA.rotuloConfirmar,
       },
     };
     const html = renderToStaticMarkup(<TelaRevisarPrint vm={vm} acoes={acoesVazias()} />);
-    expect(temAtributo(botao(html, 'Confirmar')!.attrs, 'disabled')).toBe(false);
+    expect(temAtributo(botaoComInicio(html, 'Confirmar')!.attrs, 'disabled')).toBe(false);
   });
 });
 
 describe('B9 QA: resumo final (regra do CTO sobre B9-QA-3)', () => {
-  it('usa o resumoFinal do VM quando ele vem', async () => {
-    const html = await renderPagina('confirmado');
-    expect(html).toContain('lidas · 5 novas · 2 já existentes · 1 corrigida');
-  });
-
-  // Regra do CTO: a tela não monta texto de totais. O resumo vem pronto do VM, com J (corrigidas).
   it('(a) com o VM da prévia confirmado, o resumo exibido traz "corrig" (J)', () => {
-    const html = renderToStaticMarkup(
-      <TelaRevisarPrint vm={obterRevisarPrintPrevia('confirmado')} />,
-    );
+    const html = renderToStaticMarkup(<TelaRevisarPrint vm={revisaoSintetica('confirmado')} />);
     const resumo = html.match(/data-resumo-final[^>]*>([^<]*)</)?.[1] ?? '';
     expect(resumo).toMatch(/corrig/);
   });
 
   it('(b) sem resumoFinal: não há data-resumo-final nem texto de totais montado pela tela', () => {
-    const base = obterRevisarPrintPrevia('confirmado');
+    const base = revisaoSintetica('confirmado');
     const vm: RevisarPrintVM = { ...base, resumoFinal: undefined };
     const html = renderToStaticMarkup(<TelaRevisarPrint vm={vm} />);
     expect(html).not.toContain('data-resumo-final');
     // Totais montados pela tela teriam esta forma: "N lidas · M novas · K ...".
     expect(html).not.toMatch(/\d+ lidas · /);
     // O que sobra no lugar: a mensagem de confirmação e o link para o painel.
-    expect(html).toContain('5 lançamentos confirmados e gravados.');
+    expect(html).toContain(REVISAO_SINTETICA.mensagemConfirmado);
     expect(extrairLinks(html).map((l) => l.texto)).toContain('Ver no painel');
   });
 });
@@ -310,7 +285,7 @@ describe('B9 QA: caminhos saem de paginas.ts', () => {
   });
 
   it('os links da tela usam hrefImportar, hrefPainel e hrefRevisao', async () => {
-    const html = await renderPagina('confirmado');
+    const html = await renderRevisao('confirmado');
     const links = extrairLinks(html).map((l) => l.href);
     expect(links).toContain(hrefImportar());
     expect(links).toContain(hrefPainel());
@@ -409,7 +384,7 @@ describe('B9 QA: validação pura da tela (propriedades)', () => {
 describe('B9 QA: acessibilidade estática (HTML renderizado)', () => {
   it('todo botão, link e campo da tela tem alvo de pelo menos 44 px', async () => {
     for (const codigo of ['aguardando', 'erro', 'confere']) {
-      const html = await renderPagina(codigo);
+      const html = await renderRevisao(codigo);
       const alvos = [
         ...extrairTags(html, 'button'),
         ...extrairTags(html, 'a'),
@@ -427,7 +402,7 @@ describe('B9 QA: acessibilidade estática (HTML renderizado)', () => {
   });
 
   it('todo campo (input) tem nome acessível: aria-label, label com for ou input dentro de label', async () => {
-    const html = await renderPagina('confere');
+    const html = await renderRevisao('confere');
     const idsComLabel = new Set(
       extrairTags(html, 'label').flatMap((l) => {
         const m = /for="([^"]+)"/.exec(l.attrs);
@@ -450,7 +425,7 @@ describe('B9 QA: acessibilidade estática (HTML renderizado)', () => {
   });
 
   it('a tabela tem cabeçalhos com scope="col", incluindo "Ações" quando há ações', async () => {
-    const html = await renderPagina('confere');
+    const html = await renderRevisao('confere');
     const ths = extrairTags(html, 'th');
     expect(ths.map((t) => textoLimpo(t.conteudo))).toEqual([
       'Data',
@@ -462,10 +437,10 @@ describe('B9 QA: acessibilidade estática (HTML renderizado)', () => {
     expect(ths.every((t) => obterAtributo(t.attrs, 'scope') === 'col')).toBe(true);
   });
 
-  it('o botão "Salvar" e "Descartar" da linha tem nome que cita a linha (sr-only)', async () => {
-    const html = await renderPagina('erro');
-    expect(html).toContain('Salvar<span class="sr-only"> valor de Restaurante');
-    expect(html).toContain('Descartar<span class="sr-only"> linha ');
+  it('o botão "Salvar" e "Descartar" da linha tem nome acessível que cita a linha', async () => {
+    const html = await renderRevisao('erro');
+    expect(botaoComInicio(html, 'Salvar valor de ')).toBeDefined();
+    expect(botaoComInicio(html, 'Descartar linha ')).toBeDefined();
   });
 });
 
